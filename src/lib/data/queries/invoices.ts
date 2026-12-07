@@ -50,6 +50,10 @@ export type Invoice = {
   client: {
     id: string
     company_name: string | null
+    type?: string | null
+    contact_name?: string | null
+    first_name?: string | null
+    last_name?: string | null
     email: string | null
   } | null
 }
@@ -237,7 +241,7 @@ export async function getInvoices(): Promise<Invoice[]> {
       id, number, title, status, invoice_type, total_ht, total_ttc, total_paid, currency,
       issue_date, due_date, balance_due_date, sent_at, paid_at, created_at, quote_id, chantier_id,
       period_from, period_to, billing_period_key, generation_source,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('organization_id', orgId)
     .eq('is_archived', false)
@@ -361,7 +365,7 @@ export async function getClientInvoices(clientId: string): Promise<Invoice[]> {
       id, number, title, status, invoice_type, total_ht, total_ttc, total_paid, currency,
       issue_date, due_date, balance_due_date, sent_at, paid_at, created_at, quote_id, chantier_id,
       period_from, period_to, billing_period_key, generation_source,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('organization_id', orgId)
     .eq('client_id', clientId)
@@ -391,6 +395,9 @@ export type InvoiceStub = {
   number: string | null
   title: string | null
   status: InvoiceStatus
+  invoice_type: InvoiceType
+  is_credit_note: boolean | null
+  quote_id: string | null
   total_ht: number | null
   total_ttc: number | null
   total_paid: number | null
@@ -676,7 +683,7 @@ export async function getInvoiceStubs(): Promise<InvoiceStub[]> {
 
   const { data, error } = await supabase
     .from('invoices')
-    .select('id, number, title, status, total_ht, total_ttc, total_paid, chantier_id, issue_date')
+    .select('id, number, title, status, invoice_type, is_credit_note, quote_id, total_ht, total_ttc, total_paid, chantier_id, issue_date')
     .eq('organization_id', orgId)
     .eq('is_archived', false)
     .neq('status', 'cancelled')

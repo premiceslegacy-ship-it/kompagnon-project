@@ -24,6 +24,10 @@ export type Quote = {
   client: {
     id: string
     company_name: string | null
+    type?: string | null
+    contact_name?: string | null
+    first_name?: string | null
+    last_name?: string | null
     email: string | null
   } | null
 }
@@ -302,7 +306,7 @@ export async function getQuotes(): Promise<Quote[]> {
       validity_days, valid_until, sent_at, signed_at,
       client_signature_image, client_signatory_name, client_signatory_role,
       created_at,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('organization_id', orgId)
     .eq('is_archived', false)
@@ -329,7 +333,7 @@ export async function getClientQuotes(clientId: string): Promise<Quote[]> {
       validity_days, valid_until, sent_at, signed_at,
       client_signature_image, client_signatory_name, client_signatory_role,
       created_at,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('organization_id', orgId)
     .eq('client_id', clientId)
@@ -356,7 +360,7 @@ export async function getAcceptedQuotesWithItems(): Promise<QuoteWithItems[]> {
       validity_days, valid_until, sent_at, signed_at,
       client_signature_image, client_signatory_name, client_signatory_role,
       created_at,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('organization_id', orgId)
     .eq('is_archived', false)
@@ -425,7 +429,7 @@ export async function getQuoteById(id: string): Promise<QuoteWithItems | null> {
       variant_group_id, variant_label,
       technical_checklist,
       client_request_description, client_request_visible_on_pdf,
-      client:clients(id, company_name, contact_name, email)
+      client:clients(id, type, company_name, contact_name, first_name, last_name, email)
     `)
     .eq('id', id)
     .eq('organization_id', orgId)

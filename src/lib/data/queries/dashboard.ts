@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
@@ -5,18 +6,20 @@ import { getIssuedInvoiceCreditTotals } from '@/lib/data/queries/invoices'
 import { todayParis, dateParis } from '@/lib/utils'
 import { MISSING_POINTAGE_WINDOW_DAYS } from '@/lib/data/queries/notifications'
 import type { BusinessActivityId } from '@/lib/catalog-context'
+import { getChantierCostSummaries } from './chantier-cost-summary'
+import { hasPermission } from './membership'
 
 /**
  * Dépendances injectables pour permettre l'appel de ces requêtes depuis un
  * contexte sans cookies (ex: enveloppé par unstable_cache, qui interdit tout
  * accès à cookies()/headers() dans la fonction cachée). Sans `deps`, le
  * comportement est inchangé : client de session + org résolue depuis la
- * session courante. Avec `deps`, le client et l'orgId sont fournis
- * explicitement (typiquement un client admin + orgId déjà authentifié en
- * amont) — chaque requête ci-dessous reste filtrée `organization_id`
+ * session courante. Avec `deps`, le client, l'orgId et le droit composite des
+ * alertes chantiers sont fournis explicitement (typiquement un client admin
+ * et un orgId déjà authentifié en amont) — chaque requête ci-dessous reste filtrée `organization_id`
  * explicitement, RLS ou pas, donc aucune fuite cross-tenant possible.
  */
-type QueryDeps = { client: SupabaseClient; orgId: string }
+type QueryDeps = { client: SupabaseClient; orgId: string; canViewChantierRisks?: boolean }
 
 const FOLLOW_UP_DELAY_DAYS = 2
 /** DATE columns use calendar dates; never convert them through UTC. */
@@ -47,6 +50,7 @@ function invoiceOutstandingTtc(
 }
 
 const RECENT_ACTIVITY_DAYS = 7
+const POINTAGE_PAGE_SIZE = 500
 
 export type UrgentItem = {
   id: string
@@ -126,6 +130,8 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
   if (!orgId) {
     return { caMois: 0, encaisseMois: 0, devisEnAttente: 0, facturesEnRetard: 0, urgentItems: [] }
   }
+  const canViewChantierRisks = deps?.canViewChantierRisks
+    ?? (await hasPermission('chantiers.expenses.view') && await hasPermission('chantiers.view'))
 
   const now = new Date()
   // Si month est fourni (YYYY-MM), utiliser ce mois ; sinon le mois courant.
@@ -136,6 +142,48 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
   const today = todayParis()
   const followUpCutoff = new Date(now.getTime() - FOLLOW_UP_DELAY_DAYS * 24 * 60 * 60 * 1000).toISOString()
   const recentActivityCutoff = new Date(now.getTime() - RECENT_ACTIVITY_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const missingPointageStart = dateParis(now.getTime() - MISSING_POINTAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+  const fetchTodayPointages = async () => {
+    const rows: Array<{ id: string; chantier_planning_id: string | null; chantier_id: string; date: string; member_id: string | null; user_id: string | null }> = []
+    for (let offset = 0; ; offset += POINTAGE_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('chantier_pointages')
+        .select('id, chantier_planning_id, chantier_id, date, member_id, user_id, chantier:chantiers!inner(organization_id)')
+        .eq('chantier.organization_id', orgId)
+        .eq('date', today)
+        .order('id', { ascending: true })
+        .range(offset, offset + POINTAGE_PAGE_SIZE - 1)
+      if (error) {
+        console.error('[getDashboardStats] today pointage lookup failed', { code: error.code })
+        throw new Error('Impossible de charger les pointages du tableau de bord.')
+      }
+      const page = (data ?? []) as typeof rows
+      rows.push(...page)
+      if (page.length < POINTAGE_PAGE_SIZE) break
+    }
+    return rows
+  }
+  const fetchPastPointages = async () => {
+    const rows: Array<{ id: string; chantier_id: string; date: string; member_id: string | null }> = []
+    for (let offset = 0; ; offset += POINTAGE_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('chantier_pointages')
+        .select('id, chantier_id, date, member_id, chantier:chantiers!inner(organization_id)')
+        .eq('chantier.organization_id', orgId)
+        .gte('date', missingPointageStart)
+        .lt('date', today)
+        .order('id', { ascending: true })
+        .range(offset, offset + POINTAGE_PAGE_SIZE - 1)
+      if (error) {
+        console.error('[getDashboardStats] past pointage lookup failed', { code: error.code })
+        throw new Error('Impossible de charger les pointages du tableau de bord.')
+      }
+      const page = (data ?? []) as typeof rows
+      rows.push(...page)
+      if (page.length < POINTAGE_PAGE_SIZE) break
+    }
+    return rows
+  }
 
   const [
     { data: monthInvoices },
@@ -149,9 +197,9 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
     { data: recentRemindersSent },
     { data: dueTasks },
     { data: todayPlanningSlots },
-    { data: todayPointages },
+    todayPointages,
     { data: pastPlanningSlots },
-    { data: pastPointages },
+    pastPointages,
     { data: orgLabor },
     { data: activeChantiersForRisk },
     { data: recentCompletedTasks },
@@ -300,12 +348,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       .order('start_time', { ascending: true, nullsFirst: false })
       .limit(5),
 
-    // Pointages du jour — pour retirer les créneaux déjà pointés du suivi prioritaire
-    supabase
-      .from('chantier_pointages')
-      .select('id, chantier_planning_id, chantier_id, date, member_id, user_id')
-      .eq('date', today),
-
+    fetchTodayPointages(),
     // Créneaux passés sans pointage associé — même fenêtre de 7 jours que les
     // notifications (cloche), sinon le dashboard et la cloche racontent deux
     // histoires différentes sur les mêmes pointages manquants.
@@ -323,12 +366,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       .order('planned_date', { ascending: false })
       .limit(10),
 
-    supabase
-      .from('chantier_pointages')
-      .select('id, chantier_id, date, member_id')
-      .gte('date', dateParis(now.getTime() - MISSING_POINTAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000))
-      .lt('date', today),
-
+    fetchPastPointages(),
     supabase
       .from('organizations')
       .select('default_labor_cost_per_hour, default_hourly_rate')
@@ -337,11 +375,11 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
 
     supabase
       .from('chantiers')
-      .select('id, title, budget_ht')
+      .select('id, title, budget_ht, quote_id, target_margin_pct')
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .in('status', ['planifie', 'en_cours'])
-      .gt('budget_ht', 0)
+      .or('budget_ht.gt.0,quote_id.not.is.null')
       .limit(50),
 
     supabase
@@ -459,33 +497,17 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
 
   const riskChantierIds = (activeChantiersForRisk ?? []).map(c => c.id)
   let chantierRiskItems: UrgentItem[] = []
-  if (riskChantierIds.length > 0) {
-    const [{ data: expenses }, { data: chantierPointages }] = await Promise.all([
-      supabase
-        .from('chantier_expenses')
-        .select('chantier_id, amount_ht')
-        .in('chantier_id', riskChantierIds),
-      supabase
-        .from('chantier_pointages')
-        .select('chantier_id, hours, rate_snapshot')
-        .in('chantier_id', riskChantierIds),
-    ])
+  if (canViewChantierRisks && riskChantierIds.length > 0) {
     const fallbackRate = orgLabor?.default_labor_cost_per_hour
       ?? (orgLabor?.default_hourly_rate ? orgLabor.default_hourly_rate * 0.5 : 0)
-    const costs: Record<string, number> = {}
-    for (const exp of expenses ?? []) {
-      costs[exp.chantier_id] = (costs[exp.chantier_id] ?? 0) + (exp.amount_ht ?? 0)
-    }
-    for (const p of chantierPointages ?? []) {
-      costs[p.chantier_id] = (costs[p.chantier_id] ?? 0) + (p.hours ?? 0) * (p.rate_snapshot ?? fallbackRate)
-    }
+    const costs = await getChantierCostSummaries(createAdminClient(), orgId, activeChantiersForRisk ?? [], fallbackRate)
     chantierRiskItems = (activeChantiersForRisk ?? [])
-      .filter(c => (costs[c.id] ?? 0) >= (c.budget_ht ?? 0) * 0.9)
+      .filter(c => costs.get(c.id)?.margin?.atRisk)
       .slice(0, 5)
       .map(c => ({
         id: `chantier-risk-${c.id}`,
         type: 'chantier_profitability' as const,
-        label: `Rentabilité à surveiller · ${Math.round(((costs[c.id] ?? 0) / (c.budget_ht ?? 1)) * 100)}% du budget`,
+        label: `Marge sur budget à surveiller · ${Math.round((costs.get(c.id)?.margin?.marginPct ?? 0) * 100)} % · cible ${c.target_margin_pct ?? 30} %`,
         title: c.title,
         amount: null,
         date: null,

@@ -9,5 +9,7 @@ export type OrganizationExportSummary = {
   counts: Record<string, number>
   files: Record<string, number>
   warnings: string[]
+  data_complete: boolean
   invoice_documents_complete: boolean
+  received_invoice_documents_complete: boolean
 }

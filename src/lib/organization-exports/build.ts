@@ -12,6 +12,12 @@ import type { InvoicePdfResult } from '@/lib/pdf/server'
 import { rowsToCsv, sanitizeFileName } from './csv'
 import { assertSafeExternalFetchUrl } from '@/lib/security'
 import { isValidQuoteAttachmentStoragePath } from '@/lib/quote-attachments'
+import {
+  isReceivedInvoiceSourcePath,
+  RECEIVED_INVOICE_SOURCE_BUCKET,
+  RECEIVED_INVOICE_SOURCE_MAX_BYTES,
+  safeReceivedInvoiceSourceName,
+} from '@/lib/received-invoice-allocations'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -140,22 +146,36 @@ async function downloadFromStorage(
   }
 }
 
+const EXPORT_PAGE_SIZE = 500
+const EXPORT_ID_BATCH_SIZE = 100
+const CHANTIER_RECEIPT_MAX_BYTES = 10 * 1024 * 1024
+const CHANTIER_RECEIPTS_BUCKET = 'chantier-photos'
+
+
 async function fetchOrgRows(
   admin: AdminClient,
   table: string,
   organizationId: string,
-  orderBy?: string,
-  onError?: (message: string) => void,
+  orderBy: string | undefined,
+  onError: (message: string) => void,
+  select = '*',
 ): Promise<Array<Record<string, unknown>>> {
-  let query: any = admin.from(table).select('*').eq('organization_id', organizationId)
-  if (orderBy) query = query.order(orderBy, { ascending: true })
-  const { data, error } = await query
-  if (error) {
-    console.error(`[organization-exports] ${table}:`, error.message)
-    onError?.(error.message)
-    return []
+  const rows: Array<Record<string, unknown>> = []
+  for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
+    let query = admin.from(table).select(select).eq('organization_id', organizationId)
+    if (orderBy && orderBy !== 'id') query = query.order(orderBy, { ascending: true })
+    const { data, error } = await query.order('id', { ascending: true })
+      .range(offset, offset + EXPORT_PAGE_SIZE - 1)
+      .overrideTypes<Array<Record<string, unknown>>, { merge: false }>()
+    if (error) {
+      console.error(`[organization-exports] ${table}:`, error.message)
+      onError(error.message)
+      return rows
+    }
+    const page = data ?? []
+    rows.push(...page)
+    if (page.length < EXPORT_PAGE_SIZE) return rows
   }
-  return (data ?? []) as Array<Record<string, unknown>>
 }
 
 async function fetchRowsByForeignKey(
@@ -163,17 +183,31 @@ async function fetchRowsByForeignKey(
   table: string,
   foreignKey: string,
   ids: string[],
-  orderBy?: string,
+  orderBy: string | undefined,
+  onError: (message: string) => void,
+  select = '*',
 ): Promise<Array<Record<string, unknown>>> {
   if (ids.length === 0) return []
-  let query: any = admin.from(table).select('*').in(foreignKey, ids)
-  if (orderBy) query = query.order(orderBy, { ascending: true })
-  const { data, error } = await query
-  if (error) {
-    console.error(`[organization-exports] ${table}:`, error.message)
-    return []
+  const rows: Array<Record<string, unknown>> = []
+  for (let idOffset = 0; idOffset < ids.length; idOffset += EXPORT_ID_BATCH_SIZE) {
+    const idBatch = ids.slice(idOffset, idOffset + EXPORT_ID_BATCH_SIZE)
+    for (let rowOffset = 0; ; rowOffset += EXPORT_PAGE_SIZE) {
+      let query = admin.from(table).select(select).in(foreignKey, idBatch)
+      if (orderBy && orderBy !== 'id') query = query.order(orderBy, { ascending: true })
+      const { data, error } = await query.order('id', { ascending: true })
+        .range(rowOffset, rowOffset + EXPORT_PAGE_SIZE - 1)
+        .overrideTypes<Array<Record<string, unknown>>, { merge: false }>()
+      if (error) {
+        console.error(`[organization-exports] ${table}:`, error.message)
+        onError(error.message)
+        return rows
+      }
+      const page = data ?? []
+      rows.push(...page)
+      if (page.length < EXPORT_PAGE_SIZE) break
+    }
   }
-  return (data ?? []) as Array<Record<string, unknown>>
+  return rows
 }
 
 function addCsvFile(
@@ -225,6 +259,140 @@ async function addFileToZip(
   const folder = attachment.zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
 }
+async function fetchReceivedInvoiceAllocations(
+  admin: AdminClient,
+  organizationId: string,
+  invoiceIds: string[],
+  onError: (message: string) => void,
+): Promise<Array<Record<string, unknown>>> {
+  const rows: Array<Record<string, unknown>> = []
+  for (let idOffset = 0; idOffset < invoiceIds.length; idOffset += EXPORT_ID_BATCH_SIZE) {
+    const invoiceIdBatch = invoiceIds.slice(idOffset, idOffset + EXPORT_ID_BATCH_SIZE)
+    for (let rowOffset = 0; ; rowOffset += EXPORT_PAGE_SIZE) {
+      const { data, error } = await admin.from('received_invoice_allocations')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .in('received_invoice_id', invoiceIdBatch)
+        .order('received_invoice_id', { ascending: true })
+        .order('position', { ascending: true })
+        .order('id', { ascending: true })
+        .range(rowOffset, rowOffset + EXPORT_PAGE_SIZE - 1)
+      if (error) {
+        console.error('[organization-exports] received_invoice_allocations:', error.message)
+        onError(error.message)
+        return rows
+      }
+      const page = (data ?? []) as Array<Record<string, unknown>>
+      rows.push(...page)
+      if (page.length < EXPORT_PAGE_SIZE) break
+    }
+  }
+  return rows
+}
+
+async function addReceivedInvoiceSourceFile(
+  zip: JSZip,
+  admin: AdminClient,
+  invoice: Record<string, unknown>,
+  organizationId: string,
+  summary: OrganizationExportSummary,
+  warnings: string[],
+) {
+  const invoiceId = typeof invoice.id === 'string' ? invoice.id : ''
+  const storagePath = typeof invoice.original_source_storage_path === 'string'
+    ? invoice.original_source_storage_path
+    : null
+  if (!storagePath) {
+    summary.received_invoice_documents_complete = false
+    if (typeof invoice.facturx_url === 'string' && invoice.facturx_url.trim()) {
+      warnings.push(`La piece originale de la facture ${invoiceId || 'fournisseur'} reste hébergee chez la PDP et n'a pas ete incluse dans l'export.`)
+    } else {
+      warnings.push(`Aucune pièce originale fournie pour la facture fournisseur ${invoiceId || 'sans identifiant'}.`)
+    }
+    return
+  }
+  if (!invoiceId || !isReceivedInvoiceSourcePath(storagePath, organizationId, invoiceId)) {
+    summary.received_invoice_documents_complete = false
+    warnings.push('Une piece originale de facture fournisseur a un chemin de stockage invalide.')
+    return
+  }
+  const { data: file, error } = await admin.storage.from(RECEIVED_INVOICE_SOURCE_BUCKET).download(storagePath)
+  if (error || !file || file.size < 5 || file.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES) {
+    summary.received_invoice_documents_complete = false
+    warnings.push(`Impossible de telecharger la piece originale de la facture ${invoiceId}.`)
+    return
+  }
+  const signature = new Uint8Array(await file.slice(0, 5).arrayBuffer())
+  if (signature[0] !== 0x25 || signature[1] !== 0x50 || signature[2] !== 0x44
+    || signature[3] !== 0x46 || signature[4] !== 0x2d) {
+    summary.received_invoice_documents_complete = false
+    warnings.push(`La piece originale de la facture ${invoiceId} n'est pas un PDF valide.`)
+    return
+  }
+  const sourceName = safeReceivedInvoiceSourceName(typeof invoice.original_source_name === 'string'
+    ? invoice.original_source_name
+    : null) ?? 'facture-fournisseur.pdf'
+  const zipPath = `files/received-invoice-sources/${sanitizeFileName(invoiceId, 'facture')}/${sanitizeFileName(sourceName, 'facture-fournisseur.pdf')}`
+  zip.file(zipPath, await blobToBuffer(file))
+  const folder = zipPath.split('/').slice(0, -1).join('/')
+  summary.files[folder] = (summary.files[folder] ?? 0) + 1
+}
+function isValidChantierExpenseReceiptPath(
+  path: string,
+  organizationId: string,
+  chantierId: string,
+): boolean {
+  const parts = path.split('/')
+  return parts.length === 4
+    && parts[0] === organizationId
+    && parts[1] === 'receipts'
+    && parts[2] === chantierId
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[^/\\\u0000-\u001f]{0,215})?$/i.test(parts[3])
+}
+
+async function addChantierExpenseReceiptFile(
+  zip: JSZip,
+  admin: AdminClient,
+  expense: Record<string, unknown>,
+  organizationId: string,
+  ownedChantierIds: Set<string>,
+  summary: OrganizationExportSummary,
+  warnings: string[],
+) {
+  const storagePath = typeof expense.receipt_storage_path === 'string'
+    ? expense.receipt_storage_path
+    : null
+  if (!storagePath) {
+    if (expense.receipt_storage_path != null) {
+      summary.data_complete = false
+      warnings.push(`Le justificatif de la dépense ${String(expense.id ?? '')} a un chemin invalide.`)
+    }
+    return
+  }
+
+  const expenseId = typeof expense.id === 'string' ? expense.id : ''
+  const chantierId = typeof expense.chantier_id === 'string' ? expense.chantier_id : ''
+  if (expense.organization_id !== organizationId
+    || !ownedChantierIds.has(chantierId)
+    || !isValidChantierExpenseReceiptPath(storagePath, organizationId, chantierId)) {
+    summary.data_complete = false
+    warnings.push(`Le justificatif de la dépense ${expenseId || 'sans identifiant'} n'appartient pas à un chantier de l'organisation.`)
+    return
+  }
+
+  const { data: file, error } = await admin.storage.from(CHANTIER_RECEIPTS_BUCKET).download(storagePath)
+  if (error || !file || file.size === 0 || file.size > CHANTIER_RECEIPT_MAX_BYTES) {
+    summary.data_complete = false
+    warnings.push(`Impossible de télécharger le justificatif de la dépense ${expenseId}.`)
+    return
+  }
+
+  const zipPath = `files/chantier-expense-receipts/${sanitizeFileName(chantierId, 'chantier')}/${sanitizeFileName(expenseId, 'depense')}-${sanitizeFileName(basename(storagePath), 'justificatif')}`
+  zip.file(zipPath, await blobToBuffer(file))
+  const folder = zipPath.split('/').slice(0, -1).join('/')
+  summary.files[folder] = (summary.files[folder] ?? 0) + 1
+}
+
 
 function parseQuoteRequestAttachments(
   request: Record<string, unknown>,
@@ -261,52 +429,44 @@ const teamExportProfilesSchema = z.array(z.object({
   job_title: z.string().nullable(),
 }))
 
-async function fetchTeamMembers(admin: AdminClient, organizationId: string): Promise<Array<Record<string, unknown>>> {
-  const { data, error } = await admin
-    .from('memberships')
-    .select(`
-      id,
-      organization_id,
-      user_id,
-      role_id,
-      invited_by,
-      accepted_at,
-      is_active,
-      notes,
-      created_at,
-      updated_at,
-      roles ( id, name, slug )
-    `)
-    .eq('organization_id', organizationId)
-    .order('accepted_at', { ascending: true })
-
-  if (error) {
-    console.error('[organization-exports] memberships:', error.message)
-    throw new Error('Impossible de lire les membres pour l’export.')
-  }
-
-  const memberships = data ?? []
-  const userIds: string[] = []
-  for (const membership of memberships) {
-    if (typeof membership.user_id === 'string') userIds.push(membership.user_id)
-  }
+async function fetchTeamMembers(
+  admin: AdminClient,
+  organizationId: string,
+  onError: (message: string) => void,
+): Promise<Array<Record<string, unknown>>> {
+  const memberships = await fetchOrgRows(
+    admin,
+    'memberships',
+    organizationId,
+    'accepted_at',
+    onError,
+    `id, organization_id, user_id, role_id, invited_by, accepted_at, is_active, notes, created_at, updated_at, roles ( id, name, slug )`,
+  )
+  const userIds = memberships
+    .map((membership) => membership.user_id)
+    .filter((userId): userId is string => typeof userId === 'string')
   const profilesById = new Map<string, z.infer<typeof teamExportProfilesSchema>[number]>()
   if (userIds.length > 0) {
-    const { data: profiles, error: profilesError } = await admin
-      .from('profiles')
-      .select('id, full_name, email, job_title')
-      .in('id', userIds)
-    if (profilesError) {
-      console.error('[organization-exports] member profiles:', profilesError.message)
-      throw new Error('Impossible de lire les profils des membres pour l’export.')
-    }
-    for (const profile of teamExportProfilesSchema.parse(profiles ?? [])) {
+    const profiles = await fetchRowsByForeignKey(
+      admin,
+      'profiles',
+      'id',
+      userIds,
+      'id',
+      onError,
+      'id, full_name, email, job_title',
+    )
+    for (const profile of teamExportProfilesSchema.parse(profiles)) {
       profilesById.set(profile.id, profile)
     }
   }
 
-  return memberships.map((row: any) => {
-    const role = Array.isArray(row.roles) ? row.roles[0] : row.roles
+  return memberships.map((row) => {
+    const rawRole = row.roles
+    const roleValue = Array.isArray(rawRole) ? rawRole[0] : rawRole
+    const role = roleValue && typeof roleValue === 'object' && !Array.isArray(roleValue)
+      ? roleValue as Record<string, unknown>
+      : null
     const profile = typeof row.user_id === 'string' ? profilesById.get(row.user_id) : undefined
 
     return {
@@ -314,8 +474,8 @@ async function fetchTeamMembers(admin: AdminClient, organizationId: string): Pro
       organization_id: row.organization_id,
       user_id: row.user_id,
       role_id: row.role_id,
-      role_name: role?.name ?? null,
-      role_slug: role?.slug ?? null,
+      role_name: typeof role?.name === 'string' ? role.name : null,
+      role_slug: typeof role?.slug === 'string' ? role.slug : null,
       invited_by: row.invited_by,
       accepted_at: row.accepted_at,
       is_active: row.is_active,
@@ -344,19 +504,17 @@ async function fetchOrganizationRecord(
 async function fetchCompanyMemoryRows(
   admin: AdminClient,
   organizationId: string,
+  onError: (message: string) => void,
 ): Promise<Array<Record<string, unknown>>> {
-  const { data, error } = await admin
-    .from('company_memory')
-    .select('id, organization_id, type, content, metadata, source, confidence, is_active, created_at, updated_at')
-    .eq('organization_id', organizationId)
-    .order('created_at', { ascending: true })
-
-  if (error) {
-    console.error('[organization-exports] company_memory:', error.message)
-    return []
-  }
-
-  return stripCompanyMemoryEmbeddings((data ?? []) as Array<Record<string, unknown>>)
+  const rows = await fetchOrgRows(
+    admin,
+    'company_memory',
+    organizationId,
+    'created_at',
+    onError,
+    'id, organization_id, type, content, metadata, source, confidence, is_active, created_at, updated_at',
+  )
+  return stripCompanyMemoryEmbeddings(rows)
 }
 
 async function fetchPdfArtifacts(
@@ -468,8 +626,17 @@ export async function buildOrganizationExportBundle({
     counts: {},
     files: {},
     warnings: [],
+    data_complete: true,
+    received_invoice_documents_complete: true,
     invoice_documents_complete: true,
   }
+  const recordIncompleteRead = (table: string, errorMessage: string) => {
+    summary.data_complete = false
+    const warning = `Impossible de verifier l’integralite des donnees exportees (${table}).`
+    if (!summary.warnings.includes(warning)) summary.warnings.push(warning)
+    console.error(`[organization-exports] ${table}:`, errorMessage)
+  }
+  const onReadError = (table: string) => (errorMessage: string) => recordIncompleteRead(table, errorMessage)
 
   const organization = await fetchOrganizationRecord(admin, organizationId)
   if (!organization) {
@@ -490,6 +657,7 @@ export async function buildOrganizationExportBundle({
     invoiceSchedules,
     contracts,
     chantiers,
+    chantierExpenses,
     chantierEquipes,
     materials,
     laborRates,
@@ -504,35 +672,41 @@ export async function buildOrganizationExportBundle({
     paStatusEvents,
     teamMembers,
   ] = await Promise.all([
-    fetchOrgRows(admin, 'roles', organizationId, 'position'),
-    fetchOrgRows(admin, 'invitations', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'clients', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'quote_requests', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'quotes', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'invoices', organizationId, 'created_at', () => {
+    fetchOrgRows(admin, 'roles', organizationId, 'position', onReadError('roles')),
+    fetchOrgRows(admin, 'invitations', organizationId, 'created_at', onReadError('invitations')),
+    fetchOrgRows(admin, 'clients', organizationId, 'created_at', onReadError('clients')),
+    fetchOrgRows(admin, 'quote_requests', organizationId, 'created_at', onReadError('quote_requests')),
+    fetchOrgRows(admin, 'quotes', organizationId, 'created_at', onReadError('quotes')),
+    fetchOrgRows(admin, 'invoices', organizationId, 'created_at', (errorMessage) => {
       summary.invoice_documents_complete = false
-      summary.warnings.push('Impossible de vérifier l’intégralité des factures émises pour cet export.')
+      recordIncompleteRead('invoices', errorMessage)
     }),
-    fetchOrgRows(admin, 'reminders', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'document_reminder_dispatches', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'payments', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'recurring_invoices', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'invoice_schedules', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'contracts', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'chantiers', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'chantier_equipes', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'materials', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'labor_rates', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'prestation_types', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'material_price_variants', organizationId, 'position'),
-    fetchOrgRows(admin, 'email_templates', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'import_jobs', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'activity_log', organizationId, 'created_at'),
-    fetchCompanyMemoryRows(admin, organizationId),
-    fetchOrgRows(admin, 'goals', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'received_invoices', organizationId, 'created_at'),
-    fetchOrgRows(admin, 'pa_status_events', organizationId, 'created_at'),
-    fetchTeamMembers(admin, organizationId),
+    fetchOrgRows(admin, 'reminders', organizationId, 'created_at', onReadError('reminders')),
+    fetchOrgRows(admin, 'document_reminder_dispatches', organizationId, 'created_at', onReadError('document_reminder_dispatches')),
+    fetchOrgRows(admin, 'payments', organizationId, 'created_at', onReadError('payments')),
+    fetchOrgRows(admin, 'recurring_invoices', organizationId, 'created_at', onReadError('recurring_invoices')),
+    fetchOrgRows(admin, 'invoice_schedules', organizationId, 'created_at', onReadError('invoice_schedules')),
+    fetchOrgRows(admin, 'contracts', organizationId, 'created_at', onReadError('contracts')),
+    fetchOrgRows(admin, 'chantiers', organizationId, 'created_at', onReadError('chantiers')),
+    fetchOrgRows(admin, 'chantier_expenses', organizationId, 'expense_date', onReadError('chantier_expenses')),
+    fetchOrgRows(admin, 'chantier_equipes', organizationId, 'created_at', onReadError('chantier_equipes')),
+    fetchOrgRows(admin, 'materials', organizationId, 'created_at', onReadError('materials')),
+    fetchOrgRows(admin, 'labor_rates', organizationId, 'created_at', onReadError('labor_rates')),
+    fetchOrgRows(admin, 'prestation_types', organizationId, 'created_at', onReadError('prestation_types')),
+    fetchOrgRows(admin, 'material_price_variants', organizationId, 'position', onReadError('material_price_variants')),
+    fetchOrgRows(admin, 'email_templates', organizationId, 'created_at', onReadError('email_templates')),
+    fetchOrgRows(admin, 'import_jobs', organizationId, 'created_at', onReadError('import_jobs')),
+    fetchOrgRows(admin, 'activity_log', organizationId, 'created_at', onReadError('activity_log')),
+    fetchCompanyMemoryRows(admin, organizationId, onReadError('company_memory')),
+    fetchOrgRows(admin, 'goals', organizationId, 'created_at', onReadError('goals')),
+    fetchOrgRows(admin, 'received_invoices', organizationId, 'created_at', (errorMessage) => {
+      summary.received_invoice_documents_complete = false
+      recordIncompleteRead('received_invoices', errorMessage)
+    }),
+    fetchOrgRows(admin, 'pa_status_events', organizationId, 'created_at', onReadError('pa_status_events')),
+    fetchTeamMembers(admin, organizationId, (errorMessage) => {
+      recordIncompleteRead('memberships or profiles', errorMessage)
+    }),
   ])
 
   const quoteIds = quotes.map((row) => String(row.id))
@@ -542,6 +716,12 @@ export async function buildOrganizationExportBundle({
   const chantierIds = chantiers.map((row) => String(row.id))
   const chantierEquipeIds = chantierEquipes.map((row) => String(row.id))
   const prestationTypeIds = prestationTypes.map((row) => String(row.id))
+  const receivedInvoiceIds = receivedInvoices.map((row) => String(row.id))
+  const ownedChantierIds = new Set(
+    chantiers
+      .map((chantier) => chantier.id)
+      .filter((id): id is string => typeof id === 'string'),
+  )
 
   const [
     quoteSections,
@@ -556,19 +736,24 @@ export async function buildOrganizationExportBundle({
     chantierEquipeChantiers,
     chantierPlannings,
     prestationTypeItems,
+    receivedInvoiceAllocations,
   ] = await Promise.all([
-    fetchRowsByForeignKey(admin, 'quote_sections', 'quote_id', quoteIds, 'position'),
-    fetchRowsByForeignKey(admin, 'quote_items', 'quote_id', quoteIds, 'position'),
-    fetchRowsByForeignKey(admin, 'invoice_items', 'invoice_id', invoiceIds, 'position'),
-    fetchRowsByForeignKey(admin, 'recurring_invoice_items', 'recurring_invoice_id', recurringInvoiceIds, 'position'),
-    fetchRowsByForeignKey(admin, 'chantier_taches', 'chantier_id', chantierIds, 'position'),
-    fetchRowsByForeignKey(admin, 'chantier_pointages', 'chantier_id', chantierIds, 'date'),
-    fetchRowsByForeignKey(admin, 'chantier_notes', 'chantier_id', chantierIds, 'created_at'),
-    fetchRowsByForeignKey(admin, 'chantier_photos', 'chantier_id', chantierIds, 'created_at'),
-    fetchRowsByForeignKey(admin, 'chantier_equipe_membres', 'equipe_id', chantierEquipeIds, 'created_at'),
-    fetchRowsByForeignKey(admin, 'chantier_equipe_chantiers', 'equipe_id', chantierEquipeIds, 'created_at'),
-    fetchRowsByForeignKey(admin, 'chantier_plannings', 'chantier_id', chantierIds, 'planned_date'),
-    fetchRowsByForeignKey(admin, 'prestation_type_items', 'prestation_type_id', prestationTypeIds, 'position'),
+    fetchRowsByForeignKey(admin, 'quote_sections', 'quote_id', quoteIds, 'position', onReadError('quote_sections')),
+    fetchRowsByForeignKey(admin, 'quote_items', 'quote_id', quoteIds, 'position', onReadError('quote_items')),
+    fetchRowsByForeignKey(admin, 'invoice_items', 'invoice_id', invoiceIds, 'position', onReadError('invoice_items')),
+    fetchRowsByForeignKey(admin, 'recurring_invoice_items', 'recurring_invoice_id', recurringInvoiceIds, 'position', onReadError('recurring_invoice_items')),
+    fetchRowsByForeignKey(admin, 'chantier_taches', 'chantier_id', chantierIds, 'position', onReadError('chantier_taches')),
+    fetchRowsByForeignKey(admin, 'chantier_pointages', 'chantier_id', chantierIds, 'date', onReadError('chantier_pointages')),
+    fetchRowsByForeignKey(admin, 'chantier_notes', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_notes')),
+    fetchRowsByForeignKey(admin, 'chantier_photos', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_photos')),
+    fetchRowsByForeignKey(admin, 'chantier_equipe_membres', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_membres')),
+    fetchRowsByForeignKey(admin, 'chantier_equipe_chantiers', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_chantiers')),
+    fetchRowsByForeignKey(admin, 'chantier_plannings', 'chantier_id', chantierIds, 'planned_date', onReadError('chantier_plannings')),
+    fetchRowsByForeignKey(admin, 'prestation_type_items', 'prestation_type_id', prestationTypeIds, 'position', onReadError('prestation_type_items')),
+    fetchReceivedInvoiceAllocations(admin, organizationId, receivedInvoiceIds, (errorMessage) => {
+      summary.received_invoice_documents_complete = false
+      recordIncompleteRead('received_invoice_allocations', errorMessage)
+    }),
   ])
 
   addCsvFile(zip, 'csv/organization.csv', organization ? [organization] : [], summary)
@@ -590,6 +775,7 @@ export async function buildOrganizationExportBundle({
   addCsvFile(zip, 'csv/invoice_schedules.csv', invoiceSchedules, summary)
   addCsvFile(zip, 'csv/contracts.csv', contracts, summary)
   addCsvFile(zip, 'csv/chantiers.csv', chantiers, summary)
+  addCsvFile(zip, 'csv/chantier_expenses.csv', chantierExpenses, summary)
   addCsvFile(zip, 'csv/chantier_taches.csv', chantierTaches, summary)
   addCsvFile(zip, 'csv/chantier_pointages.csv', chantierPointages, summary)
   addCsvFile(zip, 'csv/chantier_notes.csv', chantierNotes, summary)
@@ -609,6 +795,7 @@ export async function buildOrganizationExportBundle({
   addCsvFile(zip, 'csv/company_memory.csv', companyMemory, summary)
   addCsvFile(zip, 'csv/goals.csv', goals, summary)
   addCsvFile(zip, 'csv/received_invoices.csv', receivedInvoices, summary)
+  addCsvFile(zip, 'csv/received_invoice_allocations.csv', receivedInvoiceAllocations, summary)
   addCsvFile(zip, 'csv/pa_status_events.csv', paStatusEvents, summary)
 
   const warnings = summary.warnings
@@ -640,6 +827,17 @@ export async function buildOrganizationExportBundle({
       warnings,
     )
   }
+  for (const expense of chantierExpenses) {
+    await addChantierExpenseReceiptFile(
+      zip,
+      admin,
+      expense,
+      organizationId,
+      ownedChantierIds,
+      summary,
+      warnings,
+    )
+  }
 
   for (const quoteRequest of quoteRequests) {
     const rawAttachments = Array.isArray(quoteRequest.attachments) ? quoteRequest.attachments : []
@@ -657,6 +855,9 @@ export async function buildOrganizationExportBundle({
     for (const attachment of attachments) {
       await addFileToZip(zip, admin, attachment, summary, warnings)
     }
+  }
+  for (const invoice of receivedInvoices) {
+    await addReceivedInvoiceSourceFile(zip, admin, invoice, organizationId, summary, warnings)
   }
 
   await fetchPdfArtifacts(zip, organizationId, quoteIds, invoiceIds, contractIds, chantierIds, summary, warnings)
@@ -678,7 +879,10 @@ export async function buildOrganizationExportBundle({
         retention_days: ORGANIZATION_EXPORT_RETENTION_DAYS,
         counts: summary.counts,
         files: summary.files,
+        data_complete: summary.data_complete,
         invoice_documents_complete: summary.invoice_documents_complete,
+        received_invoice_documents_complete: summary.received_invoice_documents_complete,
+        warnings: summary.warnings,
       },
       null,
       2,

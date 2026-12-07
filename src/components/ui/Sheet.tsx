@@ -74,6 +74,7 @@ export function Sheet({
   }
 
   const requestDismiss = React.useCallback(() => {
+    if (!dismissible) return
     try {
       onCancel?.()
     } finally {
@@ -87,7 +88,7 @@ export function Sheet({
         })
       }
     }
-  }, [onCancel, onOpenChange])
+  }, [dismissible, onCancel, onOpenChange])
 
   const handleOpenChange = React.useCallback((nextOpen: boolean) => {
     if (nextOpen) {
@@ -214,7 +215,7 @@ export function Sheet({
               onPointerCancel={handlePointerCancel}
             >
               <span className={styles.handle} aria-hidden="true" />
-              <Button className={styles.headerAction} variant="text" size="md" onClick={requestDismiss}>
+              <Button className={styles.headerAction} variant="text" size="md" disabled={!dismissible} onClick={requestDismiss}>
                 {cancelLabel}
               </Button>
               <div className={styles.heading}>

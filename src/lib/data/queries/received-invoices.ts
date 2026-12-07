@@ -1,5 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from './clients'
+import {
+  isReceivedInvoiceSourcePath,
+  providerReceivedInvoiceSourceName,
+  safeReceivedInvoiceSourceName,
+  verifiedReceivedInvoiceProviderUrl,
+} from '@/lib/received-invoice-allocations'
+
+const PROVIDER_ENDPOINT = () => process.env.SUPER_PDP_API_ENDPOINT?.trim() ?? ''
 
 export type ReceivedInvoiceForExport = {
   id: string
@@ -48,6 +56,9 @@ export type ReceivedInvoiceStatus = 'received' | 'verified' | 'accounted' | 'rej
 export type ReceivedInvoice = {
   id: string
   pa_message_id: string | null
+  source_type: 'pdp' | 'manual'
+  source_available: boolean
+  source_name: string | null
   supplier_name: string
   supplier_siren: string | null
   invoice_number: string
@@ -70,8 +81,9 @@ export async function getReceivedInvoices(): Promise<ReceivedInvoice[]> {
   const { data, error } = await supabase
     .from('received_invoices')
     .select(`
-      id, pa_message_id, supplier_name, supplier_siren,
-      invoice_number, invoice_date, due_date,
+      id, organization_id, pa_message_id, source_type,
+      original_source_storage_path, original_source_name, facturx_url,
+      supplier_name, supplier_siren, invoice_number, invoice_date, due_date,
       total_ht, total_tva, total_ttc, status, rejection_reason,
       chantier_id, chantier:chantiers(id, title)
     `)
@@ -85,9 +97,18 @@ export async function getReceivedInvoices(): Promise<ReceivedInvoice[]> {
 
   return (data ?? []).map(ri => {
     const chantier = Array.isArray(ri.chantier) ? ri.chantier[0] : ri.chantier
+    const hasStoragePath = typeof ri.original_source_storage_path === 'string'
+    const storagePathValid = hasStoragePath
+      && isReceivedInvoiceSourcePath(ri.original_source_storage_path, orgId, ri.id)
+    const providerUrl = verifiedReceivedInvoiceProviderUrl(ri.facturx_url, PROVIDER_ENDPOINT())
     return {
       id: ri.id,
       pa_message_id: ri.pa_message_id,
+      source_type: ri.source_type === 'manual' ? 'manual' as const : 'pdp' as const,
+      source_available: hasStoragePath ? storagePathValid : providerUrl !== null,
+      source_name: hasStoragePath
+        ? storagePathValid ? safeReceivedInvoiceSourceName(ri.original_source_name) : null
+        : providerReceivedInvoiceSourceName(ri.facturx_url, PROVIDER_ENDPOINT()),
       supplier_name: ri.supplier_name,
       supplier_siren: ri.supplier_siren,
       invoice_number: ri.invoice_number,

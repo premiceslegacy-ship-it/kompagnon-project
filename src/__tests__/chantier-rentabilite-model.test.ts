@@ -27,14 +27,26 @@ describe('rentabilité du chantier', () => {
     expect(next.marginPct).toBeCloseTo(0.6375)
   })
 
+  it('conserve les factures fournisseurs ventilées après une modification locale de dépense ou d’heures', () => {
+    const next = recalc({
+      ...base,
+      supplierInvoiceCosts: [{ invoiceId: 'supplier-invoice', invoiceNumber: 'ST-42', supplierName: 'Électricité', category: 'sous_traitance', label: 'Pose cuisine', amountHt: 600.25, vatRate: 20, invoiceDate: '2026-12-06', sourceExists: true, sourceAvailable: true }],
+      expenses: [exp('materiel', 100), exp('sous_traitance', 50)],
+    }, [{ user_id: 'u', member_id: null, membership_id: 'm', full_name: 'A', hours: 2, ratePerHour: 30, cost: 60 }])
+    expect(next.costSubcontract).toBe(650.25)
+    expect(next.costTotal).toBe(810.25)
+    expect(next.marginEur).toBe(3189.75)
+  })
+
   it('n’a pas de marge sans rien facturer', () => {
     expect(recalc({ ...base, revenueHt: 0, expenses: [exp('materiel', 100)] }).marginPct).toBe(0)
   })
 
   it('ne compte que la part encaissée d’une facture', () => {
-    expect(invoiceCollectedHt({ status: 'paid', total_ht: 1000, total_ttc: 1200, total_paid: 1200 })).toBe(1000)
-    expect(invoiceCollectedHt({ status: 'partial', total_ht: 1000, total_ttc: 1200, total_paid: 600 })).toBe(500)
-    expect(invoiceCollectedHt({ status: 'sent', total_ht: 1000, total_ttc: 1200, total_paid: 0 })).toBe(0)
+    expect(invoiceCollectedHt({ status: 'paid', invoice_type: 'standard', is_credit_note: false, total_ht: 1000, total_ttc: 1200, total_paid: 1200 })).toBe(1000)
+    expect(invoiceCollectedHt({ status: 'partial', invoice_type: 'standard', is_credit_note: false, total_ht: 1000, total_ttc: 1200, total_paid: 600 })).toBe(500)
+    expect(invoiceCollectedHt({ status: 'sent', invoice_type: 'standard', is_credit_note: false, total_ht: 1000, total_ttc: 1200, total_paid: 0 })).toBe(0)
+    expect(invoiceCollectedHt({ status: 'paid', invoice_type: 'avoir', is_credit_note: true, total_ht: 1000, total_ttc: 1200, total_paid: 0 })).toBe(0)
   })
 
   it('qualifie la marge', () => {
@@ -43,12 +55,15 @@ describe('rentabilité du chantier', () => {
     expect(marginTone(0.01)).toBe('danger')
   })
 
-  it('déclenche les trois alertes aux bons seuils', () => {
-    const calm = profitabilityAlerts({ budgetHt: 10000, costTotal: 3000, costSubcontract: 1000, revenueHt: 4000, marginPct: 0.5 }, 30)
-    expect(calm).toMatchObject({ costBudget: 7000, budgetAlert: false, subcontractAlert: false, marginAlert: false })
-    const tense = profitabilityAlerts({ budgetHt: 10000, costTotal: 6500, costSubcontract: 4500, revenueHt: 4000, marginPct: 0.1 }, 30)
-    expect(tense).toMatchObject({ budgetAlert: true, subcontractAlert: true, marginAlert: true })
-    expect(profitabilityAlerts({ budgetHt: 0, costTotal: 100, costSubcontract: 0, revenueHt: 0, marginPct: 0 }, 30).costBudget).toBe(0)
+  it('alerte sur la cible de marge du budget, même avant toute facture client', () => {
+    const calm = profitabilityAlerts({ budgetHt: 10000, costTotal: 3000, costSubcontract: 1000 }, 30)
+    expect(calm).toMatchObject({ costBudget: 7000, budgetAlert: false, subcontractAlert: false, targetMarginAlert: false })
+    const approaching = profitabilityAlerts({ budgetHt: 10000, costTotal: 6500, costSubcontract: 4500 }, 30)
+    expect(approaching).toMatchObject({ budgetAlert: true, subcontractAlert: true, targetMarginAlert: false })
+    const belowTarget = profitabilityAlerts({ budgetHt: 10000, costTotal: 7700, costSubcontract: 4500 }, 30)
+    expect(belowTarget.targetMarginAlert).toBe(true)
+    expect(belowTarget.budgetMargin?.marginPct).toBe(0.23)
+    expect(profitabilityAlerts({ budgetHt: 0, costTotal: 100, costSubcontract: 0 }, 30).costBudget).toBe(0)
   })
 
   it('calcule le carburant, ou quantité × prix, et laisse libre le montant sinon', () => {

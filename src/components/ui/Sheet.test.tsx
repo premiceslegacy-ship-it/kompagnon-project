@@ -120,13 +120,16 @@ describe('Sheet', () => {
     expect(dialog.style.getPropertyValue('--sheet-drag-y')).toBe('0px')
   })
 
-  it('does not dismiss from Escape or the overlay when dismissible is false', async () => {
+  it('does not dismiss from Escape, the overlay, or Cancel when dismissible is false', async () => {
     const user = userEvent.setup()
     const onCancel = vi.fn()
     const onOpenChange = vi.fn()
     render(<Sheet open dismissible={false} onOpenChange={onOpenChange} onCancel={onCancel} title="Envoi en cours">Contenu</Sheet>)
 
     await user.keyboard('{Escape}')
+    const cancel = screen.getByRole('button', { name: 'Annuler' })
+    expect((cancel as HTMLButtonElement).disabled).toBe(true)
+    await user.click(cancel)
     fireEvent.pointerDown(document.body)
 
     expect(screen.getByRole('dialog', { name: 'Envoi en cours' })).not.toBeNull()

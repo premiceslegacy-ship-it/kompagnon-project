@@ -12,6 +12,7 @@ import { updateMemberLaborRate } from '@/lib/data/mutations/team'
 import { updateChantier } from '@/lib/data/mutations/chantiers'
 import type { ScanReceiptResult } from '@/app/api/ai/scan-receipt/route'
 import { emptyExpenseForm, fmtMoney, invoiceCollectedHt, profitabilityAlerts, recalc, type ExpenseFormState } from './rentabiliteModel'
+import { signedProfitabilityInvoiceHt } from '@/lib/chantier-profitability-model'
 
 export type DeletedPointageInfo = {
   id: string
@@ -157,7 +158,7 @@ export function useRentabilite({
 
   // Factures rattachées - gérées localement pour éviter un rechargement
   const [linkedInvoices, setLinkedInvoices] = useState<InvoiceStub[]>(
-    () => invoiceStubs.filter(inv => inv.chantier_id === chantierId),
+    () => invoiceStubs.filter(inv => inv.chantier_id === chantierId || (inv.quote_id && initialProfitability.budgetQuoteIds?.includes(inv.quote_id))),
   )
   const [linkingInvoiceId, setLinkingInvoiceId] = useState('')
   const [linkingInvoice, setLinkingInvoice] = useState(false)
@@ -179,7 +180,7 @@ export function useRentabilite({
       setLinkedInvoices(prev => [...prev, { ...inv, chantier_id: chantierId }])
       setProfitability(prev => recalc({
         ...prev,
-        revenueHt: prev.revenueHt + (inv.total_ht ?? 0),
+        revenueHt: prev.revenueHt + signedProfitabilityInvoiceHt(inv),
         collectedRevenueHt: prev.collectedRevenueHt + invoiceCollectedHt(inv),
       }))
     }
@@ -194,12 +195,15 @@ export function useRentabilite({
     setUnlinkingId(null)
     if (error) { setActionError(error); return }
     const inv = linkedInvoices.find(i => i.id === invoiceId)
-    setLinkedInvoices(prev => prev.filter(i => i.id !== invoiceId))
-    setProfitability(prev => recalc({
-      ...prev,
-      revenueHt: prev.revenueHt - (inv?.total_ht ?? 0),
-      collectedRevenueHt: prev.collectedRevenueHt - (inv ? invoiceCollectedHt(inv) : 0),
-    }))
+    const staysWithQuote = Boolean(inv?.quote_id && profitability.budgetQuoteIds?.includes(inv.quote_id))
+    setLinkedInvoices(prev => staysWithQuote ? prev.map(i => i.id === invoiceId ? { ...i, chantier_id: null } : i) : prev.filter(i => i.id !== invoiceId))
+    if (!staysWithQuote && inv) {
+      setProfitability(prev => recalc({
+        ...prev,
+        revenueHt: prev.revenueHt - signedProfitabilityInvoiceHt(inv),
+        collectedRevenueHt: prev.collectedRevenueHt - invoiceCollectedHt(inv),
+      }))
+    }
   }
 
   // Taux horaires
@@ -264,7 +268,9 @@ export function useRentabilite({
     const parsed = parseFloat(marginInput.replace(',', '.'))
     if (isNaN(parsed) || parsed < 0 || parsed >= 100) return false
     setMarginSaving(true)
-    await updateChantier(chantierId, { targetMarginPct: parsed })
+    setActionError(null)
+    const { error } = await updateChantier(chantierId, { targetMarginPct: parsed })
+    if (error) { setMarginSaving(false); setActionError(error); return false }
     setTargetMarginPct(parsed)
     setMarginSaving(false)
     setMarginOpen(false)

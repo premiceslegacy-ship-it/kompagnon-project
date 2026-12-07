@@ -119,6 +119,27 @@ async function deleteQualificationTenant(partial: PartialTenant): Promise<void> 
   let failed = false
   let deleteUser = true
   if (orgId) {
+    const { data: sources, error: sourceError } = await admin.from('received_invoices')
+      .select('original_source_storage_path').eq('organization_id', orgId).not('original_source_storage_path', 'is', null)
+    if (sourceError) throw new Error('Qualification fixture could not read its own supplier PDFs for cleanup.')
+    const paths = (sources ?? []).map(row => row.original_source_storage_path as string)
+    if (paths.some(path => !path.startsWith(`${orgId}/received-invoices/`))) {
+      throw new Error('Qualification fixture refused an unowned supplier PDF path.')
+    }
+    if (paths.length > 0) {
+      const { error: storageError } = await admin.storage.from('received-invoice-sources').remove(paths)
+      if (storageError) throw new Error('Qualification fixture could not remove its own supplier PDFs.')
+    }
+    // Delete pointages before cascading members: their actor check forbids a
+    // transient row with neither member_id nor user_id during tenant teardown.
+    const { data: chantiers, error: chantierError } = await admin.from('chantiers')
+      .select('id').eq('organization_id', orgId)
+    if (chantierError) throw new Error('Qualification fixture could not read its own chantiers for cleanup.')
+    const chantierIds = (chantiers ?? []).map(row => row.id as string)
+    if (chantierIds.length > 0) {
+      const { error: pointageError } = await admin.from('chantier_pointages').delete().in('chantier_id', chantierIds)
+      if (pointageError) throw new Error(`Qualification pointage cleanup failed (${pointageError.code}).`)
+    }
     const { error } = await admin.from('organizations').delete().eq('id', orgId)
     if (error) {
       failed = true

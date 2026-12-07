@@ -11,13 +11,15 @@ import { archiveQuote, markQuoteAccepted, duplicateQuote } from '@/lib/data/muta
 import { archiveInvoice, markInvoicePaid, generateDepositInvoice, recordScheduledPayment } from '@/lib/data/mutations/invoices'
 import { createInvoiceCreditNote, createQuoteBalanceInvoice } from '@/lib/data/mutations/invoice-adjustments'
 import { createChantierFromQuote } from '@/lib/data/mutations/chantiers'
-import { linkReceivedInvoiceToChantier } from '@/lib/data/mutations/chantier-expenses'
+import ReceivedInvoiceAllocation, { type ReceivedInvoiceAllocationDraft } from '@/components/received-invoices/ReceivedInvoiceAllocation'
+import ManualReceivedInvoiceSheet from '@/components/received-invoices/ManualReceivedInvoiceSheet'
 import ImportDocumentsModal from './ImportDocumentsModal'
 import SituationsSection from '@/components/situations/SituationsSection'
 import { loadSituationsSummary } from './actions'
 import type { SituationsSummary } from '@/lib/data/queries/invoices'
 import { todayParis } from '@/lib/utils'
 import { roundMoney } from '@/lib/utils/money'
+import { getClientDisplayName } from '@/lib/client'
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
@@ -122,7 +124,7 @@ export default function FinancesClient({
   canCreateInvoice, canSendInvoice, canRecordPayment, canDeleteInvoice,
   canCreateSituation = false, canCreateSolde = false, canCreateCredit = false,
   canViewReceivedInvoices = false, initialReceivedInvoices = [],
-  linkableChantiers = [], canLinkReceivedInvoice = false,
+  linkableChantiers = [], canProcessReceivedInvoices = false, canAllocateReceivedInvoices = false,
 }: {
   initialQuotes: Quote[]
   initialInvoices: Invoice[]
@@ -140,7 +142,8 @@ export default function FinancesClient({
   canViewReceivedInvoices?: boolean
   initialReceivedInvoices?: ReceivedInvoice[]
   linkableChantiers?: { id: string; title: string }[]
-  canLinkReceivedInvoice?: boolean
+  canProcessReceivedInvoices?: boolean
+  canAllocateReceivedInvoices?: boolean
 }) {
   const [selected, setSelected] = useState<Selected | null>(null)
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null)
@@ -152,7 +155,16 @@ export default function FinancesClient({
       : 'quotes'
   )
   const [receivedInvoices, setReceivedInvoices] = useState(initialReceivedInvoices)
-  const [linkingReceivedInvoiceId, setLinkingReceivedInvoiceId] = useState<string | null>(null)
+  const [receivedAllocationDrafts, setReceivedAllocationDrafts] = useState<Record<string, ReceivedInvoiceAllocationDraft>>({})
+  const [receivedAllocationBusy, setReceivedAllocationBusy] = useState<Record<string, boolean>>({})
+  const requestedReceivedId = searchParams.get('received')
+  useEffect(() => {
+    if (canViewReceivedInvoices && requestedReceivedId) {
+      setActiveTab('received')
+      setSelected({ kind: 'received', id: requestedReceivedId })
+    }
+  }, [canViewReceivedInvoices, requestedReceivedId])
+  const [manualReceivedInvoiceOpen, setManualReceivedInvoiceOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [quotes, setQuotes] = useState(initialQuotes)
@@ -219,7 +231,7 @@ export default function FinancesClient({
   // ── Quote filters & stats ────────────────────────────────────────────────────
 
   const filtered = quotes.filter(q => {
-    const clientName = q.client?.company_name ?? q.client?.email ?? ''
+    const clientName = q.client ? `${getClientDisplayName(q.client)} ${q.client.email ?? ''}` : ''
     const matchSearch = !searchTerm ||
       clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (q.number ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -266,7 +278,7 @@ export default function FinancesClient({
   const invDate = (inv: Invoice) => inv.issue_date ?? inv.sent_at ?? inv.created_at
 
   const filteredInvoices = invoices.filter(inv => {
-    const clientName = inv.client?.company_name ?? inv.client?.email ?? ''
+    const clientName = inv.client ? `${getClientDisplayName(inv.client)} ${inv.client.email ?? ''}` : ''
     const matchSearch = !searchTerm ||
       clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (inv.number ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -533,20 +545,6 @@ export default function FinancesClient({
     router.replace(`/finances?tab=${tab}`, { scroll: false })
   }
 
-  const handleLinkReceivedInvoiceChantier = async (receivedInvoiceId: string, chantierId: string | null) => {
-    setLinkingReceivedInvoiceId(receivedInvoiceId)
-    const previousReceivedInvoices = receivedInvoices
-    const chantierTitle = chantierId ? (linkableChantiers.find(c => c.id === chantierId)?.title ?? null) : null
-    setReceivedInvoices(prev => prev.map(ri =>
-      ri.id === receivedInvoiceId ? { ...ri, chantier_id: chantierId, chantier_title: chantierTitle } : ri
-    ))
-    const res = await linkReceivedInvoiceToChantier(receivedInvoiceId, chantierId)
-    setLinkingReceivedInvoiceId(null)
-    if (res.error) {
-      setReceivedInvoices(previousReceivedInvoices)
-      setNotice({ message: res.error, error: true })
-    }
-  }
 
   // ── Retours d'action et détail ───────────────────────────────────────────────
 
@@ -635,7 +633,7 @@ export default function FinancesClient({
     return null
   }
 
-  const clientOf = (doc: Quote | Invoice) => doc.client?.company_name ?? doc.client?.email ?? 'Sans client'
+  const clientOf = (doc: Quote | Invoice) => doc.client ? getClientDisplayName(doc.client) : 'Sans client'
 
   // ── Résumé du segment, dans l'en-tête de la liste ────────────────────────────
   const summary = activeTab === 'quotes'
@@ -685,10 +683,10 @@ export default function FinancesClient({
   ]
 
   const createPrimary = activeTab === 'invoices'
-    ? (canCreateInvoice ? { label: 'Nouvelle facture', href: invoiceEditorHref() } : null)
+    ? (canCreateInvoice ? { label: 'Nouvelle facture', onClick: () => go(invoiceEditorHref()) } : null)
     : activeTab === 'quotes'
-      ? (canCreateQuote ? { label: 'Nouveau devis', href: quoteEditorHref() } : null)
-      : null
+      ? (canCreateQuote ? { label: 'Nouveau devis', onClick: () => go(quoteEditorHref()) } : null)
+      : (canProcessReceivedInvoices ? { label: 'Ajouter une facture fournisseur', onClick: () => setManualReceivedInvoiceOpen(true) } : null)
 
   return (
     <main className={screen.root}>
@@ -719,8 +717,8 @@ export default function FinancesClient({
             />
             {createPrimary ? (
               <>
-                <Button size="md" className={styles.createWide} onClick={() => go(createPrimary.href)}>{createPrimary.label}</Button>
-                <button type="button" className={styles.createRound} onClick={() => go(createPrimary.href)} aria-label={createPrimary.label}>
+                <Button size="md" className={styles.createWide} onClick={createPrimary.onClick}>{createPrimary.label}</Button>
+                <button type="button" className={styles.createRound} onClick={createPrimary.onClick} aria-label={createPrimary.label}>
                   <Plus size={20} aria-hidden="true" />
                 </button>
               </>
@@ -988,6 +986,7 @@ export default function FinancesClient({
         open={selectedReceived !== null}
         onOpenChange={(open) => { if (!open) setSelected(null) }}
         title={selectedReceived ? `Facture ${selectedReceived.invoice_number}` : 'Facture reçue'}
+        dismissible={!selectedReceived || !receivedAllocationBusy[selectedReceived.id]}
         description={selectedReceived?.supplier_name}
       >
         {selectedReceived ? (() => {
@@ -1001,32 +1000,52 @@ export default function FinancesClient({
                 <div className={screen.sub}>{formatCurrency(ri.total_ht)} HT · TVA {formatCurrency(ri.total_tva)}</div>
               </section>
               <ListGroup title="Informations">
-                <ListRow title="Reçue le" trailing={<span className={styles.value}>{shortDate(ri.invoice_date)}</span>} />
+                <ListRow title="Date de facture" trailing={<span className={styles.value}>{shortDate(ri.invoice_date)}</span>} />
                 {ri.due_date ? <ListRow title="Échéance" trailing={<span className={styles.value}>{shortDate(ri.due_date)}</span>} /> : null}
                 {ri.status === 'rejected' && ri.rejection_reason ? <ListRow title="Motif du rejet" description={ri.rejection_reason} /> : null}
               </ListGroup>
-              {canLinkReceivedInvoice ? (
-                <ListGroup title="Chantier rattaché" description="La facture compte dans la rentabilité du chantier choisi.">
-                  {[{ id: '', title: 'Aucun chantier' }, ...linkableChantiers].map(c => {
-                    const on = (ri.chantier_id ?? '') === c.id
-                    return (
-                      <ListRow
-                        key={c.id || 'none'}
-                        title={c.title}
-                        trailing={on ? <span className={styles.tick} aria-label="Sélectionné">✓</span> : undefined}
-                        disabled={linkingReceivedInvoiceId === ri.id}
-                        onClick={() => { if (!on) handleLinkReceivedInvoiceChantier(ri.id, c.id || null) }}
-                      />
-                    )
-                  })}
-                </ListGroup>
-              ) : (
-                <ListGroup title="Chantier rattaché"><ListRow title={ri.chantier_title ?? 'Aucun chantier'} /></ListGroup>
-              )}
+              <ReceivedInvoiceAllocation
+                key={ri.id}
+                invoiceId={ri.id}
+                totalHt={ri.total_ht}
+                totalTva={ri.total_tva}
+                chantiers={linkableChantiers}
+                canEdit={canAllocateReceivedInvoices && ri.status !== 'rejected'}
+                initialDraft={receivedAllocationDrafts[ri.id]}
+                onDraftChange={(draft) => {
+                  setReceivedAllocationDrafts((current) => {
+                    if (draft) return { ...current, [ri.id]: draft }
+                    if (!Object.hasOwn(current, ri.id)) return current
+                    const next = { ...current }
+                    delete next[ri.id]
+                    return next
+                  })
+                }}
+                onBusyChange={(busy) => {
+                  setReceivedAllocationBusy((current) => {
+                    if (Boolean(current[ri.id]) === busy) return current
+                    const next = { ...current }
+                    if (busy) next[ri.id] = true
+                    else delete next[ri.id]
+                    return next
+                  })
+                }}
+                onSaved={handleRefresh}
+              />
             </div>
           )
         })() : null}
       </Sheet>
+
+      <ManualReceivedInvoiceSheet
+        open={manualReceivedInvoiceOpen}
+        onOpenChange={setManualReceivedInvoiceOpen}
+        onCreated={(invoiceId) => {
+          setManualReceivedInvoiceOpen(false)
+          setSelected({ kind: 'received', id: invoiceId })
+          handleRefresh()
+        }}
+      />
 
       {/* ── Encaisser un versement ── */}
       <Sheet
