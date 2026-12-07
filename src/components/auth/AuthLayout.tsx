@@ -33,7 +33,7 @@ export function AuthLayout({
   children,
 }: AuthLayoutProps) {
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-atelier-auth-surface>
       <div className={styles.inner} data-size={size}>
         {backHref ? (
           <Link href={backHref} className={styles.back}>
