@@ -261,8 +261,9 @@
     --skeleton-block: color-mix(in oklab, #fff 5%, transparent);
     --skeleton-line: color-mix(in oklab, #fff 3%, transparent);
   }
-  /* Les nouveaux rôles restent absents du cockpit ; les anciens canaux y restent inchangés. */
-  html[data-atelier-surface="app"] {
+  /* L'app et les écrans d'entrée partagent leurs rôles ; le shell cockpit reste hérité. */
+  html[data-atelier-surface="app"],
+  [data-atelier-auth-surface] {
     --font-jakarta: var(--font-geist);
     --at-fond-rgb: 242 242 247;
     --at-carte-rgb: 253 253 254;
@@ -447,7 +448,8 @@
     color: var(--at-encre);
   }
 
-  html[data-atelier-surface="app"].dark {
+  html[data-atelier-surface="app"].dark,
+  html.dark [data-atelier-auth-surface] {
     --at-fond-rgb: 0 0 0;
     --at-carte-rgb: 27 27 27;
     --at-carte-2-rgb: 44 44 44;
@@ -504,7 +506,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html[data-atelier-surface="app"] {
+    html[data-atelier-surface="app"],
+    [data-atelier-auth-surface] {
       --at-duree-apparition: 0.12s;
       --at-duree-deplacement: 0.01s;
       --at-duree-couleur: 0.12s;

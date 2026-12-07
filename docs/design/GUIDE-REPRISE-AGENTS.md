@@ -45,6 +45,8 @@ Décisions déjà prises, à appliquer sans les rediscuter :
 - Vouvoiement ; boutons à verbe (« Envoyer le devis ») ; pas de « Oups », pas de point d'exclamation, pas de tiret cadratin ; espaces insécables avant `: ; ? ! %` et `€`.
 - **Le serveur ne bouge pas** : pas de changement aux `page.tsx` serveur, `src/lib/data/**`, `src/app/api/**`, `supabase/`, ni aux permissions et modules. Exception : une fonction explicitement nommée par le plan, dans une PR à part avec son test (déjà faits : quota de Sarah, nouveau lien de signature).
 - **Le cockpit `/orsayn` est intouchable** : ses fichiers, ses jetons `--cockpit-*`, ses anciennes classes (`.card`, `.input`, `.btn-pill`, `.cockpit-*`, `--bg-base`…), General Sans, son thème clair.
+  Les écrans publics `AuthLayout` partagent les rôles `--at-*` dans leur propre conteneur `data-atelier-auth-surface`, y compris dans le build opérateur ; cela ne les expose pas au shell `/orsayn`.
+  Vérifier `e2e/auth-entry.spec.ts` dans les deux profils : app par défaut, puis `E2E_OPERATOR_MODE=true`, toujours avec le serveur et le backend locaux de qualification.
 - Les droits et modules restent : chaque bloc garde sa clé de permission et son module ; le vocabulaire suit le profil d'activité (`btp`, `industry`, `cleaning`).
 
 ## 4. Patterns : quel composant pour quel besoin
@@ -95,7 +97,7 @@ Le marqueur `// @atelier-migrated` (ou `/* @atelier-migrated */` en CSS) active 
 
 ## 6. Carte du dépôt
 
-- `src/app/globals.css` : jetons `--at-*` (surface `app`, + `.dark`) et couche héritée du cockpit.
+- `src/app/globals.css` : jetons `--at-*` (surface `app` et conteneur `AuthLayout`, + `.dark`) et couche héritée du cockpit.
 - `src/components/ui/` : la bibliothèque. `src/lib/motion.ts` : rôles de mouvement.
 - `src/components/errors/` : `ErrorPage`, `ErrorActions`, `AccessDenied` ; `src/components/layout/` : `AppShell`, `Sidebar`/`TabBar`, `OfflineBanner`.
 - `src/lib/pdf/` : moteur des dix PDF (pdf-lib + fontkit, `engine/kit.ts`, `engine/legal.ts`) ; `scripts/render-pdf-samples.mts` les rend sur des jeux d'exemple. Les invariants Factur-X ne se touchent pas.

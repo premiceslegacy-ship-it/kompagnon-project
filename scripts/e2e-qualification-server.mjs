@@ -255,7 +255,10 @@ try {
     RESEND_FROM_NAME: 'Atelier Qualification',
     RESEND_REPLY_TO_ADDRESS: 'qualification-replies@atelier.test',
     SHARED_EMAIL_DOMAIN: '',
-    OPERATOR_MODE: 'app',
+    OPERATOR_MODE: process.env.E2E_OPERATOR_MODE === 'true' ? 'true' : 'app',
+    OPERATOR_SUPABASE_URL: supabaseUrl.origin,
+    OPERATOR_SUPABASE_ANON_KEY: anonKey,
+    OPERATOR_SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
     NEXT_TELEMETRY_DISABLED: '1',
     NODE_OPTIONS: nodeOptions,
   })
