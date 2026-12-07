@@ -13,14 +13,15 @@
 // d'invalidation par tag depuis les mutations en v1 — à ajouter seulement si
 // 60s s'avère insuffisant en usage réel (voir docs/perf-dashboard-cache-kv.md).
 import { unstable_cache } from 'next/cache'
+import { hasPermission } from './membership'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getBillingTrend, getDashboardStats, getDashboardSetupReadiness, getPrevMonthKPIs, type DashboardStats, type DashboardSetupReadiness, type MonthBilling } from './dashboard'
 
 const REVALIDATE_SECONDS = 60
 
 const cachedGetDashboardStats = unstable_cache(
-  async (orgId: string, month: string): Promise<DashboardStats> =>
-    getDashboardStats(month, { client: createAdminClient(), orgId }),
+  async (orgId: string, month: string, canViewChantierRisks: boolean): Promise<DashboardStats> =>
+    getDashboardStats(month, { client: createAdminClient(), orgId, canViewChantierRisks }),
   ['dashboard-stats-v1'],
   { revalidate: REVALIDATE_SECONDS },
 )
@@ -49,12 +50,17 @@ const cachedGetDashboardSetupReadiness = unstable_cache(
 /**
  * orgId doit être résolu par l'appelant (getCurrentOrganizationId(), hors
  * cache) avant ces appels — jamais depuis l'intérieur d'une fonction cachée.
- * La clé de cache Next inclut automatiquement les arguments passés à la
- * fonction enveloppée (orgId, month), donc pas de fuite entre organisations :
+ * La clé de cache Next inclut les arguments de la fonction enveloppée
+ * (orgId, month et le droit composite coûts+chantiers), sans fuite entre organisations :
  * chaque org a sa propre entrée de cache.
  */
-export function getDashboardStatsCached(orgId: string, month: string): Promise<DashboardStats> {
-  return cachedGetDashboardStats(orgId, month)
+export async function getDashboardStatsCached(orgId: string, month: string): Promise<DashboardStats> {
+  // Both rights are resolved before unstable_cache and the composite fact is in its key.
+  const [canViewExpenses, canViewChantiers] = await Promise.all([
+    hasPermission('chantiers.expenses.view'),
+    hasPermission('chantiers.view'),
+  ])
+  return cachedGetDashboardStats(orgId, month, canViewExpenses && canViewChantiers)
 }
 
 export function getPrevMonthKPIsCached(orgId: string, month: string): Promise<Pick<DashboardStats, 'caMois' | 'encaisseMois'>> {

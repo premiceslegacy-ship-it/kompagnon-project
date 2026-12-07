@@ -1,11 +1,24 @@
+import type { ChantierExpenseCategory } from '@/lib/chantier-expense-categories'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from './clients'
 import { hasPermission } from './membership'
+import { getChantierContractBudget, type ChantierContractBudget } from './chantier-contract-budget'
+import {
+  centsToMoney,
+  isReceivedInvoiceSourcePath,
+  verifiedReceivedInvoiceProviderUrl,
+} from '@/lib/received-invoice-allocations'
+import { selectIssuedProfitabilityInvoices, signedProfitabilityInvoiceHt, sumSupplierCostsByCategory } from '@/lib/chantier-profitability-model'
+import { fetchReceivedInvoiceCostRows, type ReceivedInvoiceCostRow } from './received-invoice-costs'
+
+const COST_PAGE_SIZE = 500
+const UUID_FILTER_BATCH_SIZE = 100
 
 export type ChantierExpense = {
   id: string
   chantier_id: string
-  category: 'materiel' | 'sous_traitance' | 'location' | 'transport' | 'autre'
+  category: ChantierExpenseCategory
   label: string
   amount_ht: number
   vat_rate: number
@@ -17,6 +30,38 @@ export type ChantierExpense = {
   created_by: string | null
   created_by_name?: string | null
   created_at: string
+}
+
+export type SupplierInvoiceCost = {
+  invoiceId: string
+  invoiceNumber: string
+  supplierName: string
+  label: string
+  amountHt: number
+  category: ChantierExpenseCategory
+  vatRate: number | null
+  invoiceDate: string
+  sourceExists: boolean | null
+  sourceAvailable: boolean
+}
+
+type PointageCostRow = {
+  id: string
+  user_id: string | null
+  member_id: string | null
+  date: string
+  hours: number | null
+  rate_snapshot: number | null
+}
+type ProfitabilityInvoiceRow = {
+  id: string
+  total_ht: number | null
+  total_ttc: number | null
+  total_paid: number | null
+  invoice_type: string | null
+  is_credit_note: boolean | null
+  status: string
+  issue_date: string | null
 }
 
 export type LaborByMemberEntry = {
@@ -61,6 +106,11 @@ export type ChantierProfitability = {
   laborByMember: LaborByMemberEntry[]
   periods: ChantierProfitabilityPeriod[]
   ownExpensesOnly?: boolean   // vrai si l'utilisateur ne voit que ses propres dépenses
+  budgetIsContract?: boolean
+  budgetAmendmentCount?: number
+  budgetAmendmentsHt?: number
+  supplierInvoiceCosts?: SupplierInvoiceCost[]
+  budgetQuoteIds?: string[]
 }
 
 function monthKey(date: string | null | undefined) {
@@ -72,7 +122,15 @@ function monthLabel(key: string) {
   return new Date(year, month - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 }
 
-function paidHt(inv: { status: string; total_ht: number | null; total_ttc: number | null; total_paid: number | null }) {
+function paidHt(inv: {
+  status: string
+  total_ht: number | null
+  total_ttc: number | null
+  total_paid: number | null
+  invoice_type: string | null
+  is_credit_note?: boolean | null
+}) {
+  if (inv.invoice_type === 'avoir' || inv.is_credit_note) return 0
   const totalHt = inv.total_ht ?? 0
   const totalTtc = inv.total_ttc ?? 0
   if (inv.status === 'paid') return totalHt
@@ -81,9 +139,10 @@ function paidHt(inv: { status: string; total_ht: number | null; total_ttc: numbe
 }
 
 export async function getChantierProfitability(chantierId: string): Promise<ChantierProfitability | null> {
-  const [canView, canCreate] = await Promise.all([
+  const [canView, canCreate, canViewReceivedInvoices] = await Promise.all([
     hasPermission('chantiers.expenses.view'),
     hasPermission('chantiers.expenses.create'),
+    hasPermission('received_invoices.view'),
   ])
   if (!canView && !canCreate) return null
 
@@ -104,22 +163,44 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
     .single()
 
   if (!chantier) return null
+  const budgetClient = canView ? createAdminClient() : supabase
+  let contractBudget: ChantierContractBudget
+  try {
+    contractBudget = await getChantierContractBudget(budgetClient, orgId, chantier)
+  } catch (error) {
+    console.error('[getChantierProfitability] contract budget unavailable', error)
+    return null
+  }
+
 
   // 2. Budgets de coûts réels depuis les lignes du devis (unit_cost_ht × quantity)
   let budgetCostMaterial = 0
   let budgetCostLabor = 0
   let budgetCostOther = 0
-  if (chantier.quote_id) {
-    const { data: quoteItems } = await supabase
-      .from('quote_items')
-      .select('type, quantity, unit_cost_ht')
-      .eq('quote_id', chantier.quote_id)
-      .not('unit_cost_ht', 'is', null)
-    for (const item of quoteItems ?? []) {
-      const cost = (item.unit_cost_ht as number) * (item.quantity as number)
-      if (item.type === 'material') budgetCostMaterial += cost
-      else if (item.type === 'labor') budgetCostLabor += cost
-      else budgetCostOther += cost
+  if (contractBudget.quoteIds.length > 0) {
+    for (let idsOffset = 0; idsOffset < contractBudget.quoteIds.length; idsOffset += UUID_FILTER_BATCH_SIZE) {
+      const quoteIds = contractBudget.quoteIds.slice(idsOffset, idsOffset + UUID_FILTER_BATCH_SIZE)
+      for (let offset = 0; ; offset += COST_PAGE_SIZE) {
+        const { data, error } = await budgetClient
+          .from('quote_items')
+          .select('id, type, quantity, unit_cost_ht')
+          .in('quote_id', quoteIds)
+          .not('unit_cost_ht', 'is', null)
+          .order('id', { ascending: true })
+          .range(offset, offset + COST_PAGE_SIZE - 1)
+        if (error) {
+          console.error('[getChantierProfitability] quote item lookup failed', { code: error.code })
+          return null
+        }
+        const page = (data ?? []) as Array<{ id: string; type: string; quantity: number; unit_cost_ht: number }>
+        for (const item of page) {
+          const cost = item.unit_cost_ht * item.quantity
+          if (item.type === 'material') budgetCostMaterial += cost
+          else if (item.type === 'labor') budgetCostLabor += cost
+          else budgetCostOther += cost
+        }
+        if (page.length < COST_PAGE_SIZE) break
+      }
     }
   }
   const budgetCostTotal = budgetCostMaterial + budgetCostLabor + budgetCostOther
@@ -134,12 +215,23 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
   const orgFallback: number | null = org?.default_labor_cost_per_hour
     ?? (org?.default_hourly_rate ? org.default_hourly_rate * 0.5 : null)
 
-  // 3. Heures par membre + taux individuels
-  const { data: pointages } = await supabase
-    .from('chantier_pointages')
-    .select('user_id, member_id, date, hours, rate_snapshot')
-    .eq('chantier_id', chantierId)
-
+  // Read every pointage page in stable primary-key order before aggregating hours/costs.
+  const pointages: PointageCostRow[] = []
+  for (let offset = 0; ; offset += COST_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('chantier_pointages')
+      .select('id, user_id, member_id, date, hours, rate_snapshot')
+      .eq('chantier_id', chantierId)
+      .order('id', { ascending: true })
+      .range(offset, offset + COST_PAGE_SIZE - 1)
+    if (error) {
+      console.error('[getChantierProfitability] pointage lookup failed', { code: error.code })
+      return null
+    }
+    const page = (data ?? []) as PointageCostRow[]
+    pointages.push(...page)
+    if (page.length < COST_PAGE_SIZE) break
+  }
   // Agréger heures et coût par user_id / member_id
   // rate_snapshot prioritaire — fallback dynamique pour les anciens pointages
   const hoursByUser: Record<string, number> = {}
@@ -275,94 +367,200 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
   const hoursLogged = laborByMember.reduce((s, e) => s + e.hours, 0)
   const costLabor   = laborByMember.reduce((s, e) => s + e.cost, 0)
 
-  // 4. Dépenses enregistrées (filtrées par créateur si l'utilisateur ne peut voir que les siennes)
-  let expensesQuery = supabase
-    .from('chantier_expenses')
-    .select('*')
-    .eq('chantier_id', chantierId)
-    .order('expense_date', { ascending: false })
-  if (ownExpensesOnly && user?.id) {
-    expensesQuery = expensesQuery.eq('created_by', user.id)
+  // Read every expense page in a stable date/id order; otherwise a large chantier
+  // would silently stop at PostgREST's default row limit.
+  const expenses: ChantierExpense[] = []
+  for (let offset = 0; ; offset += COST_PAGE_SIZE) {
+    let expensesQuery = supabase
+      .from('chantier_expenses')
+      .select('*')
+      .eq('chantier_id', chantierId)
+      .order('expense_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + COST_PAGE_SIZE - 1)
+    if (ownExpensesOnly && user?.id) expensesQuery = expensesQuery.eq('created_by', user.id)
+    const { data, error } = await expensesQuery
+    if (error) {
+      console.error('[getChantierProfitability] expense lookup failed', { code: error.code })
+      return null
+    }
+    const page = (data ?? []) as ChantierExpense[]
+    expenses.push(...page)
+    if (page.length < COST_PAGE_SIZE) break
   }
-  const { data: expenses } = await expensesQuery
+
+  let receivedInvoiceCostRows: ReceivedInvoiceCostRow[] = []
+  if (!ownExpensesOnly) {
+    try {
+      receivedInvoiceCostRows = await fetchReceivedInvoiceCostRows(supabase, [chantierId], orgId)
+    } catch (error) {
+      console.error('[getChantierProfitability] received invoice cost lookup failed', error)
+      return null
+    }
+  }
+  const invoiceSourceById = new Map<string, boolean>()
+  const invoiceSourceExistsById = new Map<string, boolean | null>()
+  const sourceInvoiceIds = [...new Set(receivedInvoiceCostRows
+    .filter((row) => row.include_cost)
+    .map((row) => row.invoice_id))]
+  if (sourceInvoiceIds.length > 0) {
+    const admin = createAdminClient()
+    const sourceById = new Map<string, { id: string; original_source_storage_path: string | null; facturx_url: string | null }>()
+    for (let offset = 0; offset < sourceInvoiceIds.length; offset += 500) {
+      const batch = sourceInvoiceIds.slice(offset, offset + 500)
+      const { data: sourceRows, error: sourceError } = await admin
+        .from('received_invoices')
+        .select('id, original_source_storage_path, facturx_url')
+        .eq('organization_id', orgId)
+        .in('id', batch)
+      if (sourceError) {
+        console.error('[getChantierProfitability] received invoice source lookup failed', { code: sourceError.code })
+        continue
+      }
+      for (const source of (sourceRows ?? []) as Array<{ id: string; original_source_storage_path: string | null; facturx_url: string | null }>) {
+        sourceById.set(source.id, source)
+      }
+    }
+    const providerEndpoint = process.env.SUPER_PDP_API_ENDPOINT?.trim() ?? ''
+    for (const invoiceId of sourceInvoiceIds) {
+      const source = sourceById.get(invoiceId)
+      if (!source) {
+        invoiceSourceExistsById.set(invoiceId, null)
+        continue
+      }
+      const storagePath = source.original_source_storage_path
+      const hasStoragePath = typeof storagePath === 'string'
+      const providerUrlPresent = typeof source.facturx_url === 'string' && source.facturx_url.trim().length > 0
+      const storageAvailable = hasStoragePath
+        && isReceivedInvoiceSourcePath(storagePath, orgId, invoiceId)
+      const providerAvailable = !hasStoragePath
+        && verifiedReceivedInvoiceProviderUrl(source.facturx_url, providerEndpoint) !== null
+      const available = storageAvailable || providerAvailable
+      invoiceSourceExistsById.set(invoiceId, available ? true : hasStoragePath || providerUrlPresent ? null : false)
+      invoiceSourceById.set(invoiceId, canViewReceivedInvoices && available)
+    }
+  }
+  const linkedInvoiceIds = new Set(
+    receivedInvoiceCostRows.filter((row) => row.exclude_expenses).map((row) => row.invoice_id),
+  )
+  const expenseRows = (expenses ?? []) as ChantierExpense[]
+  const visibleExpenses = expenseRows.filter((expense) =>
+    ownExpensesOnly || !expense.received_invoice_id || !linkedInvoiceIds.has(expense.received_invoice_id),
+  )
 
   // Résoudre les noms des créateurs de dépenses
-  const creatorIds = [...new Set((expenses ?? []).map((e: any) => e.created_by).filter(Boolean))]
+  const creatorIds = [...new Set(visibleExpenses.map((expense) => expense.created_by).filter((id): id is string => id !== null))]
   const creatorNameMap: Record<string, string | null> = {}
   if (creatorIds.length > 0) {
     const { data: profiles } = await supabase
       .from('profiles')
       .select('id, full_name')
       .in('id', creatorIds)
-    for (const p of profiles ?? []) {
-      creatorNameMap[p.id] = (p as any).full_name ?? null
+    for (const profile of (profiles ?? []) as Array<{ id: string; full_name: string | null }>) {
+      creatorNameMap[profile.id] = profile.full_name
     }
   }
 
-  const expenseList: ChantierExpense[] = (expenses ?? []).map((e: any) => ({
-    id: e.id,
-    chantier_id: e.chantier_id,
-    category: e.category,
-    label: e.label,
-    amount_ht: e.amount_ht,
-    vat_rate: e.vat_rate,
-    expense_date: e.expense_date,
-    supplier_name: e.supplier_name,
-    received_invoice_id: e.received_invoice_id,
-    receipt_storage_path: e.receipt_storage_path,
-    notes: e.notes,
-    created_by: e.created_by,
-    created_by_name: e.created_by ? (creatorNameMap[e.created_by] ?? null) : null,
-    created_at: e.created_at,
+  const expenseList: ChantierExpense[] = visibleExpenses.map((expense) => ({
+    id: expense.id,
+    chantier_id: expense.chantier_id,
+    category: expense.category,
+    label: expense.label,
+    amount_ht: expense.amount_ht,
+    vat_rate: expense.vat_rate,
+    expense_date: expense.expense_date,
+    supplier_name: expense.supplier_name,
+    received_invoice_id: expense.received_invoice_id,
+    receipt_storage_path: expense.receipt_storage_path,
+    notes: expense.notes,
+    created_by: expense.created_by,
+    created_by_name: expense.created_by ? (creatorNameMap[expense.created_by] ?? null) : null,
+    created_at: expense.created_at,
   }))
 
-  const costMaterial    = expenseList.filter(e => e.category === 'materiel').reduce((s, e) => s + e.amount_ht, 0)
-  const costSubcontract = expenseList.filter(e => e.category === 'sous_traitance').reduce((s, e) => s + e.amount_ht, 0)
-  const costOther       = expenseList.filter(e => ['location','transport','autre'].includes(e.category)).reduce((s, e) => s + e.amount_ht, 0)
+  const supplierInvoiceCosts: SupplierInvoiceCost[] = receivedInvoiceCostRows
+    .filter((row) => row.include_cost && row.chantier_id === chantierId && Number(row.amount_ht_cents) > 0)
+    .map((row) => ({
+      invoiceId: row.invoice_id,
+      invoiceNumber: row.invoice_number,
+      supplierName: row.supplier_name,
+      label: row.label ?? 'Facture non ventilée',
+      amountHt: centsToMoney(Number(row.amount_ht_cents)),
+      category: row.category as ChantierExpenseCategory,
+      vatRate: row.vat_rate === null ? null : Number(row.vat_rate),
+      sourceExists: invoiceSourceExistsById.get(row.invoice_id) ?? null,
+      invoiceDate: row.invoice_date,
+      sourceAvailable: invoiceSourceById.get(row.invoice_id) ?? false,
+    }))
 
-  // 5. CA facturé et encaissé : factures liées au chantier (chantier_id direct OU via le devis lié), hors avoirs
+  const supplierCostsByCategory = sumSupplierCostsByCategory(supplierInvoiceCosts)
+  const costMaterial = expenseList.filter((expense) => expense.category === 'materiel').reduce((sum, expense) => sum + expense.amount_ht, supplierCostsByCategory.materiel)
+  const costSubcontract = expenseList.filter((expense) => expense.category === 'sous_traitance').reduce((sum, expense) => sum + expense.amount_ht, supplierCostsByCategory.sous_traitance)
+  const costOther = expenseList.filter((expense) => ['location', 'transport', 'autre'].includes(expense.category)).reduce((sum, expense) => sum + expense.amount_ht, supplierCostsByCategory.location + supplierCostsByCategory.transport + supplierCostsByCategory.autre)
+
+  // 5. CA réellement facturé : factures émises du chantier/de ses devis contractuels.
   let revenueHt = 0
   let collectedRevenueHt = 0
-  let revenueInvoices: Array<{
-    id: string
-    total_ht: number | null
-    total_ttc: number | null
-    total_paid: number | null
-    invoice_type: string | null
-    status: string
-    issue_date: string | null
-  }> = []
+  let revenueInvoices: ProfitabilityInvoiceRow[] = []
   {
-    const orFilters: string[] = [`chantier_id.eq.${chantierId}`]
-    if (chantier.quote_id) orFilters.push(`quote_id.eq.${chantier.quote_id}`)
+    const invoiceById = new Map<string, ProfitabilityInvoiceRow>()
+    const rememberInvoices = (rows: ProfitabilityInvoiceRow[]) => {
+      for (const invoice of rows) {
+        if (!invoiceById.has(invoice.id)) invoiceById.set(invoice.id, invoice)
+      }
+    }
 
-    const { data: invoices } = await supabase
-      .from('invoices')
-      .select('id, total_ht, total_ttc, total_paid, invoice_type, status, issue_date')
-      .or(orFilters.join(','))
-      .eq('organization_id', orgId)
-      .neq('status', 'cancelled')
+    // Load direct chantier invoices and every contracted quote's invoices independently,
+    // then deduplicate by invoice identity because a row may satisfy both relations.
+    for (let offset = 0; ; offset += COST_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('invoices')
+        .select('id, total_ht, total_ttc, total_paid, invoice_type, is_credit_note, status, issue_date')
+        .eq('organization_id', orgId)
+        .eq('chantier_id', chantierId)
+        .in('status', ['sent', 'viewed', 'partial', 'paid', 'overdue'])
+        .order('id', { ascending: true })
+        .range(offset, offset + COST_PAGE_SIZE - 1)
+      if (error) {
+        console.error('[getChantierProfitability] chantier invoice lookup failed', { code: error.code })
+        return null
+      }
+      const page = (data ?? []) as ProfitabilityInvoiceRow[]
+      rememberInvoices(page)
+      if (page.length < COST_PAGE_SIZE) break
+    }
 
-    // Dédupliquer par id (au cas où une facture matche à la fois chantier_id et quote_id)
-    const seen = new Set<string>()
-    // Les acomptes sont inclus : le solde est calculé net de l'acompte déjà
-    // versé (voir mutations/chantiers.ts, thisInvoiceHt pour isSolde), donc
-    // acompte + solde = montant du devis, sans double-comptage.
-    const allValid = (invoices ?? []).filter((inv: any) => {
-      if (seen.has(inv.id)) return false
-      seen.add(inv.id)
-      return inv.invoice_type !== 'avoir'
-    })
-    // Si des situations/soldes existent, exclure les factures standard liées via quote_id
-    // (elles ont été remplacées par le mode situations et ne doivent pas être doublonnées)
-    const hasSituations = allValid.some((inv: any) => inv.invoice_type === 'situation' || inv.invoice_type === 'solde')
-    revenueInvoices = allValid.filter((inv: any) => !hasSituations || inv.invoice_type !== 'standard')
-    revenueHt = revenueInvoices.reduce((sum: number, inv: any) => sum + (inv.total_ht ?? 0), 0)
-    collectedRevenueHt = revenueInvoices.reduce((sum: number, inv: any) => {
-      const totalHt = inv.total_ht ?? 0
-      const totalTtc = inv.total_ttc ?? 0
-      if (inv.status === 'paid') return sum + totalHt
-      if (inv.status === 'partial' && totalTtc > 0) return sum + ((inv.total_paid ?? 0) / totalTtc) * totalHt
+    for (let idsOffset = 0; idsOffset < contractBudget.quoteIds.length; idsOffset += UUID_FILTER_BATCH_SIZE) {
+      const quoteIds = contractBudget.quoteIds.slice(idsOffset, idsOffset + UUID_FILTER_BATCH_SIZE)
+      for (let offset = 0; ; offset += COST_PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from('invoices')
+          .select('id, total_ht, total_ttc, total_paid, invoice_type, is_credit_note, status, issue_date')
+          .eq('organization_id', orgId)
+          .in('quote_id', quoteIds)
+          .in('status', ['sent', 'viewed', 'partial', 'paid', 'overdue'])
+          .order('id', { ascending: true })
+          .range(offset, offset + COST_PAGE_SIZE - 1)
+        if (error) {
+          console.error('[getChantierProfitability] quote invoice lookup failed', { code: error.code })
+          return null
+        }
+        const page = (data ?? []) as ProfitabilityInvoiceRow[]
+        rememberInvoices(page)
+        if (page.length < COST_PAGE_SIZE) break
+      }
+    }
+
+    // Drafts and cancelled documents are not billed revenue; issued credit notes
+    // remain so their signed amounts can reduce revenue.
+    revenueInvoices = selectIssuedProfitabilityInvoices([...invoiceById.values()])
+    revenueHt = revenueInvoices.reduce((sum, invoice) => sum + signedProfitabilityInvoiceHt(invoice), 0)
+    collectedRevenueHt = revenueInvoices.reduce((sum, invoice) => {
+      const totalHt = invoice.total_ht ?? 0
+      const totalTtc = invoice.total_ttc ?? 0
+      if (invoice.invoice_type === 'avoir' || invoice.is_credit_note) return sum
+      if (invoice.status === 'paid') return sum + totalHt
+      if (invoice.status === 'partial' && totalTtc > 0) return sum + ((invoice.total_paid ?? 0) / totalTtc) * totalHt
       return sum
     }, 0)
   }
@@ -388,6 +586,11 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
       laborByMember: [],
       periods: [],
       ownExpensesOnly: true,
+      budgetIsContract: false,
+      budgetAmendmentCount: 0,
+      budgetAmendmentsHt: 0,
+      supplierInvoiceCosts: [],
+      budgetQuoteIds: [],
     }
   }
 
@@ -411,17 +614,22 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
     return periodMap[key]
   }
 
-  for (const inv of revenueInvoices) {
-    const key = monthKey(inv.issue_date)
+  for (const invoice of revenueInvoices) {
+    const key = monthKey(invoice.issue_date)
     if (!key) continue
-    const p = ensurePeriod(key)
-    p.revenueHt += inv.total_ht ?? 0
-    p.collectedRevenueHt += paidHt(inv)
+    const period = ensurePeriod(key)
+    period.revenueHt += signedProfitabilityInvoiceHt(invoice)
+    period.collectedRevenueHt += paidHt(invoice)
   }
   for (const expense of expenseList) {
     const key = monthKey(expense.expense_date)
     if (!key) continue
     ensurePeriod(key).expensesHt += expense.amount_ht ?? 0
+  }
+  for (const invoiceCost of supplierInvoiceCosts) {
+    const key = monthKey(invoiceCost.invoiceDate)
+    if (!key) continue
+    ensurePeriod(key).expensesHt += invoiceCost.amountHt
   }
   const fantomeRateByMemberId: Record<string, number | null> = {}
   for (const fm of (fantomeMembresRes.data ?? []) as Array<{ id: string; taux_horaire: number | null }>) {
@@ -457,7 +665,7 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
     .sort((a, b) => b.period.localeCompare(a.period))
 
   return {
-    budgetHt: chantier.budget_ht ?? 0,
+    budgetHt: contractBudget.budgetHt,
     budgetCostMaterial,
     budgetCostLabor,
     budgetCostTotal,
@@ -475,5 +683,10 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
     laborByMember,
     periods,
     ownExpensesOnly: false,
+    budgetIsContract: contractBudget.isContract,
+    budgetAmendmentCount: contractBudget.amendmentCount,
+    budgetAmendmentsHt: contractBudget.amendmentsHt,
+    supplierInvoiceCosts,
+    budgetQuoteIds: contractBudget.quoteIds,
   }
 }

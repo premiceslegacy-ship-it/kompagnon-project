@@ -89,9 +89,12 @@ export async function createOrganizationExport(): Promise<{ error: string | null
       .from(ORGANIZATION_EXPORT_BUCKET)
       .createSignedUrl(built.bundlePath, ORGANIZATION_EXPORT_LINK_TTL_SECONDS)
 
-    let warning: string | null = finalSummary.invoice_documents_complete
+    let warning: string | null = finalSummary.data_complete
+      && finalSummary.invoice_documents_complete
+      && finalSummary.received_invoice_documents_complete
+      && finalSummary.warnings.length === 0
       ? null
-      : 'L’export est incomplet : un ou plusieurs PDF de facture historiques n’ont pas pu être vérifiés ou inclus.'
+      : 'L’export contient des avertissements : certaines données ou pièces n’ont pas pu être vérifiées ou incluses. Consultez le manifeste du ZIP.'
     if (signedError || !signedData?.signedUrl) {
       warning = [warning, "L'export a ete genere, mais le lien securise n'a pas pu etre prepare."].filter(Boolean).join(' ')
     } else if (!membership.email) {

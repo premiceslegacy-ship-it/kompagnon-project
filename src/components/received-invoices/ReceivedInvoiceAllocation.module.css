@@ -1,0 +1,230 @@
+/* @atelier-migrated */
+
+.root {
+  display: grid;
+  gap: var(--at-espace-16);
+  min-width: 0;
+}
+
+.allocationGroup {
+  margin-block-start: 0;
+}
+
+.allocation {
+  display: block;
+  min-height: 0;
+  padding: var(--at-espace-16);
+}
+
+.lineHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-espace-8);
+  margin-block-end: var(--at-espace-12);
+}
+
+.lineTitle,
+.sectionTitle {
+  min-width: 0;
+  margin: 0;
+  color: var(--at-encre);
+  font-family: var(--font-inter);
+  font-size: var(--at-taille-sous-titre);
+  font-weight: 600;
+  line-height: var(--at-interligne-sous-titre);
+  overflow-wrap: anywhere;
+}
+
+.removeButton {
+  flex: none;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--at-espace-12);
+  min-width: 0;
+}
+
+.summary {
+  display: grid;
+  gap: var(--at-espace-8);
+  padding-inline: var(--at-espace-16);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--at-espace-12);
+  margin: 0;
+  color: var(--at-encre-2);
+  font-size: var(--at-taille-sous-titre);
+  line-height: var(--at-interligne-sous-titre);
+}
+
+.summary strong {
+  flex: none;
+  color: var(--at-encre);
+  font-weight: 600;
+}
+
+.summary .over,
+.over strong {
+  color: var(--at-danger-texte);
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--at-espace-12);
+  min-height: 56px;
+  padding: var(--at-espace-16);
+}
+
+.sourceSection,
+.uploadBlock {
+  display: grid;
+  gap: var(--at-espace-8);
+  min-width: 0;
+}
+
+.sourceSection {
+  padding-inline: var(--at-espace-16);
+}
+
+.sourceLink {
+  display: grid;
+  gap: var(--at-espace-2);
+  min-width: 0;
+  min-height: 44px;
+  align-content: center;
+  color: var(--at-accent-texte);
+  font-size: var(--at-taille-corps);
+  font-weight: 600;
+  line-height: var(--at-interligne-corps);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.sourceName {
+  color: var(--at-encre-2);
+  font-size: var(--at-taille-note);
+  font-weight: 400;
+  line-height: var(--at-interligne-note);
+  overflow-wrap: anywhere;
+}
+
+.fileLabel {
+  color: var(--at-encre);
+  font-size: var(--at-taille-sous-titre);
+  font-weight: 600;
+  line-height: var(--at-interligne-sous-titre);
+}
+
+.fileInput {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--at-encre);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.fileInput::file-selector-button {
+  min-height: 44px;
+  margin-inline-end: var(--at-espace-8);
+  padding-inline: var(--at-espace-12);
+  border: 0;
+  border-radius: var(--at-rayon-bouton-arrondi);
+  background: var(--at-carte-2);
+  color: var(--at-encre);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fileInput:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+.help {
+  margin: 0;
+  color: var(--at-encre-2);
+  font-size: var(--at-taille-note);
+  line-height: var(--at-interligne-note);
+  overflow-wrap: anywhere;
+}
+
+.error,
+.status {
+  margin: 0;
+  font-size: var(--at-taille-sous-titre);
+  font-weight: 500;
+  line-height: var(--at-interligne-sous-titre);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--at-danger-texte);
+}
+
+.status {
+  color: color-mix(in srgb, var(--at-hausse) var(--at-sens-texte), var(--at-encre));
+}
+
+.inlineError {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--at-espace-8) var(--at-espace-12);
+}
+
+.saveButton {
+  width: 100%;
+  min-width: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--at-espace-16);
+  min-width: 0;
+}
+
+.manualFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--at-espace-12);
+  min-width: 0;
+}
+
+.totalTtc {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--at-espace-12);
+  margin: 0;
+  color: var(--at-encre-2);
+  font-size: var(--at-taille-sous-titre);
+  line-height: var(--at-interligne-sous-titre);
+  font-variant-numeric: tabular-nums;
+}
+
+.totalTtc strong {
+  flex: none;
+  color: var(--at-encre);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .fields,
+  .manualFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

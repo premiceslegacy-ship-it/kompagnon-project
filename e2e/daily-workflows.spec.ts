@@ -38,13 +38,10 @@ async function createQuoteInUi(page: Page, tenant: QualificationTenant, title: s
   await page.getByRole('button', { name: 'Je fais le devis moi-même' }).click()
   await page.getByRole('button', { name: 'Client', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: tenant.clientName }).click()
-  await page.getByPlaceholder('Ex: Rénovation toiture').fill(title)
+  await page.getByRole('textbox', { name: 'Titre', exact: true }).fill(title)
 
-  await page.getByRole('button', { name: 'Ajouter une section' }).first().click()
-  await page.getByRole('button', { name: 'Ajouter une ligne' }).first().click()
-  await page.getByRole('button', { name: /Saisie libre/ }).click()
-
-  const description = page.getByPlaceholder('Désignation...')
+  await page.getByRole('button', { name: /^Ajouter une prestation/ }).click()
+  const description = page.getByRole('dialog', { name: 'Prestation', exact: true }).getByRole('textbox', { name: 'Désignation', exact: true })
   await expect(description).toBeVisible()
   await description.fill(QUALIFICATION_DESCRIPTION)
   const quantity = page.getByRole('dialog').getByLabel('Quantité', { exact: true })

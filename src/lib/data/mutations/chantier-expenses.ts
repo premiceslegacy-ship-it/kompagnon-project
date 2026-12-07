@@ -1,5 +1,6 @@
 'use server'
 
+import type { ChantierExpenseCategory } from '@/lib/chantier-expense-categories'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
@@ -8,7 +9,6 @@ import { sendPushToOrg } from '@/lib/push'
 
 type Result = { error: string | null }
 
-export type ChantierExpenseCategory = 'materiel' | 'sous_traitance' | 'location' | 'transport' | 'autre'
 
 export type ChantierExpenseInput = {
   chantierId: string
@@ -193,39 +193,6 @@ export async function deleteChantierExpense(expenseId: string, chantierId: strin
   return { error: null }
 }
 
-export async function linkReceivedInvoiceToChantier(
-  receivedInvoiceId: string,
-  chantierId: string | null,
-): Promise<Result> {
-  if (!(await hasPermission('chantiers.expenses.edit'))) return { error: 'Action non autorisée.' }
-
-  const supabase = await createClient()
-  const orgId = await getCurrentOrganizationId()
-  if (!orgId) return { error: 'Non authentifié.' }
-  if (chantierId) {
-    const { data: chantier } = await supabase
-      .from('chantiers')
-      .select('id')
-      .eq('id', chantierId)
-      .eq('organization_id', orgId)
-      .maybeSingle()
-    if (!chantier) return { error: 'Chantier introuvable ou non autorisé.' }
-  }
-
-  const { error } = await supabase
-    .from('received_invoices')
-    .update({ chantier_id: chantierId })
-    .eq('id', receivedInvoiceId)
-    .eq('organization_id', orgId)
-
-  if (error) {
-    console.error('[linkReceivedInvoiceToChantier]', error)
-    return { error: 'Erreur lors du rattachement de la facture.' }
-  }
-
-  if (chantierId) revalidatePath(`/chantiers/${chantierId}`)
-  return { error: null }
-}
 
 export async function uploadExpenseReceipt(
   chantierId: string,

@@ -58,18 +58,19 @@ const CREATIONS: readonly (NavigationEntry & { readonly permission: string })[] 
   { id: 'create-quote', label: 'Devis', href: '/finances/quote-editor?returnTo=%2Ffinances', icon: 'document', permission: 'quotes.create' },
   { id: 'create-invoice', label: 'Facture', description: 'Depuis un devis', href: '/finances/invoice-editor?returnTo=%2Ffinances', icon: 'invoice', permission: 'invoices.create' },
   { id: 'create-client', label: 'Client', description: 'Nom et téléphone', href: '/clients?new=1', icon: 'clients', permission: 'clients.create' },
-  { id: 'create-chantier', label: 'Chantier', description: "À partir d'un devis", href: '/chantiers?new=1', icon: 'chantier', permission: 'chantiers.create' },
+  { id: 'create-chantier', label: 'Chantier', description: 'Travaux ou entretien', href: '/chantiers?new=1', icon: 'chantier', permission: 'chantiers.create' },
 ]
 
 export function buildNavigationModel({ permissionKeys, currentRoleSlug, modules }: NavigationAccess): NavigationModel {
   const permissions = new Set(permissionKeys)
   const wildcard = permissions.has('*')
   const can = (key: string) => wildcard || permissions.has(key)
-  const financeVisible = can('quotes.view') || can('invoices.view')
+  const outgoingVisible = can('quotes.view') || can('invoices.view')
   const documents: NavigationEntry[] = []
-  if (financeVisible) documents.push({ ...DOCUMENTS, label: 'Devis et factures' })
+  if (outgoingVisible) documents.push({ ...DOCUMENTS, label: 'Devis et factures' })
+  else if (can('received_invoices.view')) documents.push({ ...DOCUMENTS, label: 'Factures fournisseurs', href: '/finances?tab=received' })
   if (can('contracts.view')) documents.push(CONTRACTS)
-  if (financeVisible) documents.push(RECURRING)
+  if (outgoingVisible) documents.push(RECURRING)
   const quoteAi = (currentRoleSlug === 'owner' || currentRoleSlug === 'admin') && (modules.quote_ai || modules.document_import_ai || modules.voice_input)
   const chantiers = can('chantiers.view') ? [CHANTIERS, PLANNING] : []
   const clients: NavigationEntry[] = []

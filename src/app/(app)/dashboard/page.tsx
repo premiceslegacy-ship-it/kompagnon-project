@@ -180,7 +180,9 @@ export default async function DashboardPage({
     canViewCA && orgId ? getBillingTrendCached(orgId, selectedMonth) : Promise.resolve([] as MonthBilling[]),
   ])
 
-  const toFollow = stats.urgentItems.filter(item => !SENT_TYPES.has(item.type)).length
+  const canSeeCosts = perms.has('*') || perms.has('chantiers.expenses.view')
+  const urgentItems = stats.urgentItems.filter(item => canSeeCosts || item.type !== 'chantier_profitability')
+  const toFollow = urgentItems.filter(item => !SENT_TYPES.has(item.type)).length
   const title = toFollow === 0
     ? 'Tout est à jour'
     : `${toFollow} point${toFollow > 1 ? 's' : ''} à suivre`
@@ -191,7 +193,7 @@ export default async function DashboardPage({
         <TodayHeader kicker={todayKicker()} title={title} />
         <div className={styles.cols}>
           <div>
-            <UrgentTasksClient initialItems={stats.urgentItems} facturesEnRetard={stats.facturesEnRetard} quoteAiEnabled={modules.quote_ai} />
+            <UrgentTasksClient initialItems={urgentItems} facturesEnRetard={stats.facturesEnRetard} quoteAiEnabled={modules.quote_ai} />
             <PlanningDigestWidget slots={todaySlots} />
           </div>
           <div className={styles.side}>

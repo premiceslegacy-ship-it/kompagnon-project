@@ -1,8 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
 import { hasPermission } from '@/lib/data/queries/membership'
 import { dateParis, todayParis } from '@/lib/utils'
 import { clientNameFromJoin } from '@/lib/client'
+import { getChantierCostSummaries } from './chantier-cost-summary'
 
 const FOLLOW_UP_DELAY_DAYS = 2
 const RECENT_ACTIVITY_DAYS = 7
@@ -113,13 +115,14 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
   const in3days = dateParis(now + 3 * 24 * 60 * 60 * 1000)
   const followUpCutoff = new Date(now - FOLLOW_UP_DELAY_DAYS * 24 * 60 * 60 * 1000).toISOString()
   const recentActivityCutoff = new Date(now - RECENT_ACTIVITY_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const [canSeeInvoices, canSeeQuotes, canSeeReminders, canSeeChantiers, canSeeLeads, canUseAI] = await Promise.all([
+  const [canSeeInvoices, canSeeQuotes, canSeeReminders, canSeeChantiers, canSeeLeads, canUseAI, canSeeExpenses] = await Promise.all([
     hasPermission('invoices.view'),
     hasPermission('quotes.view'),
     hasPermission('reminders.view'),
     hasPermission('chantiers.view'),
     hasPermission('leads.view'),
     hasPermission('ai.sarah'),
+    hasPermission('chantiers.expenses.view'),
   ])
 
   const [
@@ -273,11 +276,11 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .lt('date', today),
     supabase
       .from('chantiers')
-      .select('id, budget_ht')
+      .select('id, title, budget_ht, quote_id, target_margin_pct')
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .in('status', ['planifie', 'en_cours'])
-      .gt('budget_ht', 0),
+      .or('budget_ht.gt.0,quote_id.not.is.null'),
     supabase
       .from('maintenance_interventions')
       .select(`
@@ -328,41 +331,22 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
 
   let chantiersAtRisk = 0
   let chantiersHighSubcontract = 0
-  const chantierIds = (activeChantiers ?? []).map(c => c.id)
-  if (chantierIds.length > 0) {
-    const [{ data: expenses }, { data: chantierPointages }] = await Promise.all([
-      supabase
-        .from('chantier_expenses')
-        .select('chantier_id, amount_ht, category')
-        .in('chantier_id', chantierIds),
-      supabase
-        .from('chantier_pointages')
-        .select('chantier_id, hours, rate_snapshot')
-        .in('chantier_id', chantierIds),
-    ])
-
+  const marginRiskLines: string[] = []
+  if (canSeeChantiers && canSeeExpenses && (activeChantiers?.length ?? 0) > 0) {
     const fallbackRate = orgDecennale?.default_labor_cost_per_hour
       ?? (orgDecennale?.default_hourly_rate ? orgDecennale.default_hourly_rate * 0.5 : 0)
-    const costs: Record<string, number> = {}
-    const subcontractCosts: Record<string, number> = {}
-    for (const exp of expenses ?? []) {
-      costs[exp.chantier_id] = (costs[exp.chantier_id] ?? 0) + (exp.amount_ht ?? 0)
-      if (exp.category === 'sous_traitance') {
-        subcontractCosts[exp.chantier_id] = (subcontractCosts[exp.chantier_id] ?? 0) + (exp.amount_ht ?? 0)
+    const costs = await getChantierCostSummaries(createAdminClient(), orgId, activeChantiers ?? [], fallbackRate)
+    for (const chantier of activeChantiers ?? []) {
+      const state = costs.get(chantier.id)
+      if (!state) continue
+      if (state.margin?.atRisk) {
+        chantiersAtRisk++
+        if (marginRiskLines.length < 3) {
+          marginRiskLines.push(`Marge sur budget à surveiller pour "${chantier.title}" : ${(state.margin.marginPct * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %, sous la cible de ${state.margin.targetMarginPct} %. Calcul provisoire sur les coûts saisis, hors travaux restant à engager.`)
+        }
       }
+      if (state.budgetHt > 0 && state.costSubcontract / state.budgetHt > 0.4) chantiersHighSubcontract++
     }
-    for (const p of chantierPointages ?? []) {
-      costs[p.chantier_id] = (costs[p.chantier_id] ?? 0) + (p.hours ?? 0) * (p.rate_snapshot ?? fallbackRate)
-    }
-    chantiersAtRisk = (activeChantiers ?? []).filter(c => (costs[c.id] ?? 0) >= (c.budget_ht ?? 0) * 0.9).length
-    // Ratio calculé sur le budget du devis signé, pas sur les coûts déjà
-    // engagés : en début de chantier, les premières dépenses saisies sont
-    // souvent presque toutes de la sous-traitance, ce qui donnerait un ratio
-    // proche de 100% sans rapport avec la réalité du chantier une fois terminé.
-    chantiersHighSubcontract = (activeChantiers ?? []).filter(c => {
-      const budget = c.budget_ht ?? 0
-      return budget > 0 && (subcontractCosts[c.id] ?? 0) / budget > 0.4
-    }).length
   }
 
   const dailyBriefPending = canUseAI && Array.isArray(dailyBriefRow) && dailyBriefRow.length > 0
@@ -528,7 +512,7 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
   if (canSeeChantiers && (completedTasks ?? 0) > 0) sarahAlertLines.push(`${completedTasks} tâche${(completedTasks ?? 0) > 1 ? 's chantier terminées' : ' chantier terminée'} récemment.`)
   if (canSeeQuotes && (signatureLinkRequests ?? 0) > 0) sarahAlertLines.push(`${signatureLinkRequests} client${(signatureLinkRequests ?? 0) > 1 ? 's demandent' : ' demande'} un nouveau lien de signature.`)
   if (canSeeLeads && (newRequests ?? 0) > 0) sarahAlertLines.push(`${newRequests} demande${(newRequests ?? 0) > 1 ? 's' : ''} de devis à traiter.`)
-  if (canSeeChantiers && chantiersAtRisk > 0) sarahAlertLines.push(`${chantiersAtRisk} chantier${chantiersAtRisk > 1 ? 's' : ''} en alerte budget.`)
+  if (canSeeChantiers && canSeeExpenses) sarahAlertLines.push(...marginRiskLines)
   if (canSeeChantiers && chantiersHighSubcontract > 0) sarahAlertLines.push(`${chantiersHighSubcontract} chantier${chantiersHighSubcontract > 1 ? 's dépassent' : ' dépasse'} 40 % de coûts en sous-traitance.`)
   if (maintenanceBillingPending > 0) sarahAlertLines.push(`${maintenanceBillingPending} intervention${maintenanceBillingPending > 1 ? 's maintenance' : ' maintenance'} à facturer.`)
   if (dailyBriefPending) sarahAlertLines.push('Le brief du jour est disponible.')

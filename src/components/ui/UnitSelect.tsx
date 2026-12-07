@@ -84,6 +84,7 @@ export function UnitSelect({
       <input
         ref={freeInputRef}
         type="text"
+        aria-label="Unité"
         value={freeInputValue}
         onChange={handleFreeInputChange}
         onBlur={handleFreeInputBlur}
@@ -97,6 +98,7 @@ export function UnitSelect({
 
   return (
     <select
+      aria-label="Unité"
       value={selectValue}
       onChange={handleSelectChange}
       disabled={disabled}

@@ -9,7 +9,7 @@
 ## 1. Contexte réglementaire
 
 La réforme française de facturation électronique impose deux obligations :
-- **Réception** : à partir du **1er septembre 2026**, toutes les entreprises doivent pouvoir recevoir des factures électroniques via une plateforme agréée (PA), dès lors qu'un fournisseur soumis à l'obligation émet vers elles. Si l'entreprise n'a pas choisi de PA, la DGFiP lui en assigne une par défaut (mécanisme de repli) — pas de blocage légal immédiat à ne rien faire, seulement un risque produit (perte d'opportunité si Atelier ne pilote pas ce flux).
+- **Réception** : à partir du **1er septembre 2026**, les entreprises assujetties à la TVA, y compris en franchise en base, doivent pouvoir recevoir les factures électroniques entrant dans le périmètre de la réforme via une plateforme agréée (PA). L’entreprise choisit sa plateforme ; Atelier ne présume ni une désignation ni une activation automatique.
 - **Émission** : obligatoire au **1er septembre 2026** pour les grandes entreprises et ETI ; obligatoire au **1er septembre 2027** pour les PME, TPE, artisans et micro-entreprises.
 
 Atelier distingue donc deux sujets :
@@ -114,7 +114,7 @@ Ce mode couvre trois cas :
 
 Ce mode ne couvre pas la réception 2026. Pour recevoir, le client doit consulter sa PA. Si Orsayn/Super PDP pilote la réception, il faut passer en mode `super_pdp`.
 
-En 2026, la section "Factures reçues" dans Atelier n'est donc affichée que pour les clients en mode `super_pdp`.
+La section « Factures reçues » est accessible avec `received_invoices.view`, indépendamment du mode PA, pour le suivi des factures fournisseurs importées manuellement. La réception électronique via Super PDP reste conditionnée à sa configuration et à la connexion de l’entreprise cliente.
 
 **Comportement attendu :**
 - Atelier génère la facture en PDF + XML (Factur-X)
@@ -122,7 +122,7 @@ En 2026, la section "Factures reçues" dans Atelier n'est donc affichée que pou
 - Bouton "Télécharger Factur-X" visible sur chaque facture éligible
 - Statut affiché : "Factur-X généré" / "Factur-X à corriger" selon les validations
 - Aucune action "marquer comme déposé" en V1 : ce statut serait trompeur tant que les PA tierces et leurs workflows ne sont pas validés
-- **Pas de section "Factures reçues"** dans ce mode — réévalué après retours terrain
+- L’import manuel d’une facture fournisseur ne constitue ni une réception via PA ni un accusé réglementaire.
 
 ---
 
@@ -243,17 +243,17 @@ Toute opération de facturation passera par un **endpoint proxy côté cockpit**
 
 ### 7.5. Réception de factures — modèle produit (indépendant du fournisseur)
 
-Tables déjà existantes et **génériques, réutilisables sans migration** : `received_invoices` et `pa_status_events` (`supabase/migrations/005_advanced_tables.sql`). Les colonnes utilisent un préfixe `pa_` générique (Plateforme Agréée), pas spécifique à un fournisseur — confirmé en lisant le schéma, aucune colonne nommée `b2brouter_*` dedans.
+Les tables génériques `received_invoices` et `pa_status_events` existent depuis `005_advanced_tables.sql`. La migration `227_received_invoice_allocations.sql` étend les factures fournisseurs pour l’import manuel, leur pièce d’origine et la ventilation multichantier ; elle ne crée pas de réception PA fictive.
 
-**Positionnement produit** (validé, indépendant du fournisseur — voir [[project_received_invoices]]) : Atelier n'est pas un logiciel comptable. Pour les factures reçues, l'UI expose seulement `Reçue → À payer → Payée`. Le lien vers un projet/chantier est **optionnel**. Pas de saisie comptable, pas de plan de comptes — un export CSV/PDF pour l'expert-comptable suffit.
+**Positionnement produit** : Atelier n’est pas un logiciel comptable. L’UI expose `Reçue → À payer → Payée`. Une facture peut être répartie par lignes sur plusieurs chantiers ; elle reste une seule facture et une seule pièce d’origine. Pas de plan de comptes ni d’écriture comptable créée par cette ventilation.
 
 ---
 
 ## 8. Modèle de données
 
-### 8.1. Tables existantes, réutilisées sans changement
+### 8.1. Tables génériques existantes
 
-- `received_invoices`, `pa_status_events` (`005_advanced_tables.sql`) — génériques, voir §7.5.
+- `received_invoices`, `pa_status_events` (`005_advanced_tables.sql`). L’évolution fournisseur multichantier est décrite au §8.5.
 
 ### 8.2. Tables modifiées (Phase 0, faite)
 
@@ -296,6 +296,17 @@ Un trigger bloque toute insertion ou modification directe de `super_pdp_oauth_cr
 La migration `supabase/operator-migrations/021_operator_table_security.sql` établit la frontière cible `service_role` seul pour `operator_client_events`, `operator_client_quotas`, `operator_client_settings`, `operator_client_subscriptions`, `operator_clients`, `operator_commercial_events`, `operator_quota_usage_events` et `operator_usage_events`. La qualification en lecture seule du cockpit de production a confirmé RLS active et zéro policy sur ces tables, mais aussi des privilèges effectifs `anon`/`authenticated`, dont DML et `TRUNCATE`; 021 révoque ces privilèges puis accorde `SELECT`/`INSERT`/`UPDATE`/`DELETE` à `service_role`. Cette révocation distante requiert un accord explicite préalable. La migration ne crée ni ne supprime de policy.
 
 L’assertion read-only `assert_operator_table_security()` vérifie l’existence des huit tables, RLS active, l’absence de toute policy divergente, les privilèges effectifs des rôles et le bypass RLS de `service_role`. `scripts/operator-schema-check.mjs` exige cette assertion en plus du garde 020; une policy inattendue ou une RLS désactivée bloque donc le déploiement au lieu d’être masquée.
+
+### 8.5. Factures fournisseurs multichantier (migration 227)
+
+- Déployer `227_received_invoice_allocations.sql` avant le code qui l’utilise, après la chaîne principale jusqu’à 226. Les migrations cockpit sont distinctes.
+- `source_type = manual` conserve `pa_message_id` et `pa_received_at` nuls. Le PDF original est obligatoire pour un nouvel import manuel ; maximum 10 Mio. Son chemin et son nom deviennent immuables après rattachement.
+- `received_invoice_allocations` conserve pour chaque ligne le chantier, le libellé, la catégorie de dépense, le montant HT en centimes et le taux de TVA. L’enregistrement remplace la répartition entière dans une transaction verrouillant la facture : sommes HT et TVA par taux doivent correspondre à la facture, avec au plus 100 lignes.
+- Le coût de chaque chantier inclut sa part seulement. Une ancienne dépense déjà liée à la même facture est exclue pour éviter le double comptage. Le rattachement historique sans ventilation conserve son coût total, classé « Autre » tant qu’aucune catégorie n’a été choisie ; son taux de TVA n’est pas inventé.
+- Le PDF est conservé dans le bucket privé `received-invoice-sources`, sans accès Storage direct des navigateurs. La route authentifiée `/api/received-invoices/{id}/source` contrôle organisation et `received_invoices.view`. Le droit de voir les coûts ne donne pas accès à la pièce.
+- L’export de l’organisation contient les lignes de ventilation, les dépenses de chantier, leurs justificatifs et les PDF fournisseurs stockés. Les collections sont paginées sans troncature à la limite API. Le manifeste `data_complete` et les avertissements signalent les données ou pièces non vérifiées ; une pièce PA externe n’est pas récupérée arbitrairement.
+- La fermeture de compte ne purge pas ces originaux avec les uploads éphémères J+30 : ils restent associés aux factures retenues. Ce mécanisme ne revendique pas une certification d’archivage légal.
+- Le budget accepté d’un chantier comprend ses avenants acceptés, sans modifier le budget manuel historique. La marge prévisionnelle est le budget moins les coûts saisis, pas une prévision du reste à faire ni une garantie de gain.
 
 ---
 
@@ -343,7 +354,7 @@ Le callback OAuth doit tourner sur le runtime Cloudflare Workers (cohérent avec
 | Bouton "Télécharger XML / Factur-X" | Masqué | Visible | Option debug/admin |
 | Statut facture émise | PDF classique | "Factur-X prêt" / "Données à compléter" | Temps réel (structure exacte à confirmer en sandbox) |
 | Bouton "Activer la facturation électronique" | Masqué | Masqué | Visible si `oauth_status != 'connected'` |
-| Section "Factures reçues" | Absente | Absente | Visible si `oauth_status == 'connected'` |
+| Section "Factures reçues" | Import PDF et ventilation selon droits | Import PDF et ventilation selon droits | Import PDF et ventilation ; synchronisation PA si connectée |
 | Badge config (cockpit `/orsayn`) | "Non configuré" | "Factur-X prêt" | "Super PDP connecté" / "non connecté" / "en erreur" selon `oauth_status` (`src/app/(app)/orsayn/utils.ts`, `getEinvoicingBadge`) |
 
 ### 11.1. Lecture selon calendrier
@@ -396,7 +407,6 @@ Le callback OAuth doit tourner sur le runtime Cloudflare Workers (cohérent avec
 - **Chorus Pro B2G** : pas de clients secteur public à date — flux DGFiP/Peppol couvre 100% de l'usage artisan.
 - **Rapprochement automatique** facture reçue ↔ commande.
 - **Signature électronique avancée** (eIDAS qualifié).
-- **Section Factures reçues en mode `export_only`** : réévalué après retours terrain.
 - **Saisie comptable** : Atelier reste un outil de gestion de chantier, pas un logiciel comptable.
 - **Avoirs (notes de crédit)** : support Super PDP non vérifié à date — à confirmer en sandbox si le besoin se présente.
 

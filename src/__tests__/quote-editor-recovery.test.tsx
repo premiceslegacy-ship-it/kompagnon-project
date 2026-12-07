@@ -105,6 +105,7 @@ beforeEach(() => {
   mocks.deleteQuoteSection.mockResolvedValue({ error: null })
   mocks.deleteQuoteItem.mockResolvedValue({ error: null })
   mocks.sendQuote.mockResolvedValue({ error: null })
+  mocks.fetchClientContractsForAttachment.mockResolvedValue([])
 })
 
 describe('quote editor recovery', () => {
@@ -149,7 +150,7 @@ describe('quote editor recovery', () => {
     })).toBeNull()
   })
 
-  it('keeps recovered title and lines through offline/session-expired saves and only retries on explicit save', async () => {
+  it('keeps recovered changes on save failures and synchronizes them before offering send confirmation', async () => {
     writeQuoteEditorRecoveryDraft(window.sessionStorage, recoveryScope, recoveryInput())
     mocks.updateQuote
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
@@ -162,11 +163,10 @@ describe('quote editor recovery', () => {
     expect(result.current.saveStatus).toBe('error')
 
     await act(async () => { await result.current.prepareQuoteSend(true, true) })
-    expect(mocks.updateQuote).not.toHaveBeenCalled()
+    expect(result.current.saveStatus).toBe('error')
     expect(mocks.sendQuote).not.toHaveBeenCalled()
     expect(result.current.sendModalOpen).toBe(false)
 
-    await act(async () => { expect(await result.current.retryPendingSave()).toBe(false) })
     expect(result.current.title).toBe('Titre hors ligne')
     expect(result.current.sections[0]?.items[0]?.description).toBe('Ligne récupérée')
     expect(result.current.saveStatus).toBe('error')
@@ -176,14 +176,12 @@ describe('quote editor recovery', () => {
     expect(result.current.saveStatus).toBe('error')
     expect(mocks.sendQuote).not.toHaveBeenCalled()
 
-    await act(async () => { expect(await result.current.retryPendingSave()).toBe(true) })
+    await act(async () => { await result.current.prepareQuoteSend(true, true) })
     expect(result.current.saveStatus).toBe('saved')
     expect(result.current.title).toBe('Titre hors ligne')
     expect(result.current.sections[0]?.items[0]?.description).toBe('Ligne récupérée')
     expect(readQuoteEditorRecoveryDraft(window.sessionStorage, recoveryScope)).toBeNull()
-    expect(mocks.updateQuote).toHaveBeenCalledTimes(3)
-    expect(mocks.upsertQuoteSection).toHaveBeenCalled()
-    expect(mocks.upsertQuoteItem).toHaveBeenCalled()
+    expect(result.current.sendModalOpen).toBe(true)
     expect(mocks.sendQuote).not.toHaveBeenCalled()
   })
   it('recovers editable header values and replays deleted item and section IDs', async () => {

@@ -1,13 +1,12 @@
 import { getQuotes } from '@/lib/data/queries/quotes'
 import { getInvoices } from '@/lib/data/queries/invoices'
 import { hasPermission } from '@/lib/data/queries/membership'
-import { getOrganizationEinvoicingConfig } from '@/lib/data/queries/einvoicing'
 import { getReceivedInvoices } from '@/lib/data/queries/received-invoices'
 import { getChantiers } from '@/lib/data/queries/chantiers'
 import FinancesClient from './FinancesClient'
 
 export default async function FinancesPage() {
-  const [quotes, invoices, canCreateQuote, canEditQuote, canSendQuote, canDeleteQuote, canCreateInvoice, canSendInvoice, canRecordPayment, canDeleteInvoice, canCreateSituation, canCreateSolde, canCreateCredit, einvoicingConfig, canLinkReceivedInvoice] = await Promise.all([
+  const [quotes, invoices, canCreateQuote, canEditQuote, canSendQuote, canDeleteQuote, canCreateInvoice, canSendInvoice, canRecordPayment, canDeleteInvoice, canCreateSituation, canCreateSolde, canCreateCredit, canViewReceivedInvoices, canProcessReceivedInvoices, canEditExpenses] = await Promise.all([
     getQuotes(),
     getInvoices(),
     hasPermission('quotes.create'),
@@ -21,14 +20,10 @@ export default async function FinancesPage() {
     hasPermission('invoices.create_situation'),
     hasPermission('invoices.create_solde'),
     hasPermission('invoices.create_credit'),
-    getOrganizationEinvoicingConfig(),
+    hasPermission('received_invoices.view'),
+    hasPermission('received_invoices.process'),
     hasPermission('chantiers.expenses.edit'),
   ])
-
-  const canViewReceivedInvoices =
-    einvoicingConfig.mode === 'super_pdp' &&
-    einvoicingConfig.oauth_status === 'connected' &&
-    einvoicingConfig.reception_enabled === true
 
   const [receivedInvoices, chantiers] = canViewReceivedInvoices
     ? await Promise.all([getReceivedInvoices(), getChantiers()])
@@ -57,7 +52,8 @@ export default async function FinancesPage() {
       canViewReceivedInvoices={canViewReceivedInvoices}
       initialReceivedInvoices={receivedInvoices}
       linkableChantiers={linkableChantiers}
-      canLinkReceivedInvoice={canLinkReceivedInvoice}
+      canProcessReceivedInvoices={canProcessReceivedInvoices}
+      canAllocateReceivedInvoices={canProcessReceivedInvoices && canEditExpenses}
     />
   )
 }

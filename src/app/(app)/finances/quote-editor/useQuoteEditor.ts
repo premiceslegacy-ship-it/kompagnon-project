@@ -1272,6 +1272,7 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
         await trackSectionWrite(key, revision, task)
         if (deletedSectionTempIds.current.has(tempId)) await deleteQuoteSectionOrReport(sectionId)
       })
+      return tempId
     } catch (error) {
       recordWriteFailure('section:create', error instanceof Error ? error.message : String(error))
     } finally {
@@ -1990,11 +1991,6 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
   }
 
   async function prepareQuoteSend(skipEmailCheck = false, skipCheck = false) {
-    if (requiresExplicitSaveRef.current || writeFailuresRef.current.size > 0) {
-      setSaveStatus('error')
-      setErrorMsg(getWriteFailure() ?? 'Enregistrez ou réessayez les modifications avant de continuer.')
-      return
-    }
     if (sectionsRef.current.some(section => section.items.some(item =>
       !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 9_999_999.999
       || Math.abs(item.quantity * 1000 - Math.round(item.quantity * 1000)) > 0.000001))) {
@@ -2028,6 +2024,10 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
       }
     }
     setIsSending(true)
+    if (requiresExplicitSaveRef.current || writeFailuresRef.current.size > 0) {
+      // L'action explicite synchronise le brouillon avant toute confirmation d'envoi.
+      if (!await retryPendingSave()) { setIsSending(false); return }
+    }
     const qId = await ensureQuote()
     if (!qId) { setIsSending(false); return }
     const headerRes = await syncQuoteHeader(qId)

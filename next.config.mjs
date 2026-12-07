@@ -3,6 +3,9 @@ import { withSentryConfig } from '@sentry/nextjs'
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     reactStrictMode: true,
+    experimental: {
+        serverActions: { bodySizeLimit: '11mb' },
+    },
     images: {
         // Images servies sans transformation payante. OpenNext sait fonctionner
         // sans binding IMAGES ; aucun patch du Worker généré n'est nécessaire.

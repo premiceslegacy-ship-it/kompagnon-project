@@ -59,25 +59,25 @@ export default function AttachmentPickerModal({
   const summary = totalSelected > 0
     ? `${totalSelected} document${totalSelected > 1 ? 's' : ''} joint${totalSelected > 1 ? 's' : ''} en plus.`
     : 'Aucune pièce jointe en plus du document.'
-  const intro = [description, recipientEmail ? `Destinataire : ${recipientEmail}.` : null].filter(Boolean).join(' ')
 
   return (
     <Sheet
       open
       onOpenChange={open => { if (!open && !submitting) onCancel() }}
       title={title}
-      description={intro || undefined}
       onConfirm={handleConfirm}
       confirmLabel="Envoyer"
       confirmLoading={Boolean(submitting)}
       confirmDisabled={Boolean(loading)}
     >
       <div className={styles.detail}>
+        {recipientEmail && <p className={styles.hint}>Destinataire : <strong>{recipientEmail}</strong></p>}
+        {description && <p className={styles.hint}>{description}</p>}
         {error && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{error}</p>}
         {loading ? (
           <p className={styles.hint} role="status">Chargement des documents…</p>
         ) : nothingToAttach ? (
-          <p className={styles.hint}>Aucun document de ce client à joindre.</p>
+          <p className={styles.hint}>Le document est prêt à être envoyé, sans pièce jointe supplémentaire.</p>
         ) : (
           <>
             {groups.filter(group => group.items.length > 0).map(group => (

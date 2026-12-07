@@ -245,7 +245,20 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           )}
 
           {q.sections.length === 0 && (
-            <p className={styles.notice}>Commencez par ajouter un lot, ou choisissez une prestation type.</p>
+            <ListGroup>
+              <ListRow
+                title="Ajouter une prestation"
+                description="Description, quantité et prix"
+                className={styles.accentRow}
+                disabled={q.isPending || q.isAddingSection}
+                onClick={async () => {
+                  const sectionId = await q.handleAddSection()
+                  if (!sectionId) return
+                  setCreating({ sectionId, known: [] })
+                  await q.handleAddFreeItem(sectionId)
+                }}
+              />
+            </ListGroup>
           )}
 
           {q.sections.map(sec => {
@@ -496,8 +509,8 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
       {q.sendModalOpen && (
         <AttachmentPickerModal
           title="Envoyer le devis"
-          description="Sélectionnez les contrats du même client à joindre en pièces jointes."
-          recipientEmail={null}
+          description="Le devis et son lien de signature seront envoyés par email. Vous pouvez joindre des contrats si nécessaire."
+          recipientEmail={q.getSelectedClientForSend()?.email ?? null}
           groups={q.sendModalGroups}
           loading={q.sendModalLoading}
           submitting={q.isSending}

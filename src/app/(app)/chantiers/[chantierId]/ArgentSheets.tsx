@@ -20,6 +20,7 @@ function invoiceLabel(inv: Pick<InvoiceStub, 'number' | 'title' | 'id'>) {
 
 /** Facture rattachée : ouvrir ou détacher. */
 export function InvoiceSheet({ q, invoice, onClose }: { q: RentabiliteState; invoice: InvoiceStub; onClose: () => void }) {
+  const fromQuote = Boolean(invoice.quote_id && q.profitability.budgetQuoteIds?.includes(invoice.quote_id))
   return (
     <Sheet
       open
@@ -30,7 +31,8 @@ export function InvoiceSheet({ q, invoice, onClose }: { q: RentabiliteState; inv
     >
       <ListGroup>
         <ListRow title="Ouvrir la facture" href={`/finances/invoice-editor?id=${invoice.id}&returnTo=${encodeURIComponent(`/chantiers/${q.chantierId}`)}`} />
-        {q.canEditChantier && (
+        {fromQuote && <ListRow title="Liée au devis du chantier" description="Une facture émise reste dans le facturé tant que son devis appartient à ce chantier." />}
+        {q.canEditChantier && invoice.chantier_id === q.chantierId && !fromQuote && (
           <li className={styles.destructiveRow}>
             <button type="button" disabled={q.unlinkingId === invoice.id} onClick={async () => { await q.handleUnlinkInvoice(invoice.id); onClose() }}>
               {q.unlinkingId === invoice.id ? 'Détachement…' : 'Détacher du chantier'}
@@ -49,7 +51,7 @@ export function LinkInvoiceSheet({ q, onClose }: { q: RentabiliteState; onClose:
       open
       onOpenChange={o => { if (!o) { q.setLinkInvoiceError(null); onClose() } }}
       title="Rattacher une facture"
-      description="Son montant entre dans le facturé du chantier."
+      description="Une facture émise entre dans le facturé. Un brouillon n’y entre pas ; un avoir en est déduit."
       confirmLabel="Rattacher"
       confirmLoading={q.linkingInvoice}
       confirmDisabled={!q.linkingInvoiceId}

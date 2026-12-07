@@ -15,7 +15,8 @@ import { fmtHours } from '../chantiersModel'
 import { InvoiceSheet, LinkInvoiceSheet, MarginSheet, RateSheet, ReceiptSheet } from './ArgentSheets'
 import ExpenseSheet from './ExpenseSheet'
 import JalonsSection from './JalonsSection'
-import { EXPENSE_CATEGORIES, catLabel, fmtMoney, fmtPct, marginTone } from './rentabiliteModel'
+import { catLabel, fmtMoney, fmtPct, marginTone } from './rentabiliteModel'
+import { EXPENSE_CATEGORIES } from '@/lib/chantier-expense-categories'
 import type { ChantierDetailState } from './useChantierDetail'
 import { useRentabilite } from './useRentabilite'
 import screen from '@/components/layout/Screen.module.css'
@@ -63,7 +64,11 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
   const a = r.alerts
   const own = r.ownExpensesOnly
   const filterLabel = r.expenseFilter === 'all' ? 'Toutes les catégories' : catLabel(r.expenseFilter)
-  const tone = marginTone(r.marginPct)
+  const budgetMargin = a.budgetMargin
+  const tone = marginTone(budgetMargin?.marginPct ?? r.marginPct)
+  const supplierCosts = r.profitability.supplierInvoiceCosts ?? []
+  const amendmentCount = r.profitability.budgetAmendmentCount ?? 0
+  const budgetLabel = r.profitability.budgetIsContract ? amendmentCount > 0 ? 'Devis + avenants HT' : 'Devis accepté HT' : 'Budget HT'
 
   return (
     <>
@@ -74,14 +79,14 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
       {!own && (
         <>
           <div className={fiche.kpis}>
-            <section className={fiche.kpi} aria-label="Marge facturée">
-              <p className={fiche.kpiLabel}>Marge facturée</p>
-              <p className={fiche.kpiValue}>{r.revenueHt > 0 ? fmtPct(r.marginPct) : '—'}</p>
-              <p className={fiche.kpiSub}>{r.revenueHt > 0 ? <StatusPill status={tone}>{fmtMoney(r.marginEur)}</StatusPill> : 'Rien de facturé'}</p>
+            <section className={fiche.kpi} aria-label="Marge sur budget">
+              <p className={fiche.kpiLabel}>Marge sur budget</p>
+              <p className={fiche.kpiValue}>{budgetMargin && r.costTotal > 0 ? fmtPct(budgetMargin.marginPct) : '—'}</p>
+              <p className={fiche.kpiSub}>{budgetMargin && r.costTotal > 0 ? <StatusPill status={tone}>{fmtMoney(budgetMargin.marginEur)}</StatusPill> : r.budgetHt > 0 ? 'Ajoutez vos achats et heures' : 'Renseignez le budget'}</p>
             </section>
             <section className={fiche.kpi} aria-label="Facturé">
               <p className={fiche.kpiLabel}>Facturé HT</p>
-              <p className={fiche.kpiValue}>{r.revenueHt > 0 ? fmtMoney(r.revenueHt) : '—'}</p>
+              <p className={fiche.kpiValue}>{r.revenueHt !== 0 ? fmtMoney(r.revenueHt) : '—'}</p>
               <p className={fiche.kpiSub}>{r.collectedRevenueHt > 0 ? `Encaissé ${fmtMoney(r.collectedRevenueHt)}` : 'Aucun règlement'}</p>
             </section>
             <section className={fiche.kpi} aria-label="Coûts">
@@ -93,13 +98,13 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             <section className={fiche.kpi} aria-label="Budget">
               {r.canEditChantier ? (
                 <button type="button" className={fiche.kpiButton} onClick={() => { r.setMarginOpen(true) }}>
-                  <p className={fiche.kpiLabel}>Budget devis HT</p>
+                  <p className={fiche.kpiLabel}>{budgetLabel}</p>
                   <p className={fiche.kpiValue}>{fmtMoney(r.budgetHt)}</p>
                   <p className={fiche.kpiSub}>Marge cible {r.targetMarginPct}{NB}% · modifier</p>
                 </button>
               ) : (
                 <>
-                  <p className={fiche.kpiLabel}>Budget devis HT</p>
+                  <p className={fiche.kpiLabel}>{budgetLabel}</p>
                   <p className={fiche.kpiValue}>{fmtMoney(r.budgetHt)}</p>
                   <p className={fiche.kpiSub}>Marge cible {r.targetMarginPct}{NB}%</p>
                 </>
@@ -107,11 +112,16 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             </section>
           </div>
 
-          {a.budgetAlert && <p className={screen.alert} data-expired="true"><span>Les coûts dépassent 90 % du budget maximum ({fmtMoney(a.costBudget)} HT pour {r.targetMarginPct} % de marge). Risque de travailler sans marge.</span></p>}
-          {a.subcontractAlert && <p className={screen.alert}><span>La sous-traitance représente {fmtPct(a.subcontractPct)} du budget du devis, au-delà des 40 % généralement conseillés.</span></p>}
-          {a.marginAlert && <p className={screen.alert}><span>La marge facturée ({fmtPct(r.marginPct)}) est sous les 20 % recommandés pour rester rentable une fois le chantier soldé.</span></p>}
+          <p className={screen.note}>Marge sur budget = budget HT moins coûts saisis. Ce montant provisoire ne déduit pas les travaux restant à engager. Ajoutez vos achats et heures pour le suivre.</p>
+          {amendmentCount > 0 && <p className={screen.note}>{amendmentCount} avenant{amendmentCount > 1 ? 's' : ''} accepté{amendmentCount > 1 ? 's' : ''} inclus dans ce budget : {fmtMoney(r.profitability.budgetAmendmentsHt ?? 0, 2)} HT.</p>}
+          {a.targetMarginAlert && budgetMargin ? (
+            <p className={screen.alert} data-expired="true"><span>Les coûts saisis ramènent la marge sur budget à {fmtPct(budgetMargin.marginPct)}, sous votre cible de {r.targetMarginPct}{NB}%. Vérifiez les dépenses et le prix des travaux supplémentaires.</span></p>
+          ) : a.budgetAlert ? (
+            <p className={screen.alert}><span>Vous approchez du plafond de coûts de {fmtMoney(a.costBudget)} HT pour votre cible de {r.targetMarginPct}{NB}% de marge.</span></p>
+          ) : null}
+          {a.subcontractAlert && <p className={screen.alert}><span>La sous-traitance représente {fmtPct(a.subcontractPct)} du budget du chantier. Vérifiez les montants rattachés au chantier.</span></p>}
 
-          {q.canEditChantier && <JalonsSection initialJalons={q.initialJalons} chantierId={c.id} budgetHt={c.budget_ht ?? 0} taches={q.taches} canSuggestAi={q.canSuggestAiMilestones} />}
+          {q.canEditChantier && <JalonsSection initialJalons={q.initialJalons} chantierId={c.id} budgetHt={r.budgetHt} taches={q.taches} canSuggestAi={q.canSuggestAiMilestones} />}
 
           {q.situationsSummary && c.quote_id && (
             <SituationsSection
@@ -125,11 +135,12 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
           )}
 
           <ListGroup title="Facturation">
+            <ListRow title="Marge facturée" description="Factures émises moins coûts saisis, distincte du budget." trailing={<span className={styles.amount}>{r.revenueHt > 0 ? `${fmtPct(r.marginPct)} · ${fmtMoney(r.marginEur)}` : r.revenueHt !== 0 ? fmtMoney(r.marginEur) : 'Aucune facture émise'}</span>} />
             {r.linkedInvoices.map(inv => (
               <ListRow
                 key={inv.id}
                 title={[inv.number, inv.title].filter(Boolean).join(' · ') || '(sans titre)'}
-                description={inv.status === 'paid' ? 'Encaissée' : inv.status === 'partial' ? 'Partiellement encaissée' : 'Non encaissée'}
+                description={inv.status === 'draft' || inv.status === 'sending' ? 'Pas encore émise · non comptée dans le facturé' : inv.invoice_type === 'avoir' || inv.is_credit_note ? 'Avoir · déduit du facturé' : inv.status === 'paid' ? 'Encaissée' : inv.status === 'partial' ? 'Partiellement encaissée' : 'Non encaissée'}
                 trailing={inv.total_ht != null ? <span className={styles.amount}>{fmtMoney(inv.total_ht)}</span> : undefined}
                 onClick={() => setInvoice(inv)}
               />
@@ -145,6 +156,29 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             )}
           </ListGroup>
         </>
+      )}
+
+      {!own && supplierCosts.length > 0 && (
+        <ListGroup title="Factures fournisseurs" description="Seule la part HT de ce chantier est comptée dans ses coûts.">
+          {supplierCosts.map((cost, index) => {
+            const sourceDescription = cost.sourceAvailable
+              ? 'Ouvrir la pièce d’origine'
+              : cost.sourceExists === true
+              ? 'Pièce disponible · accès réservé'
+              : cost.sourceExists === false
+              ? 'Pièce non fournie'
+              : 'Disponibilité de la pièce non vérifiée'
+            const row = {
+              title: cost.label || `Facture ${cost.invoiceNumber}`,
+              description: [catLabel(cost.category), cost.supplierName, cost.invoiceNumber, sourceDescription].filter(Boolean).join(' · '),
+              trailing: <span className={styles.amount}>{fmtMoney(cost.amountHt, 2)}</span>,
+            }
+            const key = `${cost.invoiceId}-${index}`
+            return cost.sourceAvailable
+              ? <ListRow key={key} {...row} href={`/api/received-invoices/${cost.invoiceId}/source`} target="_blank" rel="noreferrer" />
+              : <ListRow key={key} {...row} />
+          })}
+        </ListGroup>
       )}
 
       {/* Dépenses */}
@@ -211,7 +245,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
           )}
 
           {r.budgetCostTotal > 0 && (
-            <ListGroup title="Coûts budgétés (devis)" description={r.revenueHt > 0 ? `Marge du devis : ${Math.round(((r.revenueHt - r.budgetCostTotal) / r.revenueHt) * 100)}${NB}%.` : undefined}>
+            <ListGroup title="Coûts budgétés (devis)" description={r.budgetHt > 0 ? `Marge du devis : ${Math.round(((r.budgetHt - r.budgetCostTotal) / r.budgetHt) * 100)}${NB}%.` : undefined}>
               {r.budgetCostMaterial > 0 && <ListRow title="Matériel" description={r.costMaterial > 0 ? `${r.costMaterial <= r.budgetCostMaterial ? '−' : '+'}${fmtMoney(Math.abs(r.costMaterial - r.budgetCostMaterial))} sur le réel` : undefined} trailing={<span className={styles.amount}>{fmtMoney(r.budgetCostMaterial)}</span>} />}
               {r.budgetCostLabor > 0 && <ListRow title="Main-d’œuvre" description={r.costLabor > 0 ? `${r.costLabor <= r.budgetCostLabor ? '−' : '+'}${fmtMoney(Math.abs(r.costLabor - r.budgetCostLabor))} sur le réel` : undefined} trailing={<span className={styles.amount}>{fmtMoney(r.budgetCostLabor)}</span>} />}
               <ListRow title="Total budgété" trailing={<span className={styles.amount}>{fmtMoney(r.budgetCostTotal)}</span>} />

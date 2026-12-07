@@ -101,6 +101,7 @@ jobs:
             tests/isolation/invoice-schedule-payment.sql \
             tests/isolation/recurring-invoice-authority.sql \
             tests/isolation/recurring-skip-authority.sql \
+            tests/isolation/received-invoice-allocations.sql \
             tests/isolation/team-invitation-authority.sql; do
             if [[ "$smoke" == tests/isolation/quote-attachment-identity.sql ]]; then
               # Disposable legacy-restore fixture alone needs the Storage owner.

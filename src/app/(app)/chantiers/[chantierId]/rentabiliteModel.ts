@@ -1,8 +1,11 @@
 // Rentabilité du chantier : formats, recalcul local, formulaire de dépense. Sans React.
 import type { ChantierExpense, ChantierProfitability, LaborByMemberEntry } from '@/lib/data/queries/chantier-profitability'
+import { EXPENSE_CATEGORIES } from '@/lib/chantier-expense-categories'
+import { sumSupplierCostsByCategory } from '@/lib/chantier-profitability-model'
 import type { InvoiceStub } from '@/lib/data/queries/invoices'
 import { findRentalItem, type RentalUnit } from '@/lib/sectors/rental-catalog'
 import { computeFuel, DEFAULT_CONSUMPTION_L_PER_100KM, DEFAULT_FUEL_PRICE_EUR_PER_L } from '@/lib/utils/fuel'
+import { getBudgetMargin } from '@/lib/chantier-margin'
 
 export function fmtMoney(n: number, decimals = 0) {
   return n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: decimals })
@@ -13,7 +16,8 @@ export function fmtPct(n: number) {
 }
 
 /** Part du montant HT d'une facture déjà encaissée. */
-export function invoiceCollectedHt(inv: Pick<InvoiceStub, 'status' | 'total_ht' | 'total_ttc' | 'total_paid'>) {
+export function invoiceCollectedHt(inv: Pick<InvoiceStub, 'status' | 'invoice_type' | 'is_credit_note' | 'total_ht' | 'total_ttc' | 'total_paid'>) {
+  if (inv.invoice_type === 'avoir' || inv.is_credit_note) return 0
   const totalHt = inv.total_ht ?? 0
   const totalTtc = inv.total_ttc ?? 0
   if (inv.status === 'paid') return totalHt
@@ -21,25 +25,19 @@ export function invoiceCollectedHt(inv: Pick<InvoiceStub, 'status' | 'total_ht' 
   return 0
 }
 
-export const EXPENSE_CATEGORIES: { value: ChantierExpense['category']; label: string }[] = [
-  { value: 'materiel', label: 'Matériel' },
-  { value: 'sous_traitance', label: 'Sous-traitance' },
-  { value: 'location', label: 'Location' },
-  { value: 'transport', label: 'Transport' },
-  { value: 'autre', label: 'Autre' },
-]
-
 export function catLabel(v: ChantierExpense['category']) {
   return EXPENSE_CATEGORIES.find(c => c.value === v)?.label ?? v
 }
+
 
 /** Recalcule coûts et marge après un changement local (dépense, facture, taux). */
 export function recalc(prev: ChantierProfitability, newLaborByMember?: LaborByMemberEntry[]): ChantierProfitability {
   const members = newLaborByMember ?? prev.laborByMember
   const { expenses, revenueHt } = prev
-  const costMaterial = expenses.filter(e => e.category === 'materiel').reduce((s, e) => s + e.amount_ht, 0)
-  const costSubcontract = expenses.filter(e => e.category === 'sous_traitance').reduce((s, e) => s + e.amount_ht, 0)
-  const costOther = expenses.filter(e => ['location', 'transport', 'autre'].includes(e.category)).reduce((s, e) => s + e.amount_ht, 0)
+  const supplierCosts = sumSupplierCostsByCategory(prev.supplierInvoiceCosts ?? [])
+  const costMaterial = expenses.filter(e => e.category === 'materiel').reduce((s, e) => s + e.amount_ht, supplierCosts.materiel)
+  const costSubcontract = expenses.filter(e => e.category === 'sous_traitance').reduce((s, e) => s + e.amount_ht, supplierCosts.sous_traitance)
+  const costOther = expenses.filter(e => ['location', 'transport', 'autre'].includes(e.category)).reduce((s, e) => s + e.amount_ht, supplierCosts.location + supplierCosts.transport + supplierCosts.autre)
   const costLabor = members.reduce((s, e) => s + e.cost, 0)
   const hoursLogged = members.reduce((s, e) => s + e.hours, 0)
   const costTotal = costMaterial + costLabor + costSubcontract + costOther
@@ -140,16 +138,18 @@ export function buildExpensePayload(chantierId: string, form: ExpenseFormState, 
 }
 
 /** Alertes de rentabilité : budget de coûts, sous-traitance, marge. */
-export function profitabilityAlerts(p: { budgetHt: number; costTotal: number; costSubcontract: number; revenueHt: number; marginPct: number }, targetMarginPct: number) {
+export function profitabilityAlerts(p: { budgetHt: number; costTotal: number; costSubcontract: number }, targetMarginPct: number) {
   const costBudget = p.budgetHt > 0 ? p.budgetHt * (1 - targetMarginPct / 100) : 0
   const budgetUsedPct = costBudget > 0 ? p.costTotal / costBudget : 0
   const subcontractPct = p.budgetHt > 0 ? p.costSubcontract / p.budgetHt : 0
+  const budgetMargin = getBudgetMargin(p.budgetHt, p.costTotal, targetMarginPct)
   return {
     costBudget,
     budgetUsedPct,
     budgetAlert: budgetUsedPct > 0.9,
     subcontractPct,
     subcontractAlert: subcontractPct > 0.4,
-    marginAlert: p.revenueHt > 0 && p.marginPct < 0.2,
+    budgetMargin,
+    targetMarginAlert: budgetMargin?.atRisk ?? false,
   }
 }
