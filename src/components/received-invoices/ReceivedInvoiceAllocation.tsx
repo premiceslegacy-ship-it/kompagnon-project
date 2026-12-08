@@ -229,6 +229,8 @@ export default function ReceivedInvoiceAllocation({
     allocation.amountHt !== null && Number.isFinite(allocation.amountHt) && allocation.amountHt > 0 &&
     allocation.vatRate !== null && VAT_RATES.includes(allocation.vatRate)
   )
+  const allocationBalanced = rowsValid && allocatedCents === totalCents &&
+    (remainingVatCents === null || remainingVatCents === 0)
   const canSave = canEdit && editing && !isLoading && !saving && !uploading && rowsValid && allocatedCents === totalCents &&
     (remainingVatCents === null || remainingVatCents === 0)
 
@@ -309,9 +311,9 @@ export default function ReceivedInvoiceAllocation({
 
   return (
     <div className={styles.root} aria-busy={isLoading || saving || uploading || undefined}>
-      {!isLoading && !currentLoadError && (canEdit || sourceAvailable) && (
+      {!isLoading && !currentLoadError && (
         <section className={styles.sourceSection} aria-labelledby={`${idPrefix}-source-heading`}>
-          <h3 className={styles.sectionTitle} id={`${idPrefix}-source-heading`}>Pièce d’origine</h3>
+          <h3 className={styles.sectionTitle} id={`${idPrefix}-source-heading`}>1 · Pièce d’origine</h3>
           {sourceAvailable ? (
             <a className={styles.sourceLink} href={`/api/received-invoices/${encodeURIComponent(invoiceId)}/source`} target="_blank" rel="noreferrer">
               <span>Ouvrir la pièce d’origine</span>
@@ -329,7 +331,7 @@ export default function ReceivedInvoiceAllocation({
                 disabled={uploading || saving}
                 aria-describedby={`${idPrefix}-source-hint`}
               />
-              <p className={styles.help} id={`${idPrefix}-source-hint`}>PDF facultatif, conservé comme pièce de contrôle.</p>
+              <p className={styles.help} id={`${idPrefix}-source-hint`}>PDF facultatif de 10 Mo maximum, conservé avec la facture pour contrôle.</p>
               {uploading && <p className={styles.status} role="status">Envoi du PDF en cours…</p>}
               {uploadError && (
                 <div className={styles.inlineError}>
@@ -339,7 +341,7 @@ export default function ReceivedInvoiceAllocation({
               )}
               {uploadSucceeded && <p className={styles.status} role="status">PDF original ajouté.</p>}
             </div>
-          ) : null}
+          ) : <p className={styles.help}>Aucun PDF original disponible.</p>}
         </section>
       )}
       {editing && !isLoading && !currentLoadError && (
@@ -347,10 +349,12 @@ export default function ReceivedInvoiceAllocation({
       )}
       <ListGroup
         className={styles.allocationGroup}
-        title="Répartition par chantier"
-        description={editing ? totalTva === undefined
-          ? 'Chaque ligne est ventilée sur un chantier. Le total réparti doit correspondre au montant HT de la facture.'
-          : 'Le total HT réparti et la TVA calculée par taux doivent correspondre à la facture.' : undefined}
+        title="2 · Répartition par chantier"
+        description={editing
+          ? 'Une ligne par chantier, avec son montant HT et son taux de TVA.'
+          : canEdit
+            ? 'Lecture seule. Choisissez « Modifier la répartition » pour corriger.'
+            : 'Montants répartis par chantier.'}
         action={!isLoading && !currentLoadError && canEdit && editing ? (
           <Button variant="text" size="sm" onClick={addAllocation} disabled={saving || allocations.length >= RECEIVED_INVOICE_MAX_LINES}>
             Ajouter une ligne
@@ -468,13 +472,17 @@ export default function ReceivedInvoiceAllocation({
 
       {!isLoading && !currentLoadError && (
         <div className={styles.summary} aria-live="polite">
+          <h3 className={styles.sectionTitle}>3 · Vérifier les totaux</h3>
+          <p className={allocationBalanced ? styles.status : styles.help}>
+            {allocationBalanced
+              ? totalTva === undefined ? 'Total HT équilibré.' : 'HT et TVA équilibrés.'
+              : canEdit ? 'Ajustez les lignes avant d’enregistrer.' : 'Répartition à vérifier.'}
+          </p>
           <p><span>Total réparti</span><strong>{money(allocatedCents)}</strong></p>
-          {(editing || remainingCents !== 0) && (
-            <p className={remainingCents < 0 ? styles.over : undefined}>
-              <span>{remainingCents < 0 ? 'Dépassement' : 'Reste à répartir'}</span>
-              <strong>{money(remainingCents)}</strong>
-            </p>
-          )}
+          <p className={remainingCents === 0 ? undefined : styles.over}>
+            <span>{remainingCents < 0 ? 'Dépassement' : 'Reste à répartir'}</span>
+            <strong>{money(remainingCents)}</strong>
+          </p>
           {totalTva !== undefined && (
             <>
               {editing && vatSummary.map((bucket) => (
@@ -485,12 +493,10 @@ export default function ReceivedInvoiceAllocation({
               ))}
               <p><span>TVA répartie</span><strong>{money(allocatedVatCents)}</strong></p>
               {editing && <p><span>TVA facture</span><strong>{money(cents(totalTva))}</strong></p>}
-              {(editing || remainingVatCents !== 0) && (
-                <p className={remainingVatCents === 0 ? undefined : styles.over}>
-                  <span>TVA restante</span>
-                  <strong>{money(remainingVatCents ?? 0)}</strong>
-                </p>
-              )}
+              <p className={remainingVatCents === 0 ? undefined : styles.over}>
+                <span>TVA restante</span>
+                <strong>{money(remainingVatCents ?? 0)}</strong>
+              </p>
             </>
           )}
         </div>
@@ -506,6 +512,7 @@ export default function ReceivedInvoiceAllocation({
         editing ? (
           <>
             {saveError && <p className={styles.error} role="alert">{saveError}</p>}
+            {saveError && <p className={styles.help}>Votre répartition reste saisie. Corrigez les lignes si nécessaire, puis réessayez.</p>}
             <Button className={styles.saveButton} onClick={() => void save()} loading={saving} loadingText="Enregistrement…" disabled={!canSave}>
               Enregistrer la répartition
             </Button>

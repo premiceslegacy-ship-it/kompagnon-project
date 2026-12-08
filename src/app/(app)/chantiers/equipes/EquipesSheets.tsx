@@ -50,7 +50,7 @@ export function MembreSheet({ q, orgRoles }: { q: EquipesState; orgRoles: OrgRol
           <Field type="text" label="Nom" placeholder="Nom de famille" value={q.fName} onChange={e => q.setFName(e.target.value)} />
           <Field type="text" label="Email" inputMode="email" placeholder="email@exemple.com" value={q.fEmail} onChange={e => q.setFEmail(e.target.value)} />
           <RoleField value={q.fRole} onChange={q.setFRole} roles={orgRoles} />
-          {q.canEditRates && <Field type="text" label="Taux horaire (€/h)" inputMode="decimal" value={q.fTaux} onChange={e => q.setFTaux(e.target.value)} />}
+          {q.canEditRates && <Field type="text" label="Taux horaire (€/h)" inputMode="decimal" value={q.fTaux} onChange={e => q.setFTaux(e.target.value)} hint="Taux de référence ; celui d’une équipe peut primer sur un chantier. Les pointages déjà tarifés gardent leur taux." />}
         </div>
         {solo && q.fEmail.trim() && (
           <ListGroup description="L’intervenant reçoit un lien pour pointer ses heures sans compte.">
@@ -145,7 +145,7 @@ export function AppRateSheet({ q }: { q: EquipesState }) {
       open
       onOpenChange={o => { if (!o) q.cancelEditAppMember() }}
       title={m.full_name ?? m.email}
-      description="Le taux s’applique à tous les chantiers de ce compte."
+      description="Taux du compte pour tous les chantiers ; celui d’une équipe peut primer sur un chantier. Les pointages déjà tarifés gardent leur taux."
       confirmLabel="Enregistrer"
       confirmLoading={q.editAppSaving}
       onConfirm={() => q.saveEditAppMember(m.membership_id)}

@@ -81,7 +81,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
 
   const submit = async () => {
     const amt = computed ? computed.costHt : parseFloat(form.amountHt.replace(',', '.'))
-    if (isNaN(amt) || amt < 0) { setError('Montant invalide.'); return }
+    if (isNaN(amt) || amt < 0) { setError('Saisissez un montant HT valide, égal ou supérieur à 0 €.'); return }
     setSaving(true)
     setError(null)
     const payload = buildExpensePayload(chantierId, form, amt)
@@ -107,8 +107,8 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
     <Sheet
       open
       onOpenChange={o => { if (!o) onClose() }}
-      title={expense ? 'Modifier la dépense' : 'Nouvelle dépense'}
-      confirmLabel={expense ? 'Mettre à jour' : 'Ajouter'}
+      title={expense ? 'Modifier la dépense' : form.category === 'materiel' ? 'Nouvel achat' : 'Nouvelle dépense'}
+      confirmLabel={expense ? 'Mettre à jour' : form.category === 'materiel' ? 'Ajouter l’achat' : 'Ajouter la dépense'}
       confirmLoading={saving}
       onConfirm={submit}
     >
@@ -168,7 +168,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
 
         {form.category === 'materiel' && materials.length > 0 && (
           <div className={styles.fields}>
-            <Field type="select" label="Lier au catalogue" value={form.materialId ?? ''} onChange={e => pickMaterial(e.target.value)}>
+            <Field type="select" label="Article du catalogue" value={form.materialId ?? ''} onChange={e => pickMaterial(e.target.value)}>
               <option value="">Aucun (facultatif)</option>
               {materials.filter(m => m.is_active).map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` · ${m.reference}` : ''}</option>)}
             </Field>
@@ -177,6 +177,14 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
             <Field type="text" label="Prix HT par unité (€)" inputMode="decimal" value={form.unitPriceHt} onChange={e => set('unitPriceHt', e.target.value)} />
           </div>
         )}
+        {form.category === 'materiel' && (
+          <p className={screen.note}>
+            {materials.some(m => m.is_active)
+              ? 'Choisissez un article pour reprendre son unité et son prix, puis saisissez la quantité. Sans article ou prix repris, indiquez le montant HT directement.'
+              : 'Saisissez le montant HT de l’achat. Il sera ajouté aux coûts du chantier.'}
+          </p>
+        )}
+        <p className={screen.note}>Si vous avez réparti la facture fournisseur, ne ressaisissez pas le même achat.</p>
 
         <div className={styles.fields}>
           <Field

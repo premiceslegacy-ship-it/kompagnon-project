@@ -60,6 +60,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
   const [customUnit, setCustomUnit] = useState('h')
   const [customProfiles, setCustomProfiles] = useState<CustomProfile[]>([])
   const [savingId, setSavingId] = useState<string | null>(null)
+  const [catalogSaveError, setCatalogSaveError] = useState<string | null>(null)
 
   // AI estimate
   const [aiLoading, setAiLoading] = useState(false)
@@ -116,22 +117,32 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
     setCustomUnit('h')
     setShowCustomForm(false)
     setEstimates(null)
+    setCatalogSaveError(null)
   }
 
   async function handleSaveToCatalog(id: string) {
     const profile = customProfiles.find(p => p._id === id)
-    if (!profile) return
+    if (!profile || savingId) return
     setSavingId(id)
-    const result = await createLaborRateQuick({
-      designation: profile.designation,
-      rate: profile.rate,
-      unit: profile.unit,
-    })
-    setSavingId(null)
-    if (!result.error && result.laborRate) {
+    setCatalogSaveError(null)
+    try {
+      const result = await createLaborRateQuick({
+        designation: profile.designation,
+        rate: profile.rate,
+        unit: profile.unit,
+      })
+      if (result.error || !result.laborRate) {
+        setCatalogSaveError(result.error ?? 'Impossible d’ajouter ce profil au catalogue.')
+        return
+      }
+      const laborRateId = result.laborRate.id
       setCustomProfiles(prev => prev.map(p =>
-        p._id === id ? { ...p, savedId: result.laborRate!.id } : p
+        p._id === id ? { ...p, savedId: laborRateId } : p
       ))
+    } catch {
+      setCatalogSaveError('Impossible de joindre le catalogue. Le profil reste disponible dans cette fenêtre.')
+    } finally {
+      setSavingId(null)
     }
   }
 
@@ -285,11 +296,11 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
                 trailing={
                   <span className={styles.inline}>
                     {!cp.savedId && (
-                      <Button variant="text" size="sm" onClick={() => handleSaveToCatalog(cp._id)} loading={savingId === cp._id}>
+                      <Button variant="text" size="sm" onClick={() => handleSaveToCatalog(cp._id)} loading={savingId === cp._id} disabled={savingId !== null && savingId !== cp._id}>
                         Au catalogue
                       </Button>
                     )}
-                    <Button variant="text" size="sm" onClick={() => { setCustomProfiles(prev => prev.filter(p => p._id !== cp._id)); setEstimates(null) }}>
+                    <Button variant="text" size="sm" onClick={() => { setCustomProfiles(prev => prev.filter(p => p._id !== cp._id)); setEstimates(null); setCatalogSaveError(null) }} disabled={savingId === cp._id}>
                       Retirer
                     </Button>
                   </span>
@@ -298,6 +309,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
             ))}
           </ListGroup>
         )}
+        {catalogSaveError && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{catalogSaveError}</p>}
 
         {showCustomForm ? (
           <>
@@ -335,6 +347,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
             {`Demander à ${AI_NAME}`}
           </Button>
         </div>
+        {aiLoading && <p className={styles.hint} role="status" aria-live="polite" style={{ marginTop: 0 }}>{AI_NAME} prépare une estimation à partir des ressources sélectionnées.</p>}
         {aiError && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{aiError}</p>}
 
         {estimates && (

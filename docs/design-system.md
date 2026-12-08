@@ -15,7 +15,7 @@ Deux surfaces cohabitent, repérées par l’attribut `data-atelier-surface` pos
 4. **Créer ou modifier se fait dans une feuille** (`Sheet`) : elle monte du bas sur téléphone, s’ouvre au centre sur ordinateur. Deux niveaux de feuille au plus.
 5. **Supprimer** : une action réversible se fait tout de suite, avec « Annuler » dans un `Hud` pendant quatre secondes. Une `AlertDialog` ne sert qu’à l’irréversible. Aucun `alert()` ni `confirm()` dans le code.
 6. **Aucune fonction retirée.** L’essentiel est au premier plan, le reste derrière « Plus », dans le détail ou dans les réglages.
-7. **Pas de décor.** Pas de 3D, pas de lueur, pas de dégradé. Une couleur sert l’état, l’action, une donnée.
+7. **Pas de décor sans rôle.** Les écrans métier restent sans 3D ni dégradé. Le champ Sarah peut prendre une matière légèrement teintée et un halo de focus : ils suivent la saisie ou la demande réellement en cours, sans animation décorative permanente.
 8. **Peu de mots, des chiffres palpables, pas de jargon.** On n’écrit jamais le nom d’un fournisseur technique (OpenRouter, Stripe) dans l’interface d’un client.
 9. **Une seule assistante : Sarah** (`AI_NAME` dans `src/lib/brand.ts`). Elle fait le devis, le chantier, le catalogue ; il n’y a pas d’autre personnage.
 
@@ -24,6 +24,12 @@ Sur la fiche chantier mobile, l’ordre est : avancement et budget, onglets Trav
 Une facture fournisseur déjà ventilée s’ouvre en contrôle : chantiers et montants HT lisibles, accès à la pièce d’origine, puis « Modifier la répartition ». Une facture incomplète ou un brouillon non enregistré s’ouvre directement en édition ; fermer puis rouvrir ne perd pas les saisies. La reprise annonce explicitement le brouillon non enregistré. « Annuler les modifications » l’efface et relit la répartition enregistrée, plutôt que de conserver des valeurs locales qui la masquent.
 
 Les pourcentages utilisent le format français. Le coût horaire affiché dans le bilan est la moyenne des coûts réellement enregistrés, pas le taux actuel multiplié rétroactivement par les heures. Un changement de taux ou une suppression de pointage relit ensemble les coûts autorisés et leur ventilation mensuelle ; les instantanés historiques restent la référence. Le mois est aussi relu après modification de dépense ou liaison/déliaison de facture. Le champ de taux édite le taux général réellement enregistré pour le membre, vide s’il n’existe pas ; un taux d’équipe prioritaire ou le défaut d’entreprise est expliqué séparément. Ce contexte d’édition est réservé aux gestionnaires autorisés. Le numéro de devis reste un bloc lisible dans le titre, avec retour à la ligne du groupe d’actions si nécessaire sur mobile.
+
+Dans un devis en préparation, les repères « Client → Travaux → Relire » sont des commandes : choisir le client, ajouter ou retrouver les prestations, puis ouvrir la relecture. Les achats fournisseur suivent « Pièce d’origine → Répartition → Totaux », avec les restes HT et TVA visibles même à zéro. Les sous-pages d’entreprise gardent le retour « Entreprise » et la page courante plutôt qu’une rangée de sept raccourcis.
+
+Sarah est accessible par un bouton nommé dans les commandes de navigation, pas par un lanceur flottant au-dessus du bouton principal d’un éditeur. Les suggestions suivent les permissions. Le champ mobile reste à 16 px, avec « Joindre », « Dicter » et « Envoyer » visibles. Une réponse perdue n’est pas présentée comme une demande non envoyée : le texte et la pièce jointe restent dans la fenêtre ; la page peut s’ouvrir à côté pour contrôle, puis un accord explicite et un clic manuel sont nécessaires pour renvoyer. Les commandes de déplacement et de masquage du cockpit restent distinctes.
+
+À l’ouverture de Sarah, le début de l’accueil reste visible ; un lien de notification place plutôt la proposition concernée à portée de main. Une annulation reste en cours jusqu’à la réponse du serveur : en cas d’échec, la proposition demeure vérifiable et aucun succès n’est annoncé. Sur mobile, « Créer » reste nommé et l’aide clavier ne prend pas de place dans la conversation.
 
 ## 2. Thème et polices
 

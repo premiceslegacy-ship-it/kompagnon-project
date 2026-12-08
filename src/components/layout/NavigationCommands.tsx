@@ -333,14 +333,14 @@ export function NavigationCommandsProvider({ children }: { children: ReactNode }
     <NavigationCommandsContext.Provider value={contextValue}>
       {children}
       {!isCockpit && (
-        <Sheet open={searchOpen} onOpenChange={handleSearchOpenChange} title="Aller à" onAfterClose={consumeSearchSelection}>
+        <Sheet open={searchOpen} onOpenChange={handleSearchOpenChange} title="Rechercher une rubrique" onAfterClose={consumeSearchSelection}>
           <div className={`${sheetStyles.body} ${styles.searchBody}`}>
             <div ref={searchPanelRef} onKeyDown={handleSearchKeyDown}>
               <SearchField
                 value={searchQuery}
                 onChange={setSearchQuery}
-                label="Aller à"
-                placeholder={access.model.canUseAssistant ? 'Demander ou rechercher' : 'Rechercher un écran'}
+                label="Rechercher une rubrique"
+                placeholder={access.model.canUseAssistant ? 'Demander ou rechercher' : 'Nom d’une rubrique'}
               />
               {access.model.canUseAssistant && (
                 <ListGroup title="Assistante" headingLevel={3} className={styles.searchResults}>
@@ -400,9 +400,9 @@ export function NavigationCommands({ variant, className }: NavigationCommandsPro
 
   if (variant === 'search') {
     return (
-      <button type="button" className={classNames(styles.searchTrigger)} onClick={commands.openSearch} data-navigation-search="true">
+      <button type="button" className={classNames(styles.searchTrigger)} onClick={commands.openSearch} data-navigation-search="true" aria-label="Rechercher une rubrique">
         {commands.pendingNavigation?.source === 'search' ? <Loader2 className={styles.pendingIcon} size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
-        <span>Aller à</span>
+        <span>Rechercher</span>
         <kbd aria-hidden="true">⌘K / Ctrl K</kbd>
       </button>
     )
@@ -412,6 +412,7 @@ export function NavigationCommands({ variant, className }: NavigationCommandsPro
     return (
       <div className={classNames(styles.sidebarCommands)}>
         {commands.model.creations.length > 0 && <CreateCommand id={`${id}-create`} />}
+        <SarahCommand />
         <NotificationCommand id={`${id}-notifications`} />
         <ProfileCommand id={`${id}-profile`} />
       </div>
@@ -421,17 +422,18 @@ export function NavigationCommands({ variant, className }: NavigationCommandsPro
   if (variant === 'mobile') {
     return (
       <div className={classNames(styles.mobileCommands)}>
-        {commands.model.creations.length > 0 && <CreateCommand id={`${id}-create`} compact />}
+        {commands.model.creations.length > 0 && <CreateCommand id={`${id}-create`} />}
         <button
           type="button"
           className={styles.iconTrigger}
           onClick={commands.openSearch}
           data-navigation-search="true"
-          aria-label={commands.model.canUseAssistant ? 'Demander ou rechercher' : 'Rechercher un écran'}
-          title={commands.model.canUseAssistant ? 'Demander ou rechercher' : 'Rechercher un écran'}
+          aria-label="Rechercher une rubrique"
+          title="Rechercher une rubrique"
         >
           {commands.pendingNavigation?.source === 'search' ? <Loader2 className={styles.pendingIcon} size={21} aria-hidden="true" /> : <Search size={21} aria-hidden="true" />}
         </button>
+        <SarahCommand />
         <NotificationCommand id={`${id}-notifications`} compact />
       </div>
     )
@@ -440,15 +442,29 @@ export function NavigationCommands({ variant, className }: NavigationCommandsPro
   return <ProfileCommand id={`${id}-profile`} className={className} />
 }
 
-function CreateCommand({ id, compact = false }: { id: string; compact?: boolean }) {
+function SarahCommand() {
+  const commands = useCommands()
+  if (!commands.model.canUseAssistant) return null
+  return (
+    <Button
+      type="button"
+      variant="text"
+      size="md"
+      className={styles.createTrigger}
+      aria-haspopup="dialog"
+      onClick={() => window.dispatchEvent(new CustomEvent('sarah-open'))}
+    >
+      <MessageCircle size={19} aria-hidden="true" />
+      <span>Sarah</span>
+    </Button>
+  )
+}
+
+function CreateCommand({ id }: { id: string }) {
   const commands = useCommands()
   const open = commands.activeOverlay?.kind === 'create' && commands.activeOverlay.triggerId === id
   const creationPending = commands.pendingNavigation?.source === 'create'
-  const trigger = compact ? (
-    <button type="button" className={styles.iconTrigger} aria-label="Créer" title="Créer">
-      {creationPending ? <Loader2 className={styles.pendingIcon} size={21} aria-hidden="true" /> : <Plus size={21} aria-hidden="true" />}
-    </button>
-  ) : (
+  const trigger = (
     <Button type="button" variant="text" size="md" className={styles.createTrigger}>
       {creationPending ? <Loader2 className={styles.pendingIcon} size={19} aria-hidden="true" /> : <Plus size={19} aria-hidden="true" />}
       <span>Créer</span>

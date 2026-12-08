@@ -136,6 +136,12 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
           setError(data.error)
         } else if (data?.code === 'permission_denied' || res.status === 403) {
           setError('L’assistance à la création de devis n’est pas disponible pour ce compte.')
+        } else if (res.status === 401) {
+          setError('Votre session a expiré. Rechargez la page pour vous reconnecter.')
+        } else if (res.status === 402 && typeof data?.error === 'string' && data.error.toLowerCase().includes('quota')) {
+          setError(data.error)
+        } else if (res.status === 402) {
+          setError('Sarah est indisponible pour le moment. Vérifiez l’offre ou le crédit de l’entreprise.')
         } else if (res.status === 429) {
           setError('Trop de demandes. Réessayez dans un instant.')
         } else {
@@ -237,6 +243,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
     >
       <div className={styles.detail}>
         {briefBanner && hint(briefBanner)}
+        {isAnalyzing && <p className={styles.hint} role="status" aria-live="polite" style={{ marginTop: 0 }}>{AI_NAME} prépare les lignes du devis.</p>}
 
         {!currentQuote && (
           <>

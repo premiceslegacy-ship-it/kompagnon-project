@@ -44,11 +44,11 @@ const EMPTY: NotificationsSummary = {
 function AuthorizedSarahWidget({
   profile,
   notifications,
-  currentRoleSlug,
+  permissionKeys,
 }: {
   profile: UserProfile | null
   notifications: NotificationsSummary
-  currentRoleSlug: string | null
+  permissionKeys: string[]
 }) {
   const { model } = useNavigationAccess()
   if (!model.canUseAssistant) return null
@@ -57,7 +57,7 @@ function AuthorizedSarahWidget({
       userName={profile?.full_name ?? null}
       alertCount={notifications.total}
       alerts={notifications}
-      isOwner={currentRoleSlug === 'owner'}
+      permissionKeys={permissionKeys}
     />
   )
 }
@@ -126,7 +126,7 @@ export function AppShell({
             userName={profile?.full_name ?? null}
             alertCount={notifications.total}
             alerts={notifications}
-            isOwner={currentRoleSlug === 'owner'}
+            permissionKeys={permissionKeys}
           />
         )}
       </>
@@ -170,7 +170,7 @@ export function AppShell({
           <AuthorizedSarahWidget
             profile={profile}
             notifications={notifications}
-            currentRoleSlug={currentRoleSlug}
+            permissionKeys={permissionKeys}
           />
         </>
       </NavigationCommandsProvider>

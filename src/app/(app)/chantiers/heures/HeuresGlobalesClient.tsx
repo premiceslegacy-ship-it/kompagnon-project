@@ -51,7 +51,7 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
           </div>
           <div className={styles.headerEnd}>
             <Menu title="Heures" items={menuItems} trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>} />
-            {canManage && individualMembers.length > 0 && <Button size="md" onClick={() => setSheet('manual')}>Pointer</Button>}
+            {canManage && individualMembers.length > 0 && chantiers.length > 0 && <Button size="md" onClick={() => setSheet('manual')}>Pointer</Button>}
           </div>
         </header>
 
@@ -107,7 +107,17 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
 
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {q.filtered.length === 0 ? (
-            <EmptyState title="Aucun pointage sur cette période" description="Changez de période ou de filtre." />
+            canManage && individualMembers.length > 0 && chantiers.length > 0
+              ? <EmptyState
+                  title="Aucun pointage sur cette période"
+                  description="Changez de période ou de filtre, ou pointez les heures d’un intervenant."
+                  actionLabel="Pointer pour un membre"
+                  onAction={() => setSheet('manual')}
+                />
+              : <EmptyState
+                  title="Aucun pointage sur cette période"
+                  description="Changez de période ou de filtre pour afficher d’autres pointages."
+                />
           ) : (
             <>
               <ListGroup title="Par personne">

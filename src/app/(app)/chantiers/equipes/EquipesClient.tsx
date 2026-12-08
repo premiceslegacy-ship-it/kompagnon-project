@@ -45,7 +45,7 @@ export default function EquipesClient(props: EquipesProps) {
             </div>
           )}
         </header>
-        <p className={screen.note} style={{ margin: '0 4px 8px' }}>Une équipe regroupe des intervenants pour le planning et les pointages ; un intervenant solo n’appartient à aucune équipe.</p>
+        {canManageTeam && <p className={screen.note} style={{ margin: '0 4px 8px' }}>Créez une équipe pour planifier plusieurs intervenants ensemble. Ajoutez un intervenant solo s’il travaille hors d’une équipe.</p>}
         {q.error && !q.membreModal && !q.equipeModal && <p className={screen.error} role="alert">{q.error}</p>}
 
         <div className={styles.stack}>

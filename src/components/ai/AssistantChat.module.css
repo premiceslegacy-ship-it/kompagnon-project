@@ -143,3 +143,130 @@
   font: 400 13px/18px var(--font-inter);
   text-align: center;
 }
+.bubble {
+  animation: assistant-message-in 180ms ease-out both;
+}
+
+.deliveryStatus {
+  display: block;
+  margin-top: 5px;
+  color: var(--at-encre-aide);
+  font: 500 11px/16px var(--font-inter);
+}
+
+.user .deliveryStatus {
+  color: var(--at-sur-accent);
+  opacity: 0.88;
+}
+
+.composerLabel {
+  color: var(--at-encre);
+  font: 600 13px/18px var(--font-inter);
+}
+
+.composerHelp {
+  margin: -8px 0 0;
+  color: var(--at-encre-2);
+  font: 400 12px/18px var(--font-inter);
+}
+
+.composer {
+  border: 1px solid var(--at-trait);
+  box-shadow: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.composer:focus-within {
+  border-color: var(--at-accent-texte);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--at-accent) 20%, transparent);
+}
+
+.composer[data-state='sending'] {
+  background: var(--at-fond);
+}
+
+.composer[data-state='error'],
+.composer[data-state='uncertain'] {
+  border-color: var(--at-danger-texte);
+}
+
+.composer textarea:disabled {
+  cursor: wait;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--at-baisse) 35%, var(--at-trait));
+  border-radius: var(--at-rayon-carte);
+  background: color-mix(in srgb, var(--at-baisse) 7%, var(--at-carte));
+}
+
+.error p {
+  margin: 0;
+}
+
+.verify {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--at-trait);
+  border-radius: var(--at-rayon-pilule);
+  background: var(--at-carte);
+  color: var(--at-accent-texte);
+  font: 600 13px/18px var(--font-inter);
+  cursor: pointer;
+}
+
+.verify:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+.chip:hover:not(:disabled),
+.send:hover:not(:disabled),
+.verify:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+
+@keyframes assistant-message-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .chat {
+    gap: 10px;
+  }
+
+  .bubble {
+    max-width: 92%;
+    padding: 9px 12px;
+  }
+
+  .composer {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .composer textarea {
+    font-size: 16px;
+  }
+
+  .chip {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+
+  .composer {
+    transition: none;
+  }
+}

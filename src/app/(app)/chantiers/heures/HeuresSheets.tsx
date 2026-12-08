@@ -102,7 +102,7 @@ export function ManualSheet({ members, chantiers, onClose }: { members: Individu
   }
 
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Pointer pour un membre" description="Pour un membre qui n’a pas accès à l’application." confirmLabel="Enregistrer" confirmLoading={saving} confirmDisabled={!member || !chantier || isNaN(h) || h <= 0} onConfirm={submit}>
+    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Pointer pour un membre" description="Choisissez l’intervenant, son chantier, la date et les heures travaillées. Le pointage apparaîtra dans le suivi du chantier." confirmLabel="Enregistrer" confirmLoading={saving} confirmDisabled={!member || !chantier || isNaN(h) || h <= 0} onConfirm={submit}>
       <div className={styles.stack}>
         <div className={styles.fields}>
           <Field type="select" label="Membre" value={member} onChange={e => setMember(e.target.value)}>
@@ -114,7 +114,7 @@ export function ManualSheet({ members, chantiers, onClose }: { members: Individu
             {chantiers.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </Field>
           <DateRow label="Date" value={date} onChange={setDate} />
-          <Field type="text" label="Heures" inputMode="decimal" placeholder="7,5" value={hours} onChange={e => setHours(e.target.value)} />
+          <Field type="text" label="Heures" inputMode="decimal" placeholder="7,5" value={hours} onChange={e => setHours(e.target.value)} hint="Les décimales sont acceptées, par exemple 7,5." />
           <Field type="text" label="Description" placeholder="Facultatif" value={description} onChange={e => setDescription(e.target.value)} />
         </div>
         {error && <p className={screen.error} role="alert">{error}</p>}

@@ -736,6 +736,13 @@ export default function FinancesClient({
           />
           <p className={styles.summary}>{summary}</p>
         </div>
+        {activeTab === 'received' && (
+          <p className={screen.note}>
+            {canAllocateReceivedInvoices
+              ? 'Si le PDF original est disponible, comparez-le aux montants HT et à la TVA par chantier. Pour corriger, choisissez « Modifier la répartition ».'
+              : 'Ouvrez une facture pour consulter ses montants HT et sa TVA par chantier, ainsi que son PDF original s’il est disponible.'}
+          </p>
+        )}
         {splitSegments.some(seg => seg.value > 0) && <SplitBar className={styles.split} label={splitLabel} segments={splitSegments} />}
 
         <div className={styles.searchRow}>
@@ -776,7 +783,9 @@ export default function FinancesClient({
             {filtersActive
               ? 'Essayez un autre statut ou une autre recherche.'
               : activeTab === 'received'
-                ? 'Les factures reçues par votre plateforme de facturation électronique apparaîtront ici.'
+                ? canProcessReceivedInvoices
+                  ? 'Ajoutez une facture fournisseur avec son PDF original, puis répartissez son montant HT par chantier.'
+                  : 'Les factures reçues par votre plateforme de facturation électronique apparaîtront ici.'
                 : 'Changez de mois, ou créez un document.'}
             {filtersActive ? (
               <div className={styles.emptyAction}>
