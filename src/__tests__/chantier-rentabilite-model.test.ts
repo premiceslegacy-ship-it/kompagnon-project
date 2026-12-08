@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildExpensePayload, catLabel, computedExpenseAmount, emptyExpenseForm, invoiceCollectedHt, marginTone, profitabilityAlerts, recalc,
+  buildExpensePayload, catLabel, computedExpenseAmount, emptyExpenseForm, fmtAverageLaborRate, fmtPct, invoiceCollectedHt, marginTone, profitabilityAlerts, recalc,
 } from '@/app/(app)/chantiers/[chantierId]/rentabiliteModel'
 import type { ChantierProfitability } from '@/lib/data/queries/chantier-profitability'
 
@@ -12,11 +12,22 @@ const base = {
 const exp = (category: string, amount_ht: number) => ({ id: category, category, amount_ht }) as unknown as ChantierProfitability['expenses'][number]
 
 describe('rentabilité du chantier', () => {
+  it('affiche la marge en français, y compris les marges négatives', () => {
+    expect(fmtPct(0.31294).replace(/\s/g, ' ')).toBe('31,3 %')
+    expect(fmtPct(-0.075).replace(/\s/g, ' ')).toBe('-7,5 %')
+  })
+
+  it('explique le coût historique même si le taux actuel du membre a changé', () => {
+    const entry = { user_id: 'u', member_id: null, membership_id: 'm', full_name: 'Marc', hours: 16, ratePerHour: 45, cost: 384, rateEdit: null }
+    expect(fmtAverageLaborRate(entry).replace(/\s/g, ' ')).toBe('24,00 €/h en moyenne')
+    expect(fmtAverageLaborRate({ ...entry, hours: 0, cost: 0 })).toBe('Aucun pointage')
+  })
+
   it('recalcule coûts et marge depuis les dépenses et la main-d’œuvre', () => {
     const next = recalc({
       ...base,
       expenses: [exp('materiel', 600), exp('sous_traitance', 400), exp('location', 100), exp('transport', 50)],
-    }, [{ user_id: 'u', member_id: null, membership_id: 'm', full_name: 'A', hours: 10, ratePerHour: 30, cost: 300 }])
+    }, [{ user_id: 'u', member_id: null, membership_id: 'm', full_name: 'A', hours: 10, ratePerHour: 30, cost: 300, rateEdit: null }])
     expect(next.costMaterial).toBe(600)
     expect(next.costSubcontract).toBe(400)
     expect(next.costOther).toBe(150)
@@ -32,7 +43,7 @@ describe('rentabilité du chantier', () => {
       ...base,
       supplierInvoiceCosts: [{ invoiceId: 'supplier-invoice', invoiceNumber: 'ST-42', supplierName: 'Électricité', category: 'sous_traitance', label: 'Pose cuisine', amountHt: 600.25, vatRate: 20, invoiceDate: '2026-12-06', sourceExists: true, sourceAvailable: true }],
       expenses: [exp('materiel', 100), exp('sous_traitance', 50)],
-    }, [{ user_id: 'u', member_id: null, membership_id: 'm', full_name: 'A', hours: 2, ratePerHour: 30, cost: 60 }])
+    }, [{ user_id: 'u', member_id: null, membership_id: 'm', full_name: 'A', hours: 2, ratePerHour: 30, cost: 60, rateEdit: null }])
     expect(next.costSubcontract).toBe(650.25)
     expect(next.costTotal).toBe(810.25)
     expect(next.marginEur).toBe(3189.75)

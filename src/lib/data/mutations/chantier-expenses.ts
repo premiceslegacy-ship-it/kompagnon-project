@@ -6,6 +6,23 @@ import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
 import { hasPermission } from '@/lib/data/queries/membership'
 import { sendPushToOrg } from '@/lib/push'
+import { z } from 'zod'
+import { getChantierProfitability, type ChantierProfitability } from '@/lib/data/queries/chantier-profitability'
+
+const chantierIdSchema = z.string().uuid()
+
+export async function reloadChantierCosts(chantierId: string): Promise<{ data: Pick<ChantierProfitability, 'laborByMember' | 'periods'> | null; error: string | null }> {
+  if (!(await hasPermission('chantiers.view'))) return { data: null, error: 'Action non autorisée.' }
+  const parsed = chantierIdSchema.safeParse(chantierId)
+  if (!parsed.success) return { data: null, error: 'Chantier invalide.' }
+  try {
+    const profitability = await getChantierProfitability(parsed.data)
+    if (!profitability) return { data: null, error: 'Coûts introuvables ou non autorisés.' }
+    return { data: { laborByMember: profitability.laborByMember, periods: profitability.periods }, error: null }
+  } catch {
+    return { data: null, error: 'Impossible d’actualiser les coûts du chantier.' }
+  }
+}
 
 type Result = { error: string | null }
 

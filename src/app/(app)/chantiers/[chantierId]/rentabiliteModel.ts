@@ -7,12 +7,22 @@ import { findRentalItem, type RentalUnit } from '@/lib/sectors/rental-catalog'
 import { computeFuel, DEFAULT_CONSUMPTION_L_PER_100KM, DEFAULT_FUEL_PRICE_EUR_PER_L } from '@/lib/utils/fuel'
 import { getBudgetMargin } from '@/lib/chantier-margin'
 
+const percentFormatter = new Intl.NumberFormat('fr-FR', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
 export function fmtMoney(n: number, decimals = 0) {
   return n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: decimals })
 }
 
 export function fmtPct(n: number) {
-  return `${(n * 100).toFixed(1)} %`
+  return percentFormatter.format(n)
+}
+
+export function fmtAverageLaborRate(entry: LaborByMemberEntry) {
+  return entry.hours > 0 ? `${fmtMoney(entry.cost / entry.hours, 2)}/h en moyenne` : 'Aucun pointage'
 }
 
 /** Part du montant HT d'une facture déjà encaissée. */

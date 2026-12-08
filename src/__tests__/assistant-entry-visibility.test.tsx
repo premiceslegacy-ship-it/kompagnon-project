@@ -116,9 +116,9 @@ describe('assistant entry visibility', () => {
       onSuggest: vi.fn(),
     }
     const { rerender } = render(<NewTaskSheet {...props} />)
-    expect(screen.queryByText('Importer depuis le devis')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Préparer les tâches' })).toBeNull()
 
     rerender(<NewTaskSheet {...props} q={{ ...common, canSuggestAiMilestones: true } as never} />)
-    expect(screen.queryByText('Importer depuis le devis')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Préparer les tâches' })).not.toBeNull()
   })
 })

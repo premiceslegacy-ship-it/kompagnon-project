@@ -16,6 +16,10 @@
   padding: var(--at-espace-16);
 }
 
+.allocationSummary { display: flex; align-items: start; justify-content: space-between; gap: var(--at-espace-16); margin-block-end: var(--at-espace-8); }
+.allocationSummary h3 { min-width: 0; margin: 0; font: 500 17px/22px var(--font-inter); overflow-wrap: anywhere; }
+.allocationSummary strong { flex: none; font: 600 17px/22px var(--font-inter); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 .lineHeader {
   display: flex;
   align-items: center;

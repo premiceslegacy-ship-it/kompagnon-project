@@ -89,7 +89,6 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
         {actions.error && <p className={screen.error} role="alert">{actions.error}</p>}
 
         <div className={fiche.layout}>
-          <div className={fiche.left}>
             <section className={fiche.hero} aria-label="Avancement">
               <div className={fiche.heroTop}>
                 <ProgressRing value={q.donePct} size={92} stroke={9} label={`Avancement : ${q.donePct}${NB}%`}>{q.donePct}{NB}%</ProgressRing>
@@ -110,6 +109,23 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
               </div>
             </section>
 
+
+          <div className={fiche.content}>
+            <SegmentedControl
+              fullWidth
+              label="Sections du chantier"
+              options={q.segments}
+              value={q.activeSegment}
+              onChange={v => q.setSegment(v as Segment)}
+            />
+            <div className={fiche.body}>
+              {q.activeSegment === 'travaux' && <TravauxSegment q={q} />}
+              {q.activeSegment === 'equipe' && <EquipeSegment q={q} />}
+              {q.activeSegment === 'argent' && <ArgentSegment q={q} onOpenDetails={() => setOverlay('details')} />}
+              {q.activeSegment === 'photos' && <PhotosSegment q={q} />}
+            </div>
+          </div>
+          <div className={fiche.context}>
             <ListGroup>
               {c.client && (
                 <ListRow
@@ -135,22 +151,6 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                 onClick={() => setOverlay('details')}
               />
             </ListGroup>
-          </div>
-
-          <div>
-            <SegmentedControl
-              fullWidth
-              label="Sections du chantier"
-              options={q.segments}
-              value={q.activeSegment}
-              onChange={v => q.setSegment(v as Segment)}
-            />
-            <div className={fiche.body}>
-              {q.activeSegment === 'travaux' && <TravauxSegment q={q} />}
-              {q.activeSegment === 'equipe' && <EquipeSegment q={q} />}
-              {q.activeSegment === 'argent' && <ArgentSegment q={q} onOpenDetails={() => setOverlay('details')} />}
-              {q.activeSegment === 'photos' && <PhotosSegment q={q} />}
-            </div>
           </div>
         </div>
       </div>

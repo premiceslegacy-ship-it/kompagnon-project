@@ -109,7 +109,7 @@ export function TaskSheet({ q, tacheId, onClose, onDelete }: {
   )
 }
 
-/** Nouvelle tâche : intitulé, échéance, assignations, bibliothèque et import depuis le devis lié. */
+/** Nouvelle tâche : intitulé, échéance, assignations, bibliothèque et propositions de Sarah depuis le devis lié. */
 export function NewTaskSheet({ q, onClose, onSuggest }: { q: ChantierDetailState; onClose: () => void; onSuggest: () => void }) {
   const [filter, setFilter] = useState('')
   const [assign, setAssign] = useState(false)
@@ -150,7 +150,7 @@ export function NewTaskSheet({ q, onClose, onSuggest }: { q: ChantierDetailState
         {q.canSuggestAiMilestones && q.linkedQuoteId && (
           <ListGroup description={q.suggestTasksError ?? 'Sarah propose des tâches d’après les prestations du devis lié.'}>
             <ListRow
-              title="Importer depuis le devis"
+              title="Préparer les tâches"
               leading={<Sparkles size={18} aria-hidden="true" />}
               onClick={() => { onClose(); onSuggest() }}
               disabled={q.suggestTasksLoading}

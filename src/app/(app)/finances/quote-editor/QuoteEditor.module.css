@@ -22,6 +22,11 @@
   outline-offset: 2px;
 }
 
+.documentHeader { flex-wrap: wrap; }
+.documentHeader > div:first-child { flex: 1 1 280px; min-width: 0; }
+.documentNumber { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.documentHeader .headerEnd { margin-left: auto; }
+
 .headerEnd {
   display: flex;
   flex: none;

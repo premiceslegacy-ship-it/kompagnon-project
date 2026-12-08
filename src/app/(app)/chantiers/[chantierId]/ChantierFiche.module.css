@@ -3,17 +3,20 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0 28px;
+  grid-template-areas: 'progress' 'content' 'context';
+  gap: 24px 28px;
 }
 
 .layout > * {
   min-width: 0;
 }
 
-.left {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.content {
+  grid-area: content;
+}
+
+.context {
+  grid-area: context;
 }
 
 .body {
@@ -26,13 +29,12 @@
 @media (min-width: 900px) {
   .layout {
     grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    grid-template-areas: 'progress content' 'context content';
+    grid-template-rows: min-content 1fr;
+    gap: 16px 28px;
     align-items: start;
   }
 
-  .left {
-    position: sticky;
-    top: 16px;
-  }
 
   .body {
     margin-top: 0;
@@ -40,6 +42,7 @@
 }
 
 .hero {
+  grid-area: progress;
   box-sizing: border-box;
   padding: 18px;
   border-radius: 24px;
