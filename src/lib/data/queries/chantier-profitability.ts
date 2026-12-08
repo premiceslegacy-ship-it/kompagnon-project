@@ -2,7 +2,7 @@ import type { ChantierExpenseCategory } from '@/lib/chantier-expense-categories'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from './clients'
-import { hasPermission } from './membership'
+import { canManageLaborRates, hasPermission } from './membership'
 import { getChantierContractBudget, type ChantierContractBudget } from './chantier-contract-budget'
 import {
   centsToMoney,
@@ -72,6 +72,11 @@ export type LaborByMemberEntry = {
   hours: number
   ratePerHour: number | null
   cost: number
+  rateEdit: {
+    membershipRatePerHour: number | null
+    teamRatePerHour: number | null
+    organizationRatePerHour: number | null
+  } | null
 }
 
 export type ChantierProfitabilityPeriod = {
@@ -139,10 +144,11 @@ function paidHt(inv: {
 }
 
 export async function getChantierProfitability(chantierId: string): Promise<ChantierProfitability | null> {
-  const [canView, canCreate, canViewReceivedInvoices] = await Promise.all([
+  const [canView, canCreate, canViewReceivedInvoices, canEditLaborRates] = await Promise.all([
     hasPermission('chantiers.expenses.view'),
     hasPermission('chantiers.expenses.create'),
     hasPermission('received_invoices.view'),
+    canManageLaborRates(),
   ])
   if (!canView && !canCreate) return null
 
@@ -327,6 +333,11 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
       full_name: nameMap[uid] ?? null,
       hours: hrs,
       ratePerHour: dynamicRate,
+      rateEdit: canEditLaborRates && memberInfo ? {
+        membershipRatePerHour: memberInfo.rate,
+        teamRatePerHour: equipeTauxByUserId[uid] ?? null,
+        organizationRatePerHour: orgFallback,
+      } : null,
       cost,
     }
   })
@@ -360,6 +371,7 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
       full_name: fm.profile_id ? (nameMap[fm.profile_id] ?? `${fm.prenom ?? ''} ${fm.name}`.trim()) : `${fm.prenom ?? ''} ${fm.name}`.trim(),
       hours: hrs,
       ratePerHour: dynamicRate,
+      rateEdit: null,
       cost,
     })
   }

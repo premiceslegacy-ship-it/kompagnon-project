@@ -15,7 +15,7 @@ import { fmtHours } from '../chantiersModel'
 import { InvoiceSheet, LinkInvoiceSheet, MarginSheet, RateSheet, ReceiptSheet } from './ArgentSheets'
 import ExpenseSheet from './ExpenseSheet'
 import JalonsSection from './JalonsSection'
-import { catLabel, fmtMoney, fmtPct, marginTone } from './rentabiliteModel'
+import { catLabel, fmtAverageLaborRate, fmtMoney, fmtPct, marginTone } from './rentabiliteModel'
 import { EXPENSE_CATEGORIES } from '@/lib/chantier-expense-categories'
 import type { ChantierDetailState } from './useChantierDetail'
 import { useRentabilite } from './useRentabilite'
@@ -254,13 +254,13 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
 
           <ListGroup
             title="Main-d’œuvre"
-            description={r.laborByMember.length === 0 ? 'Aucun pointage enregistré sur ce chantier.' : 'Le taux s’applique à tous les chantiers du membre.'}
+            description={r.laborByMember.length === 0 ? 'Aucun pointage enregistré sur ce chantier.' : 'Coût moyen calculé sur les heures enregistrées.'}
           >
             {r.laborByMember.map(entry => {
-              const text = `${fmtHours(entry.hours)} · ${entry.ratePerHour != null ? `${fmtMoney(entry.ratePerHour, 2)}/h` : 'taux non défini'}`
+              const text = `${fmtHours(entry.hours)} · ${fmtAverageLaborRate(entry)}`
               const trailing = <span className={styles.amount}>{fmtMoney(entry.cost)}</span>
               const key = entry.user_id ?? entry.member_id ?? entry.membership_id
-              return r.canEditRates && entry.membership_id
+              return r.canEditRates && entry.membership_id && entry.rateEdit
                 ? <ListRow key={key} title={entry.full_name ?? 'Inconnu'} description={text} trailing={trailing} onClick={() => r.handleEditRate(entry)} />
                 : <ListRow key={key} title={entry.full_name ?? 'Inconnu'} description={text} trailing={trailing} />
             })}

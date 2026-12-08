@@ -70,7 +70,7 @@ export function LinkInvoiceSheet({ q, onClose }: { q: RentabiliteState; onClose:
   )
 }
 
-/** Taux horaire d'un membre : il s'applique à tous ses chantiers. */
+/** Taux général du membre ; un taux d'équipe reste prioritaire sur le chantier. */
 export function RateSheet({ q }: { q: RentabiliteState }) {
   const entry = q.rateEntry
   if (!entry) return null
@@ -79,14 +79,20 @@ export function RateSheet({ q }: { q: RentabiliteState }) {
       open
       onOpenChange={o => { if (!o) q.setRateEntry(null) }}
       title={entry.full_name ?? 'Membre'}
-      description="Le taux s’applique à tous les chantiers de ce membre."
+      description="Tous les chantiers du membre. Les pointages déjà tarifés ne changent pas."
       confirmLabel="Enregistrer"
       confirmLoading={q.rateSaving}
+      dismissible={!q.rateSaving}
       onConfirm={() => q.handleSaveRate(entry.membership_id)}
     >
       <div className={styles.stack}>
+        {entry.rateEdit?.teamRatePerHour != null ? (
+          <p className={screen.sub}>Taux d’équipe prioritaire sur ce chantier : {fmtMoney(entry.rateEdit.teamRatePerHour, 2)}/h.</p>
+        ) : entry.rateEdit?.membershipRatePerHour == null && entry.rateEdit?.organizationRatePerHour != null ? (
+          <p className={screen.sub}>Sans taux général enregistré, le défaut de l’entreprise s’applique : {fmtMoney(entry.rateEdit.organizationRatePerHour, 2)}/h.</p>
+        ) : null}
         <div className={styles.fields}>
-          <Field type="text" label="Taux horaire (€/h)" inputMode="decimal" value={q.rateInputValue} onChange={e => q.setRateInputValue(e.target.value)} />
+          <Field type="text" label="Taux général du membre (€/h)" inputMode="decimal" value={q.rateInputValue} onChange={e => q.setRateInputValue(e.target.value)} disabled={q.rateSaving} />
         </div>
         {q.rateError && <p className={screen.error} role="alert">{q.rateError}</p>}
       </div>

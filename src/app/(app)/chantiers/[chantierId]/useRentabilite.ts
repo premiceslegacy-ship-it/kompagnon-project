@@ -2,11 +2,11 @@
 // @atelier-migrated
 // Rentabilité du chantier : coûts, dépenses, factures rattachées, taux horaires, marge cible.
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChantierExpense, ChantierProfitability, LaborByMemberEntry } from '@/lib/data/queries/chantier-profitability'
 import type { InvoiceStub } from '@/lib/data/queries/invoices'
 import type { CatalogMaterial } from '@/lib/data/queries/catalog'
-import { deleteChantierExpense, uploadExpenseReceipt, getReceiptSignedUrl } from '@/lib/data/mutations/chantier-expenses'
+import { deleteChantierExpense, uploadExpenseReceipt, getReceiptSignedUrl, reloadChantierCosts } from '@/lib/data/mutations/chantier-expenses'
 import { linkInvoiceToChantier } from '@/lib/data/mutations/invoices'
 import { updateMemberLaborRate } from '@/lib/data/mutations/team'
 import { updateChantier } from '@/lib/data/mutations/chantiers'
@@ -54,28 +54,39 @@ export function useRentabilite({
   const [profitability, setProfitability] = useState(initialProfitability)
   const [laborByMember, setLaborByMember] = useState<LaborByMemberEntry[]>(initialProfitability.laborByMember)
   const [actionError, setActionError] = useState<string | null>(null)
+  const costsReadVersion = useRef(0)
+  const refreshCosts = useCallback(async () => {
+    const request = ++costsReadVersion.current
+    try {
+      const { data, error } = await reloadChantierCosts(chantierId)
+      if (request !== costsReadVersion.current) return false
+      if (error || data === null) {
+        setActionError('Coûts non actualisés. Rechargez la fiche du chantier.')
+        return false
+      }
+      setActionError(null)
+      setLaborByMember(data.laborByMember)
+      setProfitability(prev => recalc({ ...prev, periods: data.periods }, data.laborByMember))
+      return true
+    } catch {
+      if (request === costsReadVersion.current) setActionError('Coûts non actualisés. Rechargez la fiche du chantier.')
+      return false
+    }
+  }, [chantierId])
+
+  useEffect(() => () => { costsReadVersion.current += 1 }, [chantierId])
 
   // Synchronise les suppressions de pointages effectuées depuis un autre segment
   const processedPointageIds = useRef(new Set<string>())
   useEffect(() => {
     const toProcess = deletedPointages.filter(d => !processedPointageIds.current.has(d.id))
     if (toProcess.length === 0) return
-    toProcess.forEach(d => processedPointageIds.current.add(d.id))
-    setLaborByMember(prev => {
-      let next = prev.map(entry => ({ ...entry }))
-      for (const { userId, memberId, hours } of toProcess) {
-        next = next.map(entry => {
-          const matches = userId ? entry.user_id === userId : entry.member_id === memberId
-          if (!matches) return entry
-          const newHours = Math.max(0, entry.hours - hours)
-          const newCost = entry.ratePerHour != null ? newHours * entry.ratePerHour : 0
-          return { ...entry, hours: newHours, cost: newCost }
-        }).filter(entry => entry.hours > 0)
-      }
-      setProfitability(prev => recalc(prev, next))
-      return next
+    let active = true
+    void refreshCosts().then(refreshed => {
+      if (active && refreshed) toProcess.forEach(d => processedPointageIds.current.add(d.id))
     })
-  }, [deletedPointages])
+    return () => { active = false }
+  }, [deletedPointages, refreshCosts])
 
   // Marge cible
   const [targetMarginPct, setTargetMarginPct] = useState(initialTargetMarginPct)
@@ -185,6 +196,7 @@ export function useRentabilite({
       }))
     }
     setLinkingInvoiceId('')
+    await refreshCosts()
     return true
   }
 
@@ -204,6 +216,7 @@ export function useRentabilite({
         collectedRevenueHt: prev.collectedRevenueHt - invoiceCollectedHt(inv),
       }))
     }
+    await refreshCosts()
   }
 
   // Taux horaires
@@ -229,6 +242,7 @@ export function useRentabilite({
       return recalc({ ...prev, expenses: newExpenses })
     })
     setExpenseSheet(null)
+    void refreshCosts()
   }
 
   const handleDelete = async (id: string) => {
@@ -238,29 +252,35 @@ export function useRentabilite({
     setDeletingId(null)
     if (error) { setActionError(error); return }
     setProfitability(prev => recalc({ ...prev, expenses: prev.expenses.filter(e => e.id !== id) }))
+    await refreshCosts()
   }
 
   const handleEditRate = (entry: LaborByMemberEntry) => {
-    if (!canEditRates) return
+    if (!canEditRates || !entry.rateEdit) return
     setRateEntry(entry)
-    setRateInputValue(entry.ratePerHour != null ? String(entry.ratePerHour) : '')
+    setRateInputValue(entry.rateEdit.membershipRatePerHour != null ? String(entry.rateEdit.membershipRatePerHour) : '')
     setRateError(null)
   }
 
   const handleSaveRate = async (membershipId: string): Promise<boolean> => {
     if (!canEditRates) return false
-    const parsed = parseFloat(rateInputValue.replace(',', '.'))
-    if (isNaN(parsed) || parsed < 0) { setRateError('Taux invalide.'); return false }
+    const value = rateInputValue.trim().replace(',', '.')
+    const parsed = value === '' ? null : Number(value)
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) { setRateError('Taux invalide.'); return false }
     setRateSaving(true)
     setRateError(null)
-    const { error } = await updateMemberLaborRate(membershipId, parsed)
-    setRateSaving(false)
-    if (error) { setRateError(error); return false }
-    const newMembers = laborByMember.map(e => e.membership_id === membershipId ? { ...e, ratePerHour: parsed, cost: e.hours * parsed } : e)
-    setLaborByMember(newMembers)
-    setProfitability(prev => recalc(prev, newMembers))
-    setRateEntry(null)
-    return true
+    try {
+      const { error } = await updateMemberLaborRate(membershipId, parsed)
+      if (error) { setRateError(error); return false }
+      await refreshCosts()
+      setRateEntry(null)
+      return true
+    } catch {
+      setRateError('Impossible d’enregistrer le taux. Réessayez.')
+      return false
+    } finally {
+      setRateSaving(false)
+    }
   }
 
   const handleSaveMargin = async (): Promise<boolean> => {

@@ -69,7 +69,9 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
   const referenceCandidates = q.allQuotes.filter(x => x.client_id === q.clientId && x.id !== q.quoteId)
   const titledSections = q.sections.filter(s => s._tempId !== '_unsectioned' && s.title)
   const status = QUOTE_STATUS[q.initialQuote?.status ?? 'draft'] ?? QUOTE_STATUS.draft
-  const heading = q.initialQuote?.number ? `Devis ${q.initialQuote.number}` : q.quoteId ? 'Édition du devis' : 'Nouveau devis'
+  const heading = q.initialQuote?.number
+    ? <>Devis <span className={styles.documentNumber}>{q.initialQuote.number}</span></>
+    : q.quoteId ? 'Édition du devis' : 'Nouveau devis'
   const aidActive = q.aidAmount != null && q.aidAmount > 0
 
   const points: string[] = []
@@ -115,7 +117,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           Documents
         </button>
 
-        <header className={screen.header}>
+        <header className={`${screen.header} ${styles.documentHeader}`}>
           <div>
             <p className={screen.kicker}>{q.title || (client ? clientDisplayName(client) : 'Devis')}</p>
             <h1 className={screen.title}>{heading}</h1>

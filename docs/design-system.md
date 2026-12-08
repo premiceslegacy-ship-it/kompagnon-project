@@ -19,6 +19,12 @@ Deux surfaces cohabitent, repérées par l’attribut `data-atelier-surface` pos
 8. **Peu de mots, des chiffres palpables, pas de jargon.** On n’écrit jamais le nom d’un fournisseur technique (OpenRouter, Stripe) dans l’interface d’un client.
 9. **Une seule assistante : Sarah** (`AI_NAME` dans `src/lib/brand.ts`). Elle fait le devis, le chantier, le catalogue ; il n’y a pas d’autre personnage.
 
+Sur la fiche chantier mobile, l’ordre est : avancement et budget, onglets Travaux/Équipe/Argent/Photos et contenu actif, puis coordonnées et détails. Les onglets restent accessibles dans le premier écran à 390 × 844. Sur ordinateur, les coordonnées restent dans la colonne de gauche. « Préparer les tâches » annonce les propositions de Sarah depuis le devis, pas un import brut de lignes ; l’entrée conserve son contrôle de module et de permission.
+
+Une facture fournisseur déjà ventilée s’ouvre en contrôle : chantiers et montants HT lisibles, accès à la pièce d’origine, puis « Modifier la répartition ». Une facture incomplète ou un brouillon non enregistré s’ouvre directement en édition ; fermer puis rouvrir ne perd pas les saisies. La reprise annonce explicitement le brouillon non enregistré. « Annuler les modifications » l’efface et relit la répartition enregistrée, plutôt que de conserver des valeurs locales qui la masquent.
+
+Les pourcentages utilisent le format français. Le coût horaire affiché dans le bilan est la moyenne des coûts réellement enregistrés, pas le taux actuel multiplié rétroactivement par les heures. Un changement de taux ou une suppression de pointage relit ensemble les coûts autorisés et leur ventilation mensuelle ; les instantanés historiques restent la référence. Le mois est aussi relu après modification de dépense ou liaison/déliaison de facture. Le champ de taux édite le taux général réellement enregistré pour le membre, vide s’il n’existe pas ; un taux d’équipe prioritaire ou le défaut d’entreprise est expliqué séparément. Ce contexte d’édition est réservé aux gestionnaires autorisés. Le numéro de devis reste un bloc lisible dans le titre, avec retour à la ligne du groupe d’actions si nécessaire sur mobile.
+
 ## 2. Thème et polices
 
 - Thème : `next-themes`, stratégie par classe (`.dark` sur `<html>`), préférence système par défaut, clé de stockage `theme`. Un script inline (avec le nonce de la CSP) évite le flash au chargement.

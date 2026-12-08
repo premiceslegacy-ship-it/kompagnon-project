@@ -132,6 +132,10 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
   await expect(detail.getByRole('combobox', { name: 'Catégorie', exact: true }).nth(1)).toHaveValue('sous_traitance')
   await detail.getByRole('textbox', { name: 'Montant HT (€)', exact: true }).nth(1).fill('400')
   await detail.getByRole('button', { name: 'Enregistrer la répartition', exact: true }).click()
+  await expect(detail.getByRole('button', { name: 'Modifier la répartition', exact: true })).toBeVisible()
+  await expect(detail.getByRole('heading', { name: cuisine.title, exact: true })).toBeVisible()
+  await expect(detail.getByRole('heading', { name: bain.title, exact: true })).toBeVisible()
+  await expect(detail.getByRole('textbox', { name: 'Montant HT (€)', exact: true })).toHaveCount(0)
   await expect.poll(async () => {
     const { data, error } = await qualification.admin.from('received_invoice_allocations')
       .select('chantier_id,amount_ht_cents,vat_rate,label,category').eq('organization_id', qualification.orgId).eq('received_invoice_id', invoice.id)
@@ -142,6 +146,7 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
 
   for (const [site, amount, label] of [[cuisine, 600, 'Pose cuisine'], [bain, 400, 'Pose salle de bain']] as const) {
     await page.goto(`/chantiers/${site.id}`)
+    await expect(page.getByRole('radio', { name: 'Argent', exact: true })).toBeInViewport({ ratio: 1 })
     await page.getByRole('radio', { name: 'Argent', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Coûts', exact: true })).toContainText(new RegExp(`${amount}\\s*€`))
     const source = page.getByRole('region', { name: 'Factures fournisseurs', exact: true }).getByRole('link', { name: new RegExp(label) })

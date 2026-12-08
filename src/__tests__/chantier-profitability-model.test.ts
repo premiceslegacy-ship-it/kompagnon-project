@@ -7,12 +7,13 @@ const queryMocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   getCurrentOrganizationId: vi.fn(),
   hasPermission: vi.fn(),
+  canManageLaborRates: vi.fn(),
   fetchReceivedInvoiceCostRows: vi.fn(),
 }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: queryMocks.createAdminClient }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: queryMocks.createClient }))
 vi.mock('@/lib/data/queries/clients', () => ({ getCurrentOrganizationId: queryMocks.getCurrentOrganizationId }))
-vi.mock('@/lib/data/queries/membership', () => ({ hasPermission: queryMocks.hasPermission }))
+vi.mock('@/lib/data/queries/membership', () => ({ hasPermission: queryMocks.hasPermission, canManageLaborRates: queryMocks.canManageLaborRates }))
 vi.mock('@/lib/data/queries/received-invoice-costs', () => ({
   fetchReceivedInvoiceCostRows: queryMocks.fetchReceivedInvoiceCostRows,
 }))
@@ -118,6 +119,10 @@ describe('chantier profitability query aggregation', () => {
       quote_items: quoteItems,
       organizations: [{ id: orgId, default_labor_cost_per_hour: null, default_hourly_rate: null }],
       invoices,
+      chantier_pointages: [{ id: makeId(9002), chantier_id: chantierId, user_id: makeId(9000), member_id: null, hours: 16, rate_snapshot: 24, date: '2026-11-01' }],
+      memberships: [{ id: makeId(9001), organization_id: orgId, user_id: makeId(9000), is_active: true, labor_cost_per_hour: 45 }],
+      profiles: [{ id: makeId(9000), full_name: 'Marc' }],
+      chantier_equipe_chantiers: [{ chantier_id: chantierId, equipe: { membres: [{ profile_id: makeId(9000), taux_horaire: 30 }] } }],
     }
 
     const testClient = {
@@ -187,10 +192,19 @@ describe('chantier profitability query aggregation', () => {
     queryMocks.createAdminClient.mockReturnValue(testClient)
     queryMocks.getCurrentOrganizationId.mockResolvedValue(orgId)
     queryMocks.hasPermission.mockResolvedValue(true)
+    queryMocks.canManageLaborRates.mockResolvedValue(true)
     queryMocks.fetchReceivedInvoiceCostRows.mockResolvedValue([])
 
     const profitability = await getChantierProfitability(chantierId)
 
     expect(profitability).toMatchObject({ budgetCostTotal: 1001, revenueHt: 1001 })
+    expect(profitability?.laborByMember[0]).toMatchObject({ ratePerHour: 30, cost: 384, rateEdit: { membershipRatePerHour: 45, teamRatePerHour: 30, organizationRatePerHour: null } })
+    queryMocks.canManageLaborRates.mockResolvedValue(false)
+    expect((await getChantierProfitability(chantierId))?.laborByMember[0].rateEdit).toBeNull()
+    queryMocks.canManageLaborRates.mockResolvedValue(true)
+    tableRows.memberships[0].labor_cost_per_hour = null
+    tableRows.organizations[0].default_labor_cost_per_hour = 24
+    tableRows.chantier_equipe_chantiers = []
+    expect((await getChantierProfitability(chantierId))?.laborByMember[0]).toMatchObject({ ratePerHour: 24, cost: 384, rateEdit: { membershipRatePerHour: null, teamRatePerHour: null, organizationRatePerHour: 24 } })
   })
 })

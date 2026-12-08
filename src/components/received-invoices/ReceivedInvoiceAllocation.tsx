@@ -65,6 +65,8 @@ export default function ReceivedInvoiceAllocation({
   onBusyChange,
 }: Props) {
   const [allocations, setAllocations] = useState<ReceivedInvoiceAllocationDraftLine[]>([])
+  const [editing, setEditing] = useState(false)
+  const [resumedDraft, setResumedDraft] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loadErrorInvoiceId, setLoadErrorInvoiceId] = useState<string | null>(null)
@@ -115,6 +117,8 @@ export default function ReceivedInvoiceAllocation({
         ...allocation, clientKey: allocation.id ?? newKey(),
       }))
       const cachedDraft = canEdit ? initialDraftRef.current : undefined
+      setEditing(Boolean(canEdit && (cachedDraft || loaded.length === 0 || loaded.some((allocation) => allocation.vatRate === null))))
+      setResumedDraft(Boolean(cachedDraft))
       setAllocations(cachedDraft
         ? cachedDraft.allocations.map((allocation) => ({ ...allocation }))
         : loaded.length > 0
@@ -146,6 +150,15 @@ export default function ReceivedInvoiceAllocation({
   }, [load])
   const currentLoadError = loadErrorInvoiceId === invoiceId ? loadError : null
   const isLoading = currentLoadError === null && (loading || loadedInvoiceId !== invoiceId)
+
+  const discardChanges = () => {
+    initialDraftRef.current = undefined
+    onDraftChangeRef.current?.(null)
+    setResumedDraft(false)
+    setSaved(false)
+    setSaveError(null)
+    void load()
+  }
 
   const publishDraft = (next: ReceivedInvoiceAllocationDraftLine[]) => {
     if (canEdit) onDraftChangeRef.current?.({ allocations: next.map((allocation) => ({ ...allocation })) })
@@ -216,7 +229,7 @@ export default function ReceivedInvoiceAllocation({
     allocation.amountHt !== null && Number.isFinite(allocation.amountHt) && allocation.amountHt > 0 &&
     allocation.vatRate !== null && VAT_RATES.includes(allocation.vatRate)
   )
-  const canSave = canEdit && !isLoading && !saving && !uploading && rowsValid && allocatedCents === totalCents &&
+  const canSave = canEdit && editing && !isLoading && !saving && !uploading && rowsValid && allocatedCents === totalCents &&
     (remainingVatCents === null || remainingVatCents === 0)
 
   const save = async () => {
@@ -247,6 +260,8 @@ export default function ReceivedInvoiceAllocation({
     }
     onDraftChangeRef.current?.(null)
     setSaved(true)
+    setResumedDraft(false)
+    setEditing(false)
     onSaved()
   }
 
@@ -327,13 +342,16 @@ export default function ReceivedInvoiceAllocation({
           ) : null}
         </section>
       )}
+      {editing && !isLoading && !currentLoadError && (
+        <p className={styles.help} role="status">{resumedDraft ? 'Brouillon non enregistré repris.' : 'Modifications non enregistrées.'}</p>
+      )}
       <ListGroup
         className={styles.allocationGroup}
         title="Répartition par chantier"
-        description={totalTva === undefined
+        description={editing ? totalTva === undefined
           ? 'Chaque ligne est ventilée sur un chantier. Le total réparti doit correspondre au montant HT de la facture.'
-          : 'Le total HT réparti et la TVA calculée par taux doivent correspondre à la facture.'}
-        action={!isLoading && !currentLoadError && canEdit ? (
+          : 'Le total HT réparti et la TVA calculée par taux doivent correspondre à la facture.' : undefined}
+        action={!isLoading && !currentLoadError && canEdit && editing ? (
           <Button variant="text" size="sm" onClick={addAllocation} disabled={saving || allocations.length >= RECEIVED_INVOICE_MAX_LINES}>
             Ajouter une ligne
           </Button>
@@ -349,6 +367,18 @@ export default function ReceivedInvoiceAllocation({
         ) : allocations.length === 0 ? (
           <li className={styles.state}>Cette facture n’est pas encore répartie sur un chantier.</li>
         ) : allocations.map((allocation, index) => {
+          if (!editing) {
+            const chantier = chantiers.find((candidate) => candidate.id === allocation.chantierId)
+            return (
+              <li className={styles.allocation} key={allocation.clientKey}>
+                <div className={styles.allocationSummary}>
+                  <h3>{chantier?.title ?? 'Chantier non disponible'}</h3>
+                  <strong>{money(cents(allocation.amountHt))} HT</strong>
+                </div>
+                <p className={styles.help}>{allocation.label} · {allocation.vatRate === null ? 'TVA non renseignée' : `TVA ${formatRate(allocation.vatRate)} %`}</p>
+              </li>
+            )
+          }
           const unknownChantier = allocation.chantierId && !chantiers.some((chantier) => chantier.id === allocation.chantierId)
           return (
             <li className={styles.allocation} key={allocation.clientKey}>
@@ -439,24 +469,28 @@ export default function ReceivedInvoiceAllocation({
       {!isLoading && !currentLoadError && (
         <div className={styles.summary} aria-live="polite">
           <p><span>Total réparti</span><strong>{money(allocatedCents)}</strong></p>
-          <p className={remainingCents < 0 ? styles.over : undefined}>
-            <span>{remainingCents < 0 ? 'Dépassement' : 'Reste à répartir'}</span>
-            <strong>{money(remainingCents)}</strong>
-          </p>
+          {(editing || remainingCents !== 0) && (
+            <p className={remainingCents < 0 ? styles.over : undefined}>
+              <span>{remainingCents < 0 ? 'Dépassement' : 'Reste à répartir'}</span>
+              <strong>{money(remainingCents)}</strong>
+            </p>
+          )}
           {totalTva !== undefined && (
             <>
-              {vatSummary.map((bucket) => (
+              {editing && vatSummary.map((bucket) => (
                 <p key={bucket.rate}>
                   <span>TVA {formatRate(bucket.rate)} %</span>
                   <strong>{money(bucket.amountCents)}</strong>
                 </p>
               ))}
               <p><span>TVA répartie</span><strong>{money(allocatedVatCents)}</strong></p>
-              <p><span>TVA facture</span><strong>{money(cents(totalTva))}</strong></p>
-              <p className={remainingVatCents === 0 ? undefined : styles.over}>
-                <span>TVA restante</span>
-                <strong>{money(remainingVatCents ?? 0)}</strong>
-              </p>
+              {editing && <p><span>TVA facture</span><strong>{money(cents(totalTva))}</strong></p>}
+              {(editing || remainingVatCents !== 0) && (
+                <p className={remainingVatCents === 0 ? undefined : styles.over}>
+                  <span>TVA restante</span>
+                  <strong>{money(remainingVatCents ?? 0)}</strong>
+                </p>
+              )}
             </>
           )}
         </div>
@@ -466,16 +500,24 @@ export default function ReceivedInvoiceAllocation({
         <p className={styles.help}>Aucun chantier disponible pour cette répartition.</p>
       )}
 
-
+      {saved && <p className={styles.status} role="status">Répartition enregistrée.</p>}
 
       {canEdit && !isLoading && !currentLoadError && (
-        <>
-          {saveError && <p className={styles.error} role="alert">{saveError}</p>}
-          {saved && <p className={styles.status} role="status">Répartition enregistrée.</p>}
-          <Button className={styles.saveButton} onClick={() => void save()} loading={saving} loadingText="Enregistrement…" disabled={!canSave}>
-            Enregistrer la répartition
+        editing ? (
+          <>
+            {saveError && <p className={styles.error} role="alert">{saveError}</p>}
+            <Button className={styles.saveButton} onClick={() => void save()} loading={saving} loadingText="Enregistrement…" disabled={!canSave}>
+              Enregistrer la répartition
+            </Button>
+            <Button variant="text" onClick={discardChanges} disabled={saving || uploading}>
+              Annuler les modifications
+            </Button>
+          </>
+        ) : (
+          <Button className={styles.saveButton} variant="secondary" onClick={() => { setEditing(true); setSaved(false); setResumedDraft(false) }}>
+            Modifier la répartition
           </Button>
-        </>
+        )
       )}
     </div>
   )
