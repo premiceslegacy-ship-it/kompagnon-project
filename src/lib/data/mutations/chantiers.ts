@@ -1407,11 +1407,11 @@ export async function generateSituationInvoice(
 
   const quoteNum = quote.number ?? chantier.quote_id.slice(0, 8)
   const typeLabel = isSolde ? 'Solde' : `Situation n°${situationNumber}`
-  const title = `${typeLabel} · ${quote.title ?? `Devis ${quoteNum}`}`
+  const title = `${typeLabel} - ${quote.title ?? `Devis ${quoteNum}`}`
 
   const notesClientParts: string[] = []
   if (acomptesHt > 0) notesClientParts.push(`Acomptes versés déduits : ${acomptesHt.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}`)
-  const notesClient = notesClientParts.length > 0 ? notesClientParts.join(' · ') : null
+  const notesClient = notesClientParts.length > 0 ? notesClientParts.join(' - ') : null
 
   const { data: invoice, error: createErr } = await supabase
     .from('invoices')
@@ -1563,7 +1563,7 @@ export async function generateChantierPeriodInvoiceForOrg(
   const totalTva = roundMoney(amountHt * (vatRate / 100))
   const periodFromLabel = new Date(window.periodFrom).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
   const periodToLabel = new Date(window.periodTo).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
-  const title = `Facture ${periodLabel(chantier.periode_facturation)} · ${chantier.title}`
+  const title = `Facture ${periodLabel(chantier.periode_facturation)} - ${chantier.title}`
   const lineLabel = chantier.libelle_facturation_periode?.trim()
     || `Prestation ${periodLabel(chantier.periode_facturation)} - ${chantier.title}`
   const description = `${lineLabel} (${periodFromLabel} au ${periodToLabel})`

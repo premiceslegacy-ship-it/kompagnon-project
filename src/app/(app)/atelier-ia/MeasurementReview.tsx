@@ -110,7 +110,7 @@ export function MeasurementReview({ q }: { q: AtelierIA }) {
         <div>
           <p className={styles.fieldValue} style={{ textAlign: 'left', fontWeight: 600, color: 'var(--at-encre)' }}>{m.title}</p>
           <p className={styles.hint} style={{ margin: 0 }}>
-            {plural(m.rooms.length, 'pièce')} · {plural(m.openings.length, 'ouverture')} · {m.observations.length}{NB}équipement{m.observations.length > 1 ? 's' : ''} visible{m.observations.length > 1 ? 's' : ''} · {plural(m.items.length, 'ligne')}
+            {plural(m.rooms.length, 'pièce')} - {plural(m.openings.length, 'ouverture')} - {m.observations.length}{NB}équipement{m.observations.length > 1 ? 's' : ''} visible{m.observations.length > 1 ? 's' : ''} - {plural(m.items.length, 'ligne')}
           </p>
         </div>
         <Button variant="text" size="sm" onClick={q.handleReset}>Recommencer</Button>
@@ -162,7 +162,7 @@ export function MeasurementReview({ q }: { q: AtelierIA }) {
         <SegmentedControl
           label="Filtrer par lot"
           value={q.measurementTradeFilter}
-          options={[{ value: 'all', label: 'Tous' }, ...m.scope.selectedTrades.map(trade => ({ value: trade, label: `${MEASUREMENT_TRADE_LABELS[trade]} · ${m.items.filter(i => i.tradeId === trade && i.validationStatus !== 'excluded').length}` }))]}
+          options={[{ value: 'all', label: 'Tous' }, ...m.scope.selectedTrades.map(trade => ({ value: trade, label: `${MEASUREMENT_TRADE_LABELS[trade]} - ${m.items.filter(i => i.tradeId === trade && i.validationStatus !== 'excluded').length}` }))]}
           onChange={v => q.setMeasurementTradeFilter(v as typeof q.measurementTradeFilter)}
         />
         <div className={styles.fields}>
@@ -182,7 +182,7 @@ export function MeasurementReview({ q }: { q: AtelierIA }) {
             <ListRow
               key={item.id}
               title={item.designation || 'Ligne sans titre'}
-              description={`${item.roomName} · ${Number.isFinite(item.quantity) ? item.quantity : 0}${NB}${item.unit}${item.validationStatus === 'validated' ? ' · validée' : item.validationStatus === 'excluded' ? ' · exclue' : ''}`}
+              description={`${item.roomName} - ${Number.isFinite(item.quantity) ? item.quantity : 0}${NB}${item.unit}${item.validationStatus === 'validated' ? ' - validée' : item.validationStatus === 'excluded' ? ' - exclue' : ''}`}
               trailing={<StatusPill status={c.status}>{c.label}</StatusPill>}
               onClick={() => setItemIndex(index)}
             />

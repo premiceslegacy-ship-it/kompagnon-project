@@ -54,7 +54,7 @@ export default function TourneeView(props: TourneeProps) {
         <div className={docs.chips}>
           {q.routeIds.map((rid, i) => (
             <button key={rid} type="button" className={docs.chip} data-on={rid === q.effectiveRouteId ? 'true' : 'false'} onClick={() => { q.setActiveRouteId(rid); q.setLocalRouteSlots(null) }}>
-              {q.routeGroups.get(rid)?.[0]?.label ?? `Tournée ${i + 1}`} · {q.routeGroups.get(rid)?.length ?? 0}
+              {q.routeGroups.get(rid)?.[0]?.label ?? `Tournée ${i + 1}`} - {q.routeGroups.get(rid)?.length ?? 0}
             </button>
           ))}
         </div>
@@ -67,7 +67,7 @@ export default function TourneeView(props: TourneeProps) {
           <div className={fiche.stat}><span className={fiche.statKey}>Sur site</span><span className={fiche.statValue}>{fmtMin(q.summary.totalSiteMin)}</span></div>
           <div className={fiche.stat}><span className={fiche.statKey}>Trajet</span><span className={fiche.statValue}>~{fmtMin(q.summary.totalTravelMin)}</span></div>
         </div>
-        <p className={fiche.nextSub} style={{ marginTop: 10 }}>Départ {hm(q.summary.startTime)}{endTime ? ` · fin estimée ${hm(endTime)}` : ''}</p>
+        <p className={fiche.nextSub} style={{ marginTop: 10 }}>Départ {hm(q.summary.startTime)}{endTime ? ` - fin estimée ${hm(endTime)}` : ''}</p>
       </section>
 
       <ListGroup
@@ -76,7 +76,7 @@ export default function TourneeView(props: TourneeProps) {
         action={slots.length > 1 && q.canManage ? <Button size="sm" variant="text" onClick={() => setReordering(v => !v)}>{reordering ? 'Terminé' : 'Réordonner'}</Button> : undefined}
       >
         {slots.map((s, i) => {
-          const description = `${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} · ${[s.chantier_address_line1, s.chantier_city].filter(Boolean).join(', ') || s.label}${i > 0 && s.travel_from_prev_min != null ? ` · ~${fmtMin(s.travel_from_prev_min)} de trajet` : ''}`
+          const description = `${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${[s.chantier_address_line1, s.chantier_city].filter(Boolean).join(', ') || s.label}${i > 0 && s.travel_from_prev_min != null ? ` - ~${fmtMin(s.travel_from_prev_min)} de trajet` : ''}`
           const lead = <span className={planning.time}>{i + 1}</span>
           if (reordering) {
             return (
@@ -145,8 +145,8 @@ function FreeSlots({ q }: { q: ReturnType<typeof useTournee> }) {
     <ListGroup title="Créneaux hors tournée ce jour" description={q.canManage ? 'Touchez un créneau pour l’ajouter à la tournée.' : undefined}>
       {q.freeSlots.map(s => (
         q.canManage && s.chantier_id
-          ? <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} · ${s.label}`} onClick={() => q.handleMoveExistingSlotToRoute(s)} />
-          : <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} · ${s.label}`} />
+          ? <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${s.label}`} onClick={() => q.handleMoveExistingSlotToRoute(s)} />
+          : <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${s.label}`} />
       ))}
     </ListGroup>
   )

@@ -358,14 +358,14 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
                 </>
               )}
             </div>
-            {hint(`${results.length > 1 ? `Devis ${currentIndex + 1} sur ${results.length} · ` : ''}${currentQuote.sections.length} lot${currentQuote.sections.length > 1 ? 's' : ''} · ${totalItems} ligne${totalItems > 1 ? 's' : ''}`)}
+            {hint(`${results.length > 1 ? `Devis ${currentIndex + 1} sur ${results.length} - ` : ''}${currentQuote.sections.length} lot${currentQuote.sections.length > 1 ? 's' : ''} - ${totalItems} ligne${totalItems > 1 ? 's' : ''}`)}
             {(currentQuote.title || currentQuote.clientName || currentQuote.clientDraft) && (
               <ListGroup>
                 {currentQuote.title && <ListRow title={currentQuote.title} description="Titre proposé" />}
                 {(currentQuote.clientName || currentQuote.clientDraft) && (
                   <ListRow
                     title={currentQuote.clientDraft?.company_name || currentQuote.clientName || [currentQuote.clientDraft?.first_name, currentQuote.clientDraft?.last_name].filter(Boolean).join(' ')}
-                    description={currentQuote.clientDraft?.siret ? `Client détecté · SIRET ${currentQuote.clientDraft.siret}` : 'Client détecté'}
+                    description={currentQuote.clientDraft?.siret ? `Client détecté - SIRET ${currentQuote.clientDraft.siret}` : 'Client détecté'}
                   />
                 )}
               </ListGroup>
@@ -381,7 +381,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
                   <ListRow
                     key={ii}
                     title={item.description}
-                    description={`${item.quantity} ${item.unit} · TVA ${item.vat_rate} %`}
+                    description={`${item.quantity} ${item.unit} - TVA ${item.vat_rate} %`}
                     trailing={<span className={styles.fieldValue}>{fmtPrice(item.unit_price)}</span>}
                   />
                 ))}

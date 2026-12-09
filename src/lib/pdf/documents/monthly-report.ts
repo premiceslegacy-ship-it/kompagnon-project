@@ -134,7 +134,7 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
   const brand = { logo: logoImg, name: organization.name }
   const heading = { title: 'Rapport mensuel', number: fmtMonth(month) }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
-  installFooter(doc, [[organization.name, organization.siret ? `SIRET ${organization.siret}` : null, organization.email].filter(Boolean).join(' · ')].map(pdfText))
+  installFooter(doc, [[organization.name, organization.siret ? `SIRET ${organization.siret}` : null, organization.email].filter(Boolean).join(' - ')].map(pdfText))
   doc.addPage()
 
   drawMeta(doc, [
@@ -152,7 +152,7 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
     { label: 'Devis émis', value: String(qEmis) },
     { label: 'Devis acceptés', value: String(qAccepted), note: `${fmt(qAcceptedHt, currency)} HT` },
     { label: 'Taux de conversion', value: `${qConvRate} %` },
-    ...(hasMargin ? [{ label: 'Bénéfice prévu', value: `${margePct} %`, note: `${fmt(margeHt, currency)} HT · coûts lignes` }] : []),
+    ...(hasMargin ? [{ label: 'Bénéfice prévu', value: `${margePct} %`, note: `${fmt(margeHt, currency)} HT - coûts lignes` }] : []),
   ])
 
   // ── Factures ──

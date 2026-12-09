@@ -160,7 +160,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
                 <Field type="text" label="Distance (km)" inputMode="decimal" placeholder="80" value={form.transportKm} onChange={e => set('transportKm', e.target.value)} />
                 <Field type="text" label="Conso (L/100 km)" inputMode="decimal" value={form.transportConsumption} onChange={e => set('transportConsumption', e.target.value)} />
                 <Field type="text" label="Prix du carburant (€/L)" inputMode="decimal" value={form.transportFuelPrice} onChange={e => set('transportFuelPrice', e.target.value)}
-                  hint={computed && computed.liters > 0 ? `${computed.liters.toFixed(2)} L · ${computed.costHt.toFixed(2)} € HT` : undefined} />
+                  hint={computed && computed.liters > 0 ? `${computed.liters.toFixed(2)} L - ${computed.costHt.toFixed(2)} € HT` : undefined} />
               </div>
             )}
           </>
@@ -170,7 +170,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
           <div className={styles.fields}>
             <Field type="select" label="Article du catalogue" value={form.materialId ?? ''} onChange={e => pickMaterial(e.target.value)}>
               <option value="">Aucun (facultatif)</option>
-              {materials.filter(m => m.is_active).map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` · ${m.reference}` : ''}</option>)}
+              {materials.filter(m => m.is_active).map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` - ${m.reference}` : ''}</option>)}
             </Field>
             <Field type="text" label="Quantité" inputMode="decimal" value={form.quantity} onChange={e => set('quantity', e.target.value)} />
             <Field type="text" label="Unité" placeholder="u, m², kg…" value={form.unit} onChange={e => set('unit', e.target.value)} />

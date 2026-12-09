@@ -30,17 +30,17 @@ export function legalFooterLines(organization: LegalFooterOrganization, isVatSub
     insurance = `${label} : ${organization.insurance_info}`
   }
   const certifications = Array.isArray(organization.certifications)
-    ? organization.certifications.join(' · ')
+    ? organization.certifications.join(' - ')
     : organization.certifications
 
-  return [line1.join(' · '), line2.join(' · '), insurance, certifications].filter((l): l is string => !!l && l.length > 0)
+  return [line1.join(' - '), line2.join(' - '), insurance, certifications].filter((l): l is string => !!l && l.length > 0)
 }
 
 /** Coordonnées de l'entreprise sous son nom (bloc « De »). */
 export function organizationPartyLines(organization: PdfOrganizationData, opts: { siren?: boolean } = {}): string[] {
   const street = organization.address_line1
   const postalCity = [organization.postal_code, organization.city].filter(Boolean).join(' ') || null
-  const contact = [organization.email, organization.phone].filter(Boolean).join(' · ') || null
+  const contact = [organization.email, organization.phone].filter(Boolean).join(' - ') || null
   const registration = organization.siret
     ? `SIRET ${organization.siret}`
     : opts.siren && organization.siren
@@ -61,7 +61,7 @@ export function decennaleText(organization: PdfOrganizationData): string | null 
     organization.decennale_date_debut || organization.decennale_date_fin
       ? `Validité : ${organization.decennale_date_debut ? fmtFrDate(organization.decennale_date_debut) : '?'} - ${organization.decennale_date_fin ? fmtFrDate(organization.decennale_date_fin) : '?'}`
       : '',
-  ].filter(Boolean).join('  ·  ')
+  ].filter(Boolean).join('  -  ')
 }
 
 export const DECENNALE_LABEL = 'Garantie décennale, art. L241-1 du Code des assurances'

@@ -113,7 +113,7 @@ export async function renderMemberHoursReportPdfWithFonts(data: MemberHoursRepor
     { label: 'Période', value: isAnnual ? `Année ${annualYear}` : `${fmtDate(periodFrom)} au ${fmtDate(periodTo)}` },
     { label: 'Total pointé', value: fmtHours(totalHours) },
   ])
-  const contact = [member.role_label, member.email].filter(Boolean).join(' · ')
+  const contact = [member.role_label, member.email].filter(Boolean).join(' - ')
   if (contact) drawNote(doc, null, pdfText(contact), 9)
 
   // ── Heures par chantier ──

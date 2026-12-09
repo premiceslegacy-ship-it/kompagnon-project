@@ -67,7 +67,7 @@ export function NewChantierSheet({ clients, linkableQuotes, onClose, onCreated }
             <option value="">Nouveau chantier sans devis</option>
             {linkableQuotes.map(q => (
               <option key={q.id} value={q.id}>
-                {q.number ? `${q.number} · ` : ''}{q.title ?? 'Sans titre'}{q.client_name ? ` (${q.client_name})` : ''}
+                {q.number ? `${q.number} - ` : ''}{q.title ?? 'Sans titre'}{q.client_name ? ` (${q.client_name})` : ''}
               </option>
             ))}
           </Field>

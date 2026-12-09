@@ -74,8 +74,8 @@ export async function renderChantierPdfWithFonts(data: ChantierPdfData, fontByte
   const heading = { title: 'Rapport de chantier', number: pdfText(chantier.title) }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, { title: 'Rapport de chantier', number: pdfText(chantier.title) })
   installFooter(doc, [
-    [organization.name, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' · '),
-    [organization.phone, organization.email].filter(Boolean).join(' · '),
+    [organization.name, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' - '),
+    [organization.phone, organization.email].filter(Boolean).join(' - '),
   ].filter(l => l.length > 0).map(pdfText))
   doc.addPage()
 
@@ -126,7 +126,7 @@ export async function renderChantierPdfWithFonts(data: ChantierPdfData, fontByte
     drawSectionHeading(doc, `Journal de chantier (${notes.length} entrée${notes.length > 1 ? 's' : ''})`, 18)
     for (const n of notes) {
       const date = new Date(n.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-      drawClause(doc, `${pdfText(n.author_name)} · ${date}`, n.content)
+      drawClause(doc, `${pdfText(n.author_name)} - ${date}`, n.content)
     }
   }
 

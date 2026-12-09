@@ -139,7 +139,7 @@ export default function SupplierPriceRequestsPanel({
     if (req.quantity != null) parts.push(`${req.quantity} ${req.unit ?? ''}`.trim())
     if (req.unit_price_ht != null) parts.push(`reçu ${req.unit_price_ht.toLocaleString('fr-FR', { style: 'currency', currency: req.currency })}`)
     if (req.valid_until) parts.push(`valable jusqu’au ${new Date(req.valid_until).toLocaleDateString('fr-FR')}`)
-    return parts.join(' · ')
+    return parts.join(' - ')
   }
 
   const unitOptions = form.unit && !UNITS.includes(form.unit) ? [...UNITS, form.unit] : UNITS

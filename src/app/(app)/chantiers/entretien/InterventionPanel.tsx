@@ -41,7 +41,7 @@ export default function InterventionPanel({ iv, contract, intervenants, busy, er
         open={!r.emailRequiredOpen}
         onOpenChange={o => { if (!o) onClose() }}
         title={fmtDate(iv.date_intervention)}
-        description={[st.label, who].filter(Boolean).join(' · ')}
+        description={[st.label, who].filter(Boolean).join(' - ')}
         cancelLabel="Fermer"
       >
         <div className={local.sheetBody}>
@@ -69,7 +69,7 @@ export default function InterventionPanel({ iv, contract, intervenants, busy, er
               {iv.invoice && badge && (
                 <ListRow
                   title="Facture"
-                  description={[iv.invoice.number, iv.invoice.total_ht != null ? `${fmtMoney(iv.invoice.total_ht)} HT` : null].filter(Boolean).join(' · ') || undefined}
+                  description={[iv.invoice.number, iv.invoice.total_ht != null ? `${fmtMoney(iv.invoice.total_ht)} HT` : null].filter(Boolean).join(' - ') || undefined}
                   trailing={<StatusPill status={badge.pill}>{badge.label}</StatusPill>}
                 />
               )}

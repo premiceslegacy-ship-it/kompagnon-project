@@ -289,7 +289,7 @@ export default function IndividualMembersSection({
   const editing = editingId ? members.find(m => m.id === editingId) ?? null : null
   const memberName = (m: IndividualMember) => [m.prenom, m.name].filter(Boolean).join(' ') || m.name
   const memberSummary = (m: IndividualMember) =>
-    [m.role_label, m.email, canEditRates && m.taux_horaire != null ? `${m.taux_horaire} €/h` : null].filter(Boolean).join(' · ') || undefined
+    [m.role_label, m.email, canEditRates && m.taux_horaire != null ? `${m.taux_horaire} €/h` : null].filter(Boolean).join(' - ') || undefined
 
   const modeOptions = [
     { value: 'new', label: 'Nouvel externe' },
@@ -344,7 +344,7 @@ export default function IndividualMembersSection({
                   <CheckRow
                     key={pm.id}
                     title={[pm.prenom, pm.name].filter(Boolean).join(' ')}
-                    description={[pm.role_label, canEditRates && pm.taux_horaire != null ? `${pm.taux_horaire} €/h` : null].filter(Boolean).join(' · ') || undefined}
+                    description={[pm.role_label, canEditRates && pm.taux_horaire != null ? `${pm.taux_horaire} €/h` : null].filter(Boolean).join(' - ') || undefined}
                     checked={selectedPhantomIds.has(pm.id)}
                     onCheckedChange={() => togglePhantomMember(pm.id)}
                   />

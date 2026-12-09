@@ -20,7 +20,7 @@ describe('planning global', () => {
 
   it('nomme chantier, entretien et événement libre', () => {
     expect(slotWhere(slot({}))).toBe('Salle de bain')
-    expect(slotWhere(slot({ source: 'maintenance' }))).toBe('Entretien · Salle de bain')
+    expect(slotWhere(slot({ source: 'maintenance' }))).toBe('Entretien - Salle de bain')
     expect(slotWhere(slot({ chantier_id: null, title: 'Visite M. Roux' }))).toBe('Visite M. Roux')
     expect(slotWhere(slot({ chantier_id: null, title: null, event_type: 'rdv_commercial' }))).toBe('RDV commercial')
   })

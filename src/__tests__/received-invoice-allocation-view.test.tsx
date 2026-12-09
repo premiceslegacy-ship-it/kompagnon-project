@@ -16,7 +16,7 @@ const allocations = [
 ]
 const props = {
   invoiceId: 'invoice-a', totalHt: 1000, totalTva: 200, canEdit: true, onSaved: vi.fn(),
-  chantiers: [{ id: 'site-a', title: 'Cuisine · Maison Martin' }, { id: 'site-b', title: 'Salle de bain · Maison Martin' }],
+  chantiers: [{ id: 'site-a', title: 'Cuisine - Maison Martin' }, { id: 'site-b', title: 'Salle de bain - Maison Martin' }],
 }
 
 beforeEach(() => {

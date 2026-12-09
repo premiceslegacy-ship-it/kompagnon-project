@@ -25,7 +25,7 @@ export function ErrorRetryButton({ onRetry, children = 'Réessayer' }: { onRetry
   )
 }
 
-/** « Référence 7f3a-91c2 · Copier » : à donner au support. */
+/** « Référence 7f3a-91c2 - Copier » : à donner au support. */
 export function ErrorReference({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | null>(null)

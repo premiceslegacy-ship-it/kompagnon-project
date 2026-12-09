@@ -61,7 +61,7 @@ export default function SuiviTab({ row }: { row: ClientRow }) {
                 </div>
                 <p className="mt-1 text-secondary text-xs">
                   {event.actor_email ?? 'system'}
-                  {event.notes ? ` · ${event.notes}` : ''}
+                  {event.notes ? ` - ${event.notes}` : ''}
                 </p>
               </div>
             ))}
@@ -86,7 +86,7 @@ export default function SuiviTab({ row }: { row: ClientRow }) {
                     <span className="text-secondary tabular-nums text-xs">{formatDate(event.sent_at)}</span>
                   </div>
                   <p className="mt-1 text-secondary text-xs">
-                    {deliveryStatus ? `${deliveryStatus} · ` : ''}{event.subject_preview ?? event.email_template ?? event.sent_by}
+                    {deliveryStatus ? `${deliveryStatus} - ` : ''}{event.subject_preview ?? event.email_template ?? event.sent_by}
                   </p>
                 </div>
               )

@@ -58,7 +58,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
       key={p.id}
       leading={<span className={planning.time}>{p.start_time ? p.start_time.slice(0, 5) : '—'}</span>}
       title={p.label}
-      description={`${slotWhere(p)}${p.member_name || p.equipe_name ? ` · ${p.member_name || p.equipe_name}` : ''}${p.team_size > 1 ? ` · ${p.team_size}${NB}pers.` : ''}`}
+      description={`${slotWhere(p)}${p.member_name || p.equipe_name ? ` - ${p.member_name || p.equipe_name}` : ''}${p.team_size > 1 ? ` - ${p.team_size}${NB}pers.` : ''}`}
       trailing={<StatusPill status={p.arrived_at ? 'success' : 'neutral'}>{p.arrived_at ? 'Sur place' : slotHours(p)}</StatusPill>}
       onClick={() => setSlotId(p.id)}
     />
@@ -114,7 +114,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
 
         {q.sarahInfoBanner && (
           <p className={screen.alert}>
-            <span>{q.sarahInfoBanner} · Action déjà effectuée par {AI_NAME}, le planning est à jour.</span>
+            <span>{q.sarahInfoBanner} - Action déjà effectuée par {AI_NAME}, le planning est à jour.</span>
             <button type="button" className={styles.linkButton} onClick={() => q.setSarahInfoBanner(null)}>Fermer</button>
           </p>
         )}
@@ -144,7 +144,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
         <div className={docs.chips}>
           <Menu
             title="Chantier"
-            items={[{ id: 'tous', title: 'Tous les chantiers' }, ...q.chantiers.map(c => ({ id: c.id, title: `${c.title}${c.city ? ` · ${c.city}` : ''}` }))].map(o => ({ label: o.title, checked: q.filterChantier === o.id, onSelect: () => q.setFilterChantier(o.id) }))}
+            items={[{ id: 'tous', title: 'Tous les chantiers' }, ...q.chantiers.map(c => ({ id: c.id, title: `${c.title}${c.city ? ` - ${c.city}` : ''}` }))].map(o => ({ label: o.title, checked: q.filterChantier === o.id, onSelect: () => q.setFilterChantier(o.id) }))}
             trigger={<button type="button" className={docs.chip} data-on={q.filterChantier !== 'tous' ? 'true' : 'false'}>{chantierLabel}<ChevronDown size={14} aria-hidden="true" /></button>}
           />
           <Menu
@@ -156,8 +156,8 @@ export default function PlanningGlobalClient(props: PlanningProps) {
 
         {view !== 'tournee' && weekSlots.length > 0 && (
           <p className={planning.stats}>
-            {weekSlots.length} créneau{weekSlots.length > 1 ? 'x' : ''} · {fmtHours(hours)}{NB}prévues
-            {busiest ? ` · ${cap(new Date(busiest[0] + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long' }))} est le jour le plus chargé` : ''}
+            {weekSlots.length} créneau{weekSlots.length > 1 ? 'x' : ''} - {fmtHours(hours)}{NB}prévues
+            {busiest ? ` - ${cap(new Date(busiest[0] + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long' }))} est le jour le plus chargé` : ''}
           </p>
         )}
 

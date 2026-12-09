@@ -25,7 +25,7 @@ export default function PlanningDigestWidget({ slots }: { slots: MyPlanningSlot[
           {slots.map(slot => {
             const end = slot.end_time ? fmtTime(slot.end_time) : null
             const past = end !== null && end <= now
-            const sub = [slot.label, slot.chantier_address].filter(Boolean).join(' · ')
+            const sub = [slot.label, slot.chantier_address].filter(Boolean).join(' - ')
             return (
               <li key={slot.id}>
                 <Link
@@ -37,7 +37,7 @@ export default function PlanningDigestWidget({ slots }: { slots: MyPlanningSlot[
                   <span className={styles.rail}><i /></span>
                   <span className={styles.slotText}>
                     <span className={styles.slotTitle}>{slot.chantier_title}</span>
-                    {sub ? <span className={styles.slotSub}>{end ? `Jusqu'à ${end} · ` : ''}{sub}</span> : null}
+                    {sub ? <span className={styles.slotSub}>{end ? `Jusqu'à ${end} - ` : ''}{sub}</span> : null}
                   </span>
                 </Link>
               </li>

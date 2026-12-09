@@ -360,7 +360,7 @@ export async function markInvoicePaid(
     ].filter(Boolean)
     sendPushToOrg(orgId, {
       title: `Facture ${invoiceNum} réglée`,
-      body: bodyParts.join(' · '),
+      body: bodyParts.join(' - '),
       url: '/finances',
     }, user.id).catch(() => {})
   }
@@ -877,7 +877,7 @@ export async function generateDepositInvoice(
       }
 
   const quoteNum = quote.number ?? quoteId.slice(0, 8)
-  const title = `Acompte ${depositRate}% · ${quote.title ?? `Devis ${quoteNum}`}`
+  const title = `Acompte ${depositRate}% - ${quote.title ?? `Devis ${quoteNum}`}`
 
   // Créer la facture d'acompte
   const { data: invoice, error: createErr } = await supabase
@@ -1049,7 +1049,7 @@ export async function recordScheduledPayment(
     const amountLabel = Number(payment.amount).toLocaleString('fr-FR', { minimumFractionDigits: 2 })
     sendPushToOrg(orgId, {
       title: result?.status === 'paid' ? `Facture ${invoiceNum} soldée` : `Paiement enregistré sur ${invoiceNum}`,
-      body: [clientLabel, `${amountLabel} €`].filter(Boolean).join(' · '),
+      body: [clientLabel, `${amountLabel} €`].filter(Boolean).join(' - '),
       url: '/finances',
     }, user?.id).catch(() => {})
     logAuditEvent({

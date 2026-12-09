@@ -331,7 +331,7 @@ export function EquipesTab({
         >
           {teamSuggestions.map(sugg => {
             const dot = <span aria-hidden="true" style={{ display: 'block', width: 12, height: 12, borderRadius: '50%', background: sugg.color }} />
-            const description = `${sugg.quantity} ${sugg.unit} estimés · ${sugg.rate} €/${sugg.unit}`
+            const description = `${sugg.quantity} ${sugg.unit} estimés - ${sugg.rate} €/${sugg.unit}`
             return sugg.created ? (
               <ListRow key={sugg._id} title={sugg.name} description={description} leading={dot} trailing={<StatusPill status="success">Créée</StatusPill>} />
             ) : (
@@ -413,7 +413,7 @@ export function EquipesTab({
                   <ListRow
                     key={m.id}
                     title={m.name}
-                    description={[m.role_label, canEditRates && m.taux_horaire != null ? `${m.taux_horaire} €/h` : null].filter(Boolean).join(' · ') || undefined}
+                    description={[m.role_label, canEditRates && m.taux_horaire != null ? `${m.taux_horaire} €/h` : null].filter(Boolean).join(' - ') || undefined}
                     trailing={
                       <span className={styles.inline}>
                         <StatusPill status={m.profile_id ? 'success' : 'neutral'}>{isMe ? 'Moi' : m.profile_id ? 'Lié' : 'Externe'}</StatusPill>
@@ -432,7 +432,7 @@ export function EquipesTab({
                     key={m.id}
                     type="text"
                     inputMode="decimal"
-                    label={`${m.name} · €/h`}
+                    label={`${m.name} - €/h`}
                     value={editingMembreTaux[m.id] ?? (m.taux_horaire != null ? String(m.taux_horaire) : '')}
                     onChange={e => setEditingMembreTaux(prev => ({ ...prev, [m.id]: e.target.value }))}
                     onBlur={() => { if (editingMembreTaux[m.id] !== undefined) void handleSaveMembreTaux(openEquipe.id, m.id) }}

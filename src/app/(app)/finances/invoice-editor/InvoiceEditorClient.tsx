@@ -72,7 +72,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
         || 'Client'
       : 'Client'
     const correctedInvoice = issuedInvoice.preceding_invoice_ref
-      ? `N° ${issuedInvoice.preceding_invoice_ref}${issuedInvoice.preceding_invoice_date ? ` · ${new Date(issuedInvoice.preceding_invoice_date).toLocaleDateString('fr-FR')}` : ''}`
+      ? `N° ${issuedInvoice.preceding_invoice_ref}${issuedInvoice.preceding_invoice_date ? ` - ${new Date(issuedInvoice.preceding_invoice_date).toLocaleDateString('fr-FR')}` : ''}`
       : null
     return (
       <main className={screen.root}>
@@ -278,7 +278,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
             <ListRow
               title="Échéancier"
               description={q.showSchedule && q.schedule.length > 0
-                ? `${q.schedule.length} échéance${q.schedule.length > 1 ? 's' : ''} · reste à ventiler ${fmt(Math.round(q.scheduleRemaining * 100) / 100)}`
+                ? `${q.schedule.length} échéance${q.schedule.length > 1 ? 's' : ''} - reste à ventiler ${fmt(Math.round(q.scheduleRemaining * 100) / 100)}`
                 : 'Paiement en plusieurs fois'}
               onClick={() => { q.setShowSchedule(true); if (q.schedule.length === 0) q.addScheduleLine(); setPanel('schedule') }}
             />

@@ -128,7 +128,7 @@ export function TemplateSheet({ q, slug, onClose }: { q: SettingsState; slug: Em
             <div className={styles.fields}>
               <Field type="text" label="Sujet" value={draft.subject} onChange={e => set({ subject: e.target.value })} />
             </div>
-            <Field type="textarea" rows={8} label="Corps" hint={`Variables remplacées à l’envoi : ${tpl.variables.join(' · ')}`} value={draft.body_text} onChange={e => set({ body_text: e.target.value })} />
+            <Field type="textarea" rows={8} label="Corps" hint={`Variables remplacées à l’envoi : ${tpl.variables.join(' - ')}`} value={draft.body_text} onChange={e => set({ body_text: e.target.value })} />
             {saveStatus === 'error' && <p className={screen.error} role="alert">Le modèle n’a pas pu être enregistré.</p>}
             {tpl.is_custom && (
               <ListGroup>

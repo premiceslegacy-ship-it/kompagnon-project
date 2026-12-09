@@ -54,11 +54,11 @@ export default function SignClient({
   const [signatureImage, setSignatureImage] = useState<string | null>(null)
 
   const pdfUrl = `/api/pdf/quote/${quoteId}?token=${encodeURIComponent(token)}`
-  const subtitle = [quoteNumber ? `Devis ${quoteNumber}` : 'Devis', quoteTitle].filter(Boolean).join(' · ')
+  const subtitle = [quoteNumber ? `Devis ${quoteNumber}` : 'Devis', quoteTitle].filter(Boolean).join(' - ')
   const recipientLine = [
     clientName ? `Pour ${clientName}` : null,
     validUntil ? `valable jusqu'au ${fmtDate(validUntil)}` : null,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(' - ')
 
   function handleAccept() {
     setError(null)

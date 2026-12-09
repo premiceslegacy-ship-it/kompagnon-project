@@ -66,7 +66,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
       <ListRow
         key={iv.id}
         title={fmtDate(iv.date_intervention)}
-        description={[who, iv.duration_hours != null ? fmtHours(iv.duration_hours) : null, costs > 0 ? `${fmtMoney(costs)} de coûts` : null].filter(Boolean).join(' · ') || undefined}
+        description={[who, iv.duration_hours != null ? fmtHours(iv.duration_hours) : null, costs > 0 ? `${fmtMoney(costs)} de coûts` : null].filter(Boolean).join(' - ') || undefined}
         trailing={<span className={styles.trailStack}><StatusPill status={st.pill}>{st.label}</StatusPill>{badge && <StatusPill status={badge.pill}>{badge.label}</StatusPill>}</span>}
         onClick={() => setViewId(iv.id)}
       />
@@ -146,7 +146,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
               {periodRows.map(row => {
                 const hasBilled = row.billedRevenueHt > 0
                 const bits = [
-                  hasBilled ? `Facturé ${fmtMoney(row.billedRevenueHt)}${row.paidRevenueHt >= row.billedRevenueHt ? ' · encaissé' : row.paidRevenueHt > 0 ? ` · encaissé ${fmtMoney(row.paidRevenueHt)}` : ''}` : null,
+                  hasBilled ? `Facturé ${fmtMoney(row.billedRevenueHt)}${row.paidRevenueHt >= row.billedRevenueHt ? ' - encaissé' : row.paidRevenueHt > 0 ? ` - encaissé ${fmtMoney(row.paidRevenueHt)}` : ''}` : null,
                   row.draftRevenueHt > 0 ? `brouillon ${fmtMoney(row.draftRevenueHt)}` : null,
                   row.pendingRevenueHt > 0 && !hasBilled && row.draftRevenueHt === 0 ? `à facturer ${fmtMoney(row.pendingRevenueHt)}` : null,
                 ].filter(Boolean)
@@ -154,7 +154,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
                   <ListRow
                     key={row.period}
                     title={row.label.charAt(0).toUpperCase() + row.label.slice(1)}
-                    description={bits.join(' · ') || (row.expectedRevenueHt > 0 ? `Base prévue ${fmtMoney(row.expectedRevenueHt)}` : undefined)}
+                    description={bits.join(' - ') || (row.expectedRevenueHt > 0 ? `Base prévue ${fmtMoney(row.expectedRevenueHt)}` : undefined)}
                     trailing={hasBilled
                       ? <span className={styles.trailStack}><span className={`${styles.amount} ${row.marginEur >= 0 ? local.good : local.bad}`}>{row.marginEur >= 0 ? '+' : ''}{fmtMoney(row.marginEur)}</span><StatusPill status={marginStatus(row.marginPct)}>{fmtPct(row.marginPct)}</StatusPill></span>
                       : undefined}
@@ -204,7 +204,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
 
           {c.equipements && c.equipements.length > 0 && (
             <ListGroup title="Installations à maintenir">
-              {c.equipements.map((eq, i) => <ListRow key={i} title={eq.nom || 'Installation'} description={[eq.ref, eq.localisation].filter(Boolean).join(' · ') || undefined} />)}
+              {c.equipements.map((eq, i) => <ListRow key={i} title={eq.nom || 'Installation'} description={[eq.ref, eq.localisation].filter(Boolean).join(' - ') || undefined} />)}
             </ListGroup>
           )}
         </>

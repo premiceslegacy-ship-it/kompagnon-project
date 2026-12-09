@@ -15,7 +15,7 @@ import fiche from './ChantierFiche.module.css'
 const NB = ' '
 
 function invoiceLabel(inv: Pick<InvoiceStub, 'number' | 'title' | 'id'>) {
-  return [inv.number, inv.title].filter(Boolean).join(' · ') || '(sans titre)'
+  return [inv.number, inv.title].filter(Boolean).join(' - ') || '(sans titre)'
 }
 
 /** Facture rattachée : ouvrir ou détacher. */
@@ -26,7 +26,7 @@ export function InvoiceSheet({ q, invoice, onClose }: { q: RentabiliteState; inv
       open
       onOpenChange={o => { if (!o) onClose() }}
       title={invoiceLabel(invoice)}
-      description={`${invoice.total_ht != null ? `${fmtMoney(invoice.total_ht)}${NB}HT` : 'Montant non renseigné'} · ${invoice.status === 'paid' ? 'encaissée' : invoice.status === 'partial' ? 'partiellement encaissée' : 'non encaissée'}`}
+      description={`${invoice.total_ht != null ? `${fmtMoney(invoice.total_ht)}${NB}HT` : 'Montant non renseigné'} - ${invoice.status === 'paid' ? 'encaissée' : invoice.status === 'partial' ? 'partiellement encaissée' : 'non encaissée'}`}
       cancelLabel="Fermer"
     >
       <ListGroup>
@@ -61,7 +61,7 @@ export function LinkInvoiceSheet({ q, onClose }: { q: RentabiliteState; onClose:
         <Field type="select" label="Facture" value={q.linkingInvoiceId} onChange={e => q.setLinkingInvoiceId(e.target.value)}>
           <option value="">Choisir une facture</option>
           {q.availableToLink.map(inv => (
-            <option key={inv.id} value={inv.id}>{invoiceLabel(inv)}{inv.total_ht != null ? ` · ${fmtMoney(inv.total_ht)}` : ''}</option>
+            <option key={inv.id} value={inv.id}>{invoiceLabel(inv)}{inv.total_ht != null ? ` - ${fmtMoney(inv.total_ht)}` : ''}</option>
           ))}
         </Field>
         {q.linkInvoiceError && <p className={screen.error} role="alert">{q.linkInvoiceError}</p>}

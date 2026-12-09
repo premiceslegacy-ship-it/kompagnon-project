@@ -168,7 +168,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                 ) : (
                   <a href="#quote-works" className={styles.guideAction} aria-current={guideStep === 'work' ? 'step' : undefined}>
                     <span className={styles.guideHeading}><span aria-hidden="true">2</span><span>Travaux</span></span>
-                    <span className={styles.guideState}>{q.visibleItems.length} ligne{q.visibleItems.length > 1 ? 's' : ''} · Voir</span>
+                    <span className={styles.guideState}>{q.visibleItems.length} ligne{q.visibleItems.length > 1 ? 's' : ''} - Voir</span>
                   </a>
                 )}
               </li>
@@ -215,7 +215,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                 {variantName(variantCurrent)}
                 <small>
                   {variantIndex >= 0 ? variantIndex + 1 : '?'}/{q.variants.length}
-                  {variantCurrent?.total_ht != null ? ` · ${variantCurrent.total_ht.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}` : ''}
+                  {variantCurrent?.total_ht != null ? ` - ${variantCurrent.total_ht.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}` : ''}
                 </small>
               </span>
               {variantNext ? (
@@ -348,7 +348,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                       <ListRow
                         key={item._tempId}
                         title={name || 'Ligne sans description'}
-                        description={parts.join(' · ')}
+                        description={parts.join(' - ')}
                         trailing={item.is_internal || isEquipment
                           ? <StatusPill status="neutral">{isEquipment ? 'Équipement' : 'Interne'}</StatusPill>
                           : <span className={styles.amount}>{fmt(item.quantity * item.unit_price)}</span>}

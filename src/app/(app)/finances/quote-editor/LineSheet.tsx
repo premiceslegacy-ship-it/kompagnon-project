@@ -170,7 +170,7 @@ export function LineSheet({ q, sectionId, itemId, onClose, onSaveToCatalog }: Pr
 
           {hasMargin && !isEquipment && (
             <p className={`${styles.hint} ${margin >= 0 ? styles.up : styles.down}`} style={{ marginTop: -8 }}>
-              Marge sur cette ligne : {marginPct}&nbsp;% · {fmt(margin)}
+              Marge sur cette ligne : {marginPct}&nbsp;% - {fmt(margin)}
             </p>
           )}
           {!isFreeLine && !isEquipment && item.unit_cost_ht != null && item.unit_price > 0 && (

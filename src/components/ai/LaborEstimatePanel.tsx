@@ -292,7 +292,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
               <ListRow
                 key={cp._id}
                 title={cp.designation}
-                description={`${fmt(cp.rate)} / ${cp.unit}${cp.savedId ? ' · enregistré au catalogue' : ''}`}
+                description={`${fmt(cp.rate)} / ${cp.unit}${cp.savedId ? ' - enregistré au catalogue' : ''}`}
                 trailing={
                   <span className={styles.inline}>
                     {!cp.savedId && (
@@ -359,7 +359,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
                   key={i}
                   type="number"
                   label={est.designation}
-                  hint={`${est.unit} · ${fmt(est.quantity * est.unit_price)}`}
+                  hint={`${est.unit} - ${fmt(est.quantity * est.unit_price)}`}
                   min={0}
                   decimals={1}
                   allowEmpty={false}

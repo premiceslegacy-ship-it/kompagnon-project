@@ -87,7 +87,7 @@ function detailOf(item: UrgentItem): string {
     }
     parts.push(`${prefix[item.type] ?? 'le'} ${shortDate(item.date)}`)
   }
-  return parts.join(' · ')
+  return parts.join(' - ')
 }
 
 function sentDetail(item: UrgentItem): string {
@@ -98,7 +98,7 @@ function sentDetail(item: UrgentItem): string {
       : item.type === 'task_completed' ? 'Tâche terminée' : 'Facture récurrente'
   const days = daysSince(item.date)
   const when = days === null ? '' : days === 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days}${NB}jours`
-  return [item.label, kind, when].filter(Boolean).join(' · ')
+  return [item.label, kind, when].filter(Boolean).join(' - ')
 }
 
 export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
@@ -265,7 +265,7 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
         open={selected !== null}
         onOpenChange={(next) => { if (!next) closeSheet() }}
         title={selected ? (selected.clientName || selected.label) : ''}
-        description={selected ? [selected.clientName ? selected.label : null, selected.amount != null ? money(selected.amount) : null].filter(Boolean).join(' · ') : undefined}
+        description={selected ? [selected.clientName ? selected.label : null, selected.amount != null ? money(selected.amount) : null].filter(Boolean).join(' - ') : undefined}
         dismissible={loading === null}
       >
         {selected ? (

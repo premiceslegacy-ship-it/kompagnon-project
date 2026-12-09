@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { cleanMarkdown } from '@/lib/utils'
 import { AI_NAME } from '@/lib/brand'
 import { Sheet } from '@/components/ui/Sheet'
+import { SarahOrb, ThinkingBlock } from '@/components/sarah/SarahCockpit'
 import styles from './AssistantChat.module.css'
 
 type Message = {
@@ -202,7 +203,9 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
 
         <div className={styles.messages} role="log" aria-label={`Conversation sur le chantier ${chantierTitle}`} aria-live="polite">
           {messages.map(msg => (
-            <p key={msg.id} className={`${styles.bubble} ${msg.role === 'user' ? styles.user : styles.assistant}`}>
+            <div key={msg.id} className={msg.role === 'user' ? styles.userRow : styles.assistantRow}>
+              {msg.role === 'assistant' && <SarahOrb size={28} />}
+              <p className={`${styles.bubble} ${msg.role === 'user' ? styles.user : styles.assistant}`}>
               {msg.role === 'assistant' ? cleanMarkdown(msg.content) : msg.content}
               {msg.deliveryStatus && (
                 <span className={styles.deliveryStatus} data-status={msg.deliveryStatus}>
@@ -210,9 +213,10 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
                 </span>
               )}
               {msg.toolsExecuted && <span className={styles.tools}>{msg.toolsExecuted}</span>}
-            </p>
+              </p>
+            </div>
           ))}
-          {loading && <p className={styles.status} role="status">{AI_NAME} consulte ce chantier.</p>}
+          {loading && <ThinkingBlock label={`${AI_NAME} consulte ce chantier`} />}
           {error && (
             <div className={styles.error} role="alert">
               <p>{error}</p>
@@ -282,7 +286,7 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
         <p className={styles.fine}>
           {uncertainSubmission && !resendAuthorizedAfterCheck
             ? 'Vérifiez le résultat avant de renvoyer.'
-            : 'Entrée pour envoyer · Maj + Entrée pour un saut de ligne'}
+            : 'Entrée pour envoyer - Maj + Entrée pour un saut de ligne'}
         </p>
       </div>
     </Sheet>

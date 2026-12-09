@@ -859,7 +859,7 @@ export async function markQuoteAccepted(quoteId: string): Promise<Result> {
     ].filter(Boolean)
     sendPushToOrg(orgId, {
       title: `Devis ${quote.number} accepté`,
-      body: bodyParts.join(' · '),
+      body: bodyParts.join(' - '),
       url: `/finances/quote-editor?id=${quoteId}`,
     }).catch(() => {})
   }

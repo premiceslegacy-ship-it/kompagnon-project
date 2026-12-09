@@ -61,7 +61,7 @@ export default function RecurringClient(props: RecurringProps) {
                     clientName(s.recurring_invoice?.client),
                     s.scheduled_date ? `envoi prévu le ${fmtDate(s.scheduled_date)}` : 'date non définie',
                     s.amount_ht != null ? `${fmt(s.amount_ht)}${NB}HT` : null,
-                  ].filter(Boolean).join(' · ')}
+                  ].filter(Boolean).join(' - ')}
                   trailing={
                     <span className={styles.inline}>
                       {s.invoice_id && (
@@ -104,7 +104,7 @@ export default function RecurringClient(props: RecurringProps) {
                       clientName(inv.client),
                       frequencyLabel(inv.frequency) + (inv.frequency === 'monthly' && inv.send_day ? ` le ${inv.send_day}` : '') + (inv.frequency === 'custom' && inv.custom_interval_days ? ` (${inv.custom_interval_days} j)` : ''),
                       total > 0 ? `${fmt(total)}${NB}HT` : null,
-                    ].filter(Boolean).join(' · ')}
+                    ].filter(Boolean).join(' - ')}
                     trailing={inv.is_active
                       ? <span className={styles.nextDate}>{isReadyToPrepare(inv) ? <StatusPill status="wait">À préparer</StatusPill> : <>Prochain<br />{fmtDate(inv.next_send_date)}</>}</span>
                       : <StatusPill status="neutral">En pause</StatusPill>}

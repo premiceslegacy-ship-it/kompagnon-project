@@ -100,7 +100,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
                 <button type="button" className={fiche.kpiButton} onClick={() => { r.setMarginOpen(true) }}>
                   <p className={fiche.kpiLabel}>{budgetLabel}</p>
                   <p className={fiche.kpiValue}>{fmtMoney(r.budgetHt)}</p>
-                  <p className={fiche.kpiSub}>Marge cible {r.targetMarginPct}{NB}% · modifier</p>
+                  <p className={fiche.kpiSub}>Marge cible {r.targetMarginPct}{NB}% - modifier</p>
                 </button>
               ) : (
                 <>
@@ -135,12 +135,12 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
           )}
 
           <ListGroup title="Facturation">
-            <ListRow title="Marge facturée" description="Factures émises moins coûts saisis, distincte du budget." trailing={<span className={styles.amount}>{r.revenueHt > 0 ? `${fmtPct(r.marginPct)} · ${fmtMoney(r.marginEur)}` : r.revenueHt !== 0 ? fmtMoney(r.marginEur) : 'Aucune facture émise'}</span>} />
+            <ListRow title="Marge facturée" description="Factures émises moins coûts saisis, distincte du budget." trailing={<span className={styles.amount}>{r.revenueHt > 0 ? `${fmtPct(r.marginPct)} - ${fmtMoney(r.marginEur)}` : r.revenueHt !== 0 ? fmtMoney(r.marginEur) : 'Aucune facture émise'}</span>} />
             {r.linkedInvoices.map(inv => (
               <ListRow
                 key={inv.id}
-                title={[inv.number, inv.title].filter(Boolean).join(' · ') || '(sans titre)'}
-                description={inv.status === 'draft' || inv.status === 'sending' ? 'Pas encore émise · non comptée dans le facturé' : inv.invoice_type === 'avoir' || inv.is_credit_note ? 'Avoir · déduit du facturé' : inv.status === 'paid' ? 'Encaissée' : inv.status === 'partial' ? 'Partiellement encaissée' : 'Non encaissée'}
+                title={[inv.number, inv.title].filter(Boolean).join(' - ') || '(sans titre)'}
+                description={inv.status === 'draft' || inv.status === 'sending' ? 'Pas encore émise - non comptée dans le facturé' : inv.invoice_type === 'avoir' || inv.is_credit_note ? 'Avoir - déduit du facturé' : inv.status === 'paid' ? 'Encaissée' : inv.status === 'partial' ? 'Partiellement encaissée' : 'Non encaissée'}
                 trailing={inv.total_ht != null ? <span className={styles.amount}>{fmtMoney(inv.total_ht)}</span> : undefined}
                 onClick={() => setInvoice(inv)}
               />
@@ -149,10 +149,10 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             {r.canEditChantier && <ListRow title="Créer une facture" className={fiche.linkRow} href={`/finances/invoice-editor?chantier=${c.id}&returnTo=${encodeURIComponent(`/chantiers/${c.id}`)}`} />}
             {r.canEditChantier && r.availableToLink.length > 0 && <ListRow title="Rattacher une facture existante" className={fiche.linkRow} onClick={() => setLinking(true)} />}
             {q.billingPeriod !== 'none' && Number(q.billingAmount) > 0 && (
-              <ListRow title="Facturation périodique" description={`${q.billingAmount}${NB}€ HT · prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`} onClick={onOpenDetails} />
+              <ListRow title="Facturation périodique" description={`${q.billingAmount}${NB}€ HT - prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`} onClick={onOpenDetails} />
             )}
             {Number(q.retentionPct) > 0 && (
-              <ListRow title={`Retenue de garantie · ${q.retentionPct}${NB}%`} description="Pré-remplie sur les nouvelles factures" onClick={onOpenDetails} />
+              <ListRow title={`Retenue de garantie - ${q.retentionPct}${NB}%`} description="Pré-remplie sur les nouvelles factures" onClick={onOpenDetails} />
             )}
           </ListGroup>
         </>
@@ -164,13 +164,13 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             const sourceDescription = cost.sourceAvailable
               ? 'Ouvrir la pièce d’origine'
               : cost.sourceExists === true
-              ? 'Pièce disponible · accès réservé'
+              ? 'Pièce disponible - accès réservé'
               : cost.sourceExists === false
               ? 'Pièce non fournie'
               : 'Disponibilité de la pièce non vérifiée'
             const row = {
               title: cost.label || `Facture ${cost.invoiceNumber}`,
-              description: [catLabel(cost.category), cost.supplierName, cost.invoiceNumber, sourceDescription].filter(Boolean).join(' · '),
+              description: [catLabel(cost.category), cost.supplierName, cost.invoiceNumber, sourceDescription].filter(Boolean).join(' - '),
               trailing: <span className={styles.amount}>{fmtMoney(cost.amountHt, 2)}</span>,
             }
             const key = `${cost.invoiceId}-${index}`
@@ -194,7 +194,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
         }
       >
         {r.filteredExpenses.map(exp => {
-          const description = [catLabel(exp.category), exp.supplier_name, new Date(exp.expense_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), !own ? exp.created_by_name : null].filter(Boolean).join(' · ')
+          const description = [catLabel(exp.category), exp.supplier_name, new Date(exp.expense_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), !own ? exp.created_by_name : null].filter(Boolean).join(' - ')
           const trailing = <span className={styles.amount}>{fmtMoney(exp.amount_ht)}</span>
           if (r.canEditExpenses) return <ListRow key={exp.id} title={exp.label} description={description} trailing={trailing} onClick={() => r.setExpenseSheet({ expense: exp, override: null })} />
           if (exp.receipt_storage_path) return <ListRow key={exp.id} title={exp.label} description={description} trailing={trailing} onClick={() => r.handleViewReceipt(exp.receipt_storage_path!)} />
@@ -235,11 +235,11 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             <ListGroup title="Répartition des coûts">
               {([
                 ['Matériel', r.costMaterial, null],
-                ['Main-d’œuvre', r.costLabor, r.hoursLogged > 0 ? `${fmtHours(r.hoursLogged)} · ${r.laborByMember.length} membre${r.laborByMember.length > 1 ? 's' : ''}` : null],
+                ['Main-d’œuvre', r.costLabor, r.hoursLogged > 0 ? `${fmtHours(r.hoursLogged)} - ${r.laborByMember.length} membre${r.laborByMember.length > 1 ? 's' : ''}` : null],
                 ['Sous-traitance', r.costSubcontract, null],
                 ['Autres (location, transport…)', r.costOther, null],
               ] as const).filter(([, v]) => v > 0).map(([label, value, sub]) => (
-                <ListRow key={label} title={label} description={[`${Math.round((value / r.costTotal) * 100)}${NB}%`, sub].filter(Boolean).join(' · ')} trailing={<span className={styles.amount}>{fmtMoney(value)}</span>} />
+                <ListRow key={label} title={label} description={[`${Math.round((value / r.costTotal) * 100)}${NB}%`, sub].filter(Boolean).join(' - ')} trailing={<span className={styles.amount}>{fmtMoney(value)}</span>} />
               ))}
             </ListGroup>
           )}
@@ -257,7 +257,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             description={r.laborByMember.length === 0 ? 'Aucun pointage enregistré sur ce chantier.' : 'Coût moyen calculé sur les heures enregistrées.'}
           >
             {r.laborByMember.map(entry => {
-              const text = `${fmtHours(entry.hours)} · ${fmtAverageLaborRate(entry)}`
+              const text = `${fmtHours(entry.hours)} - ${fmtAverageLaborRate(entry)}`
               const trailing = <span className={styles.amount}>{fmtMoney(entry.cost)}</span>
               const key = entry.user_id ?? entry.member_id ?? entry.membership_id
               return r.canEditRates && entry.membership_id && entry.rateEdit
@@ -272,7 +272,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
                 <ListRow
                   key={p.period}
                   title={p.label.charAt(0).toUpperCase() + p.label.slice(1)}
-                  description={`Facturé ${fmtMoney(p.revenueHt)} · coûts ${fmtMoney(p.costTotal)}${p.hoursLogged > 0 ? ` · ${fmtHours(p.hoursLogged)}` : ''}`}
+                  description={`Facturé ${fmtMoney(p.revenueHt)} - coûts ${fmtMoney(p.costTotal)}${p.hoursLogged > 0 ? ` - ${fmtHours(p.hoursLogged)}` : ''}`}
                   trailing={<span className={styles.trailStack}><span className={styles.amount}>{fmtMoney(p.marginEur)}</span>{p.revenueHt > 0 && <StatusPill status={marginTone(p.marginPct)}>{fmtPct(p.marginPct)}</StatusPill>}</span>}
                 />
               ))}

@@ -507,7 +507,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       .map(c => ({
         id: `chantier-risk-${c.id}`,
         type: 'chantier_profitability' as const,
-        label: `Marge sur budget à surveiller · ${Math.round((costs.get(c.id)?.margin?.marginPct ?? 0) * 100)} % · cible ${c.target_margin_pct ?? 30} %`,
+        label: `Marge sur budget à surveiller - ${Math.round((costs.get(c.id)?.margin?.marginPct ?? 0) * 100)} % - cible ${c.target_margin_pct ?? 30} %`,
         title: c.title,
         amount: null,
         date: null,
@@ -538,7 +538,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       .map(inv => ({
         id: `balance-${inv.id}`,
         type: 'balance_due' as const,
-        label: `Solde à encaisser · ${inv.number ?? '-'}`,
+        label: `Solde à encaisser - ${inv.number ?? '-'}`,
         title: inv.title,
         amount: null,
         date: inv.balance_due_date,
@@ -572,7 +572,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       return [{
         id: `installment-${s.id}`,
         type: 'installment_due' as const,
-        label: `${s.label} · ${inv?.number ?? '-'}`,
+        label: `${s.label} - ${inv?.number ?? '-'}`,
         amount: remainingCents / 100,
         date: s.due_date,
         clientEmail: clientId ? (clientMap[clientId]?.email ?? null) : null,
@@ -660,7 +660,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
     ...(dueTasks ?? []).map((t: any) => ({
       id: `task-${t.id}`,
       type: 'task_due' as const,
-      label: `Tâche à faire · ${t.title}`,
+      label: `Tâche à faire - ${t.title}`,
       title: t.chantier?.title ?? null,
       amount: null,
       date: t.due_date,
@@ -671,7 +671,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
     ...filteredTodayPlanningSlots.map((slot: any) => ({
       id: `planning-${slot.id}`,
       type: 'planning_slot' as const,
-      label: slot.start_time ? `${slot.label} · ${slot.start_time.slice(0, 5)}` : slot.label,
+      label: slot.start_time ? `${slot.label} - ${slot.start_time.slice(0, 5)}` : slot.label,
       title: slot.chantier?.title ?? null,
       amount: null,
       date: slot.planned_date,
@@ -691,7 +691,7 @@ export async function getDashboardStats(month?: string, deps?: QueryDeps): Promi
       .map((slot: any) => ({
         id: `missing-pointage-${slot.id}`,
         type: 'missing_pointage' as const,
-        label: `Pointage à vérifier · ${slot.label}`,
+        label: `Pointage à vérifier - ${slot.label}`,
         title: slot.chantier?.title ?? null,
         amount: null,
         date: slot.planned_date,

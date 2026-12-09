@@ -124,14 +124,14 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
       {receptionStatus && (
         <>
           <ListGroup
-            title={`Réserves${reserves.length ? ` · ${openReserves.length}${NB}ouverte${openReserves.length > 1 ? 's' : ''}` : ''}`}
+            title={`Réserves${reserves.length ? ` - ${openReserves.length}${NB}ouverte${openReserves.length > 1 ? 's' : ''}` : ''}`}
             description={reserves.length === 0 ? 'Aucune réserve ouverte.' : undefined}
           >
             {reserves.map(r => (
               <ListRow
                 key={r.id}
                 title={r.description}
-                description={[r.lot, r.status === 'ouverte' ? 'Ouverte' : `Levée${r.resolved_at ? ` le ${new Date(r.resolved_at).toLocaleDateString('fr-FR')}` : ''}`].filter(Boolean).join(' · ')}
+                description={[r.lot, r.status === 'ouverte' ? 'Ouverte' : `Levée${r.resolved_at ? ` le ${new Date(r.resolved_at).toLocaleDateString('fr-FR')}` : ''}`].filter(Boolean).join(' - ')}
                 leading={
                   <button
                     type="button"
@@ -154,7 +154,7 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
           <ListGroup title="Clôture">
             {retention > 0 && (
               <ListRow
-                title={`Retenue de garantie · ${retention}${NB}%`}
+                title={`Retenue de garantie - ${retention}${NB}%`}
                 description={released
                   ? 'Toutes les réserves sont levées. Créez une facture de libération de la retenue de garantie.'
                   : openReserves.length > 0
@@ -222,7 +222,7 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
           open
           onOpenChange={o => { if (!o) setReserveId(null) }}
           title="Réserve"
-          description={[selected.lot ? `Lot : ${selected.lot}` : null, selected.status === 'ouverte' ? 'Ouverte' : 'Levée'].filter(Boolean).join(' · ')}
+          description={[selected.lot ? `Lot : ${selected.lot}` : null, selected.status === 'ouverte' ? 'Ouverte' : 'Levée'].filter(Boolean).join(' - ')}
           confirmLabel={canEdit && selected.status === 'ouverte' ? 'Marquer comme levée' : undefined}
           onConfirm={canEdit && selected.status === 'ouverte' ? () => { handleResolve(selected.id); setReserveId(null) } : undefined}
           cancelLabel="Fermer"

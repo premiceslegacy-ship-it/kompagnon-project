@@ -102,7 +102,7 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
         </div>
 
         <p className={planning.stats}>
-          {fmtHours(q.totalHours)} · {q.byPerson.length}{NB}personne{q.byPerson.length > 1 ? 's' : ''} · {q.byChantier.length}{NB}chantier{q.byChantier.length > 1 ? 's' : ''} · {q.filtered.length}{NB}pointage{q.filtered.length > 1 ? 's' : ''}
+          {fmtHours(q.totalHours)} - {q.byPerson.length}{NB}personne{q.byPerson.length > 1 ? 's' : ''} - {q.byChantier.length}{NB}chantier{q.byChantier.length > 1 ? 's' : ''} - {q.filtered.length}{NB}pointage{q.filtered.length > 1 ? 's' : ''}
         </p>
 
         <div className={styles.stack} style={{ marginTop: 16 }}>

@@ -227,7 +227,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
           {quote && !q.isAnalyzing && (
             <>
               <div className={styles.inline} style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <p className={ia.count}>{quote.sections.length}{NB}section{quote.sections.length > 1 ? 's' : ''} · {q.totalItems}{NB}ligne{q.totalItems > 1 ? 's' : ''}</p>
+                <p className={ia.count}>{quote.sections.length}{NB}section{quote.sections.length > 1 ? 's' : ''} - {q.totalItems}{NB}ligne{q.totalItems > 1 ? 's' : ''}</p>
                 <Button variant="text" size="sm" onClick={q.handleReset}>Recommencer</Button>
               </div>
 
@@ -243,7 +243,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                 <ListGroup title="Client détecté">
                   <ListRow
                     title={quote.clientDraft?.company_name || quote.clientName || [quote.clientDraft?.first_name, quote.clientDraft?.last_name].filter(Boolean).join(' ')}
-                    description={[quote.clientDraft?.contact_name ? `Réf. : ${quote.clientDraft.contact_name}` : null, quote.clientDraft?.siret ? `SIRET : ${quote.clientDraft.siret}` : null].filter(Boolean).join(' · ') || undefined}
+                    description={[quote.clientDraft?.contact_name ? `Réf. : ${quote.clientDraft.contact_name}` : null, quote.clientDraft?.siret ? `SIRET : ${quote.clientDraft.siret}` : null].filter(Boolean).join(' - ') || undefined}
                   />
                 </ListGroup>
               )}
@@ -261,11 +261,11 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                     const designation = item.designation?.trim() || legacy.designation
                     const details = item.details?.trim() || legacy.details
                     const meta = [
-                      `${item.quantity}${NB}${item.unit} · TVA ${item.vat_rate}${NB}%`,
+                      `${item.quantity}${NB}${item.unit} - TVA ${item.vat_rate}${NB}%`,
                       item.ai_source ?? null,
                       item.ai_confidence != null ? `${Math.round(item.ai_confidence * 100)}${NB}% confiance` : null,
                       ...(item.ai_warnings?.slice(0, 2) ?? []),
-                    ].filter(Boolean).join(' · ')
+                    ].filter(Boolean).join(' - ')
                     return (
                       <ListRow
                         key={ii}

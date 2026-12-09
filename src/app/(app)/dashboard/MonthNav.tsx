@@ -37,7 +37,7 @@ export default function MonthNav({ currentMonth }: { currentMonth: string }) {
         {formatLabel(currentMonth)}
         {!isCurrentMonth ? (
           <>
-            {' · '}
+            {' - '}
             <button type="button" className={styles.link} onClick={() => router.push('/dashboard')}>Ce mois-ci</button>
           </>
         ) : null}

@@ -131,14 +131,14 @@ export async function renderContractPdfWithFonts(snapshot: ContractPdfSnapshot, 
     org?.address_line1,
     org?.address_line2,
     [org?.postal_code, org?.city].filter(Boolean).join(' '),
-    [org?.email, org?.phone].filter(Boolean).join(' · '),
+    [org?.email, org?.phone].filter(Boolean).join(' - '),
     org?.siret ? `SIRET ${org.siret}` : org?.siren ? `SIREN ${org.siren}` : null,
     org?.vat_number ? `TVA ${org.vat_number}` : null,
   ])
   const counterpartyLines = compactLines([
     snapshot.counterparty.address || [counterpartyClient?.address_line1, counterpartyClient?.postal_code, counterpartyClient?.city].filter(Boolean).join(' '),
     counterpartyClient?.contact_name ? `Contact : ${counterpartyClient.contact_name}` : null,
-    [snapshot.counterparty.email ?? counterpartyClient?.email, snapshot.counterparty.phone ?? counterpartyClient?.phone].filter(Boolean).join(' · '),
+    [snapshot.counterparty.email ?? counterpartyClient?.email, snapshot.counterparty.phone ?? counterpartyClient?.phone].filter(Boolean).join(' - '),
     counterpartyClient?.siret ? `SIRET ${counterpartyClient.siret}` : counterpartyClient?.siren ? `SIREN ${counterpartyClient.siren}` : null,
     counterpartyClient?.vat_number ? `TVA ${counterpartyClient.vat_number}` : null,
   ])
@@ -169,7 +169,7 @@ export async function renderContractPdfWithFonts(snapshot: ContractPdfSnapshot, 
     { label: getRoleLabel(snapshot.contract.role, snapshot.contract.type), name: org?.name ?? 'Organisation', lines: orgLines },
     { label: getRoleLabel(counterpartRole(snapshot.contract.role), snapshot.contract.type), name: snapshot.counterparty.name, lines: counterpartyLines },
   )
-  if (snapshot.chantier) drawNote(doc, 'Chantier lié', chantierLines.join(' · '), 12)
+  if (snapshot.chantier) drawNote(doc, 'Chantier lié', chantierLines.join(' - '), 12)
 
   // ── Clauses ──
   drawSectionHeading(doc, 'Clauses', 18)

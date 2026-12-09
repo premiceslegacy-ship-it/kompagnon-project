@@ -100,7 +100,7 @@ function SituationCreatorSheet({
       open
       onOpenChange={open => { if (!open && !loading) onClose() }}
       title={isSolde ? 'Solde du chantier' : `Situation n° ${situationNum}`}
-      description={`Devis total ${fmt(summary.quoteHt)} HT · déjà facturé ${prevPct} %`}
+      description={`Devis total ${fmt(summary.quoteHt)} HT - déjà facturé ${prevPct} %`}
       onConfirm={handleSubmit}
       confirmLabel={isSolde ? 'Générer le solde' : 'Créer la situation'}
       confirmLoading={loading}
@@ -215,7 +215,7 @@ export default function SituationsSection({
           {summary.situations.map(s => {
             const st = STATUT_LABELS[s.status] ?? STATUT_LABELS.draft
             const period = s.period_from && s.period_to
-              ? ` · du ${new Date(s.period_from).toLocaleDateString('fr-FR')} au ${new Date(s.period_to).toLocaleDateString('fr-FR')}`
+              ? ` - du ${new Date(s.period_from).toLocaleDateString('fr-FR')} au ${new Date(s.period_to).toLocaleDateString('fr-FR')}`
               : ''
             return (
               <ListRow

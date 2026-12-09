@@ -38,7 +38,7 @@ export function SiteFormSheet({ q }: { q: TourneeState }) {
         <div className={styles.fields}>
           <Field type="select" label="Chantier" value={q.formChantier} onChange={e => q.setFormChantier(e.target.value)} disabled={edit}>
             <option value="">Choisir un chantier</option>
-            {q.chantiers.map(c => <option key={c.id} value={c.id}>{c.title}{c.city ? ` · ${c.city}` : ''}</option>)}
+            {q.chantiers.map(c => <option key={c.id} value={c.id}>{c.title}{c.city ? ` - ${c.city}` : ''}</option>)}
           </Field>
           <DateRow label="Heure d’arrivée" type="time" value={q.formStartTime} onChange={q.setFormStartTime} />
           <Field type="number" label="Durée sur site (min)" min={5} decimals={0} value={q.formDuration} onChange={v => q.setFormDuration(v ?? 60)} />
@@ -65,7 +65,7 @@ export function SiteFormSheet({ q }: { q: TourneeState }) {
             onChange={e => { q.setFormMemberId(e.target.value); if (e.target.value) q.setFormEquipeId('') }}
           >
             <option value="">Aucun membre</option>
-            {q.assignableMembers.map(m => <option key={m.id} value={m.id}>{memberFullName(m)}{m.role_label ? ` · ${m.role_label}` : ''}</option>)}
+            {q.assignableMembers.map(m => <option key={m.id} value={m.id}>{memberFullName(m)}{m.role_label ? ` - ${m.role_label}` : ''}</option>)}
           </Field>
           {!q.formMemberId && <Field type="number" label="Personnes" min={1} decimals={0} value={q.formTeamSize} onChange={v => q.setFormTeamSize(v ?? 1)} />}
         </div>
@@ -154,9 +154,9 @@ export function SiteSheet({ q, slot, onClose }: { q: TourneeState; slot: Tournee
       <Sheet open onOpenChange={o => { if (!o && !confirmDelete) onClose() }} title={slot.chantier_title} description={address || undefined} cancelLabel="Fermer">
         <div className={styles.stack}>
           <ListGroup>
-            <ListRow title="Horaires" description={`${slot.start_time?.slice(0, 5).replace(':', 'h') ?? '—'}${slot.end_time ? ` → ${slot.end_time.slice(0, 5).replace(':', 'h')}` : ''}${slot.duration_min != null ? ` · ${fmtMin(slot.duration_min)}${NB}sur site` : ''}`} />
+            <ListRow title="Horaires" description={`${slot.start_time?.slice(0, 5).replace(':', 'h') ?? '—'}${slot.end_time ? ` → ${slot.end_time.slice(0, 5).replace(':', 'h')}` : ''}${slot.duration_min != null ? ` - ${fmtMin(slot.duration_min)}${NB}sur site` : ''}`} />
             {slot.travel_from_prev_min != null && <ListRow title="Trajet" description={`~${fmtMin(slot.travel_from_prev_min)} depuis le site précédent`} />}
-            <ListRow title="Équipe" description={[slot.label, slot.team_size > 1 ? `${slot.team_size}${NB}pers.` : null].filter(Boolean).join(' · ') || 'Non assignée'} />
+            <ListRow title="Équipe" description={[slot.label, slot.team_size > 1 ? `${slot.team_size}${NB}pers.` : null].filter(Boolean).join(' - ') || 'Non assignée'} />
             {slot.notes && <ListRow title="Notes" description={slot.notes} />}
             {mapsUrl && <ListRow title="Ouvrir l’itinéraire" href={mapsUrl} target="_blank" rel="noopener noreferrer" />}
             {slot.chantier_id && <ListRow title="Ouvrir le chantier" href={`/chantiers/${slot.chantier_id}`} />}

@@ -313,7 +313,7 @@ export default function ReceivedInvoiceAllocation({
     <div className={styles.root} aria-busy={isLoading || saving || uploading || undefined}>
       {!isLoading && !currentLoadError && (
         <section className={styles.sourceSection} aria-labelledby={`${idPrefix}-source-heading`}>
-          <h3 className={styles.sectionTitle} id={`${idPrefix}-source-heading`}>1 · Pièce d’origine</h3>
+          <h3 className={styles.sectionTitle} id={`${idPrefix}-source-heading`}>1 - Pièce d’origine</h3>
           {sourceAvailable ? (
             <a className={styles.sourceLink} href={`/api/received-invoices/${encodeURIComponent(invoiceId)}/source`} target="_blank" rel="noreferrer">
               <span>Ouvrir la pièce d’origine</span>
@@ -349,7 +349,7 @@ export default function ReceivedInvoiceAllocation({
       )}
       <ListGroup
         className={styles.allocationGroup}
-        title="2 · Répartition par chantier"
+        title="2 - Répartition par chantier"
         description={editing
           ? 'Une ligne par chantier, avec son montant HT et son taux de TVA.'
           : canEdit
@@ -379,7 +379,7 @@ export default function ReceivedInvoiceAllocation({
                   <h3>{chantier?.title ?? 'Chantier non disponible'}</h3>
                   <strong>{money(cents(allocation.amountHt))} HT</strong>
                 </div>
-                <p className={styles.help}>{allocation.label} · {allocation.vatRate === null ? 'TVA non renseignée' : `TVA ${formatRate(allocation.vatRate)} %`}</p>
+                <p className={styles.help}>{allocation.label} - {allocation.vatRate === null ? 'TVA non renseignée' : `TVA ${formatRate(allocation.vatRate)} %`}</p>
               </li>
             )
           }
@@ -460,7 +460,7 @@ export default function ReceivedInvoiceAllocation({
                 >
                   <option value="">Choisir le taux</option>
                   {allocation.vatRate !== null && !VAT_RATES.includes(allocation.vatRate) && (
-                    <option value={allocation.vatRate}>{formatRate(allocation.vatRate)} % · à remplacer</option>
+                    <option value={allocation.vatRate}>{formatRate(allocation.vatRate)} % - à remplacer</option>
                   )}
                   {VAT_RATES.map((rate) => <option key={rate} value={rate}>{formatRate(rate)} %</option>)}
                 </Field>
@@ -472,7 +472,7 @@ export default function ReceivedInvoiceAllocation({
 
       {!isLoading && !currentLoadError && (
         <div className={styles.summary} aria-live="polite">
-          <h3 className={styles.sectionTitle}>3 · Vérifier les totaux</h3>
+          <h3 className={styles.sectionTitle}>3 - Vérifier les totaux</h3>
           <p className={allocationBalanced ? styles.status : styles.help}>
             {allocationBalanced
               ? totalTva === undefined ? 'Total HT équilibré.' : 'HT et TVA équilibrés.'

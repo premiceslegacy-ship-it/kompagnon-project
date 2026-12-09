@@ -9,13 +9,13 @@ describe('PublicPage', () => {
   it('présente l’entreprise, son adresse et le document', () => {
     render(
       <PublicPage>
-        <PublicHeader name="Atelier Mbeboura" address="12 rue des Forges, 69007 Lyon" subtitle="Devis D-114 · Salle de bain" />
+        <PublicHeader name="Atelier Mbeboura" address="12 rue des Forges, 69007 Lyon" subtitle="Devis D-114 - Salle de bain" />
       </PublicPage>,
     )
     expect(screen.getByRole('main')).toBeTruthy()
     expect(screen.getByText('Atelier Mbeboura')).toBeTruthy()
     expect(screen.getByText('12 rue des Forges, 69007 Lyon')).toBeTruthy()
-    expect(screen.getByText('Devis D-114 · Salle de bain')).toBeTruthy()
+    expect(screen.getByText('Devis D-114 - Salle de bain')).toBeTruthy()
   })
 
   it('annonce la réussite par un titre de premier niveau', () => {

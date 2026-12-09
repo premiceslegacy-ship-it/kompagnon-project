@@ -60,7 +60,7 @@ export function slotColor(p: Pick<GlobalPlanning, 'chantier_id' | 'chantier_colo
 
 /** Libellé d'un créneau : chantier, type d'événement ou entretien. */
 export function slotWhere(p: GlobalPlanning): string {
-  if (p.source === 'maintenance') return `Entretien · ${p.chantier_title}`
+  if (p.source === 'maintenance') return `Entretien - ${p.chantier_title}`
   if (p.chantier_id) return p.chantier_title
   return p.title || EVENT_TYPE_LABELS[p.event_type] || 'Événement'
 }

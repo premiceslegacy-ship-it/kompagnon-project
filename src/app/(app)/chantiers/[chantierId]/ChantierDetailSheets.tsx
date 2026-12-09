@@ -64,7 +64,7 @@ export function DetailsSheet({ q, onClose }: { q: ChantierDetailState; onClose: 
           <option value="">Aucun devis</option>
           {q.linkableQuotes.map(quote => (
             <option key={quote.id} value={quote.id}>
-              {quote.number ? `${quote.number} · ` : ''}{quote.title ?? 'Sans titre'}{quote.client_name ? ` (${quote.client_name})` : ''}
+              {quote.number ? `${quote.number} - ` : ''}{quote.title ?? 'Sans titre'}{quote.client_name ? ` (${quote.client_name})` : ''}
             </option>
           ))}
         </Field>
@@ -137,7 +137,7 @@ export function BillSheet({ q, onClose }: { q: ChantierDetailState; onClose: () 
           {periodic && q.canCreateInvoice && (
             <ListRow
               title={q.billingGenerating ? 'Génération…' : 'Facture de période'}
-              description={`${q.billingAmount}${NB}€ HT · prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
+              description={`${q.billingAmount}${NB}€ HT - prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
               disabled={q.billingGenerating}
               onClick={q.handleGeneratePeriodInvoice}
             />

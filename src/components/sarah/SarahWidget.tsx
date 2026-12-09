@@ -12,7 +12,7 @@ import {
 import type { NotificationsSummary } from '@/lib/data/queries/notifications'
 import { useSarahVoice } from './useSarahVoice'
 import type { VoiceLiveState, VoiceLiveError } from './useSarahVoice'
-import { Avatar } from '@/components/ui/Avatar'
+import { RevealText, SarahIntro, SarahOrb, ThinkingBlock } from './SarahCockpit'
 import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { SarahLegacyChrome } from './SarahLegacyChrome'
@@ -624,10 +624,10 @@ function Bubble({ msg, onConfirm, onReject, presentation }: {
   }
   return (
     <div className={`${styles.messageRow}${isUser ? ` ${styles.userMessageRow}` : ''}`} data-sarah-proposal-id={msg.action?.proposalId}>
-      {!isUser && <Avatar name="Sarah" size={26} />}
+      {!isUser && <SarahOrb size={28} />}
       <div className={`${styles.messageColumn}${isUser ? ` ${styles.userMessageColumn}` : ''}`}>
         <div className={`${styles.messageBubble} ${isUser ? styles.userMessageBubble : styles.sarahMessageBubble}`}>
-          <p className={styles.messageText}>{msg.content}</p>
+          {isUser ? <p className={styles.messageText}>{msg.content}</p> : <RevealText id={msg.id} text={msg.content} createdAt={msg.timestamp} className={styles.messageText} />}
           {msg.action && (
             <ActionCard
               action={msg.action}
@@ -666,15 +666,7 @@ function TypingDots({ presentation }: { presentation: 'app' | 'legacy' }) {
       </div>
     )
   }
-  return (
-    <div className={styles.messageRow} role="status" aria-label="Sarah prépare une réponse">
-      <Avatar name="Sarah" size={26} />
-      <div className={styles.typingDots}>
-        <span>Sarah prépare une réponse</span>
-        {[0, 1, 2].map(index => <span key={index} className={styles.typingDot} />)}
-      </div>
-    </div>
-  )
+  return <ThinkingBlock />
 }
 
 
@@ -884,7 +876,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
               <p className="text-sm font-medium">{status}</p>
               {isActive && (
                 <p className="text-xs opacity-50 mt-1 tabular-nums">
-                  {formatTimer(elapsedSeconds)}{remainingMinutes !== null && ` · ${remainingMinutes} min restantes`}
+                  {formatTimer(elapsedSeconds)}{remainingMinutes !== null && ` - ${remainingMinutes} min restantes`}
                 </p>
               )}
               {!isActive && !error && <p className="text-xs opacity-50 mt-1">Conversation vocale en direct</p>}
@@ -948,7 +940,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
 
   return (
     <section className={styles.voiceScreen} aria-label="Conversation vocale">
-      <Avatar name="Sarah" size={88} />
+      <SarahOrb size={96} state={useDictationFallback ? (isDictationRecording ? 'listening' : 'idle') : isActive && !isMuted ? 'listening' : 'idle'} />
       <div>
         <p className={styles.voiceStatus}>
           {useDictationFallback
@@ -959,7 +951,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
           {useDictationFallback
             ? 'Sarah te répond par écrit.'
             : isActive && remainingMinutes !== null
-              ? `${formatTimer(elapsedSeconds)} · ${remainingMinutes} min restantes`
+              ? `${formatTimer(elapsedSeconds)} - ${remainingMinutes} min restantes`
               : isActive
                 ? formatTimer(elapsedSeconds)
                 : !error
@@ -1496,10 +1488,10 @@ function PanelContent({
         ) : (
           <>
             <header className={styles.appHeader}>
-              <Avatar name="Sarah" size={36} />
+              <SarahOrb size={40} state={loading ? 'thinking' : 'idle'} />
               <div className={styles.appHeaderCopy}>
-                <p className={styles.appHeaderName}>{pageCtx.label}</p>
-                {loading && <span className={styles.appHeaderContext}>Sarah prépare une réponse</span>}
+                <p className={styles.appHeaderName}>Sarah</p>
+                <span className={styles.appHeaderContext} data-thinking={loading || undefined}>{loading ? 'Sarah prépare une réponse' : pageCtx.label}</span>
               </div>
               <Button
                 variant="text"
@@ -1516,6 +1508,7 @@ function PanelContent({
             </header>
 
             <div className={styles.messages} role="log" aria-label="Conversation avec Sarah" aria-live="polite">
+              {messages.length <= 1 && !loading && <SarahIntro context={pageCtx.label} />}
               {messages.map(message => (
                 <Bubble
                   key={message.id}
@@ -1638,7 +1631,7 @@ function PanelContent({
                   <span>Envoyer</span>
                 </Button>
               </div>
-              <p className={styles.keyboardHint}>Entrée pour envoyer · Maj+Entrée pour un saut de ligne</p>
+              <p className={styles.keyboardHint}>Entrée pour envoyer - Maj+Entrée pour un saut de ligne</p>
             </div>
           </>
         )}
@@ -1810,7 +1803,7 @@ function PanelContent({
                 </button>
               </div>
             </div>
-            <p className="text-[10px] text-center mt-1.5 opacity-35 hidden sm:block select-none">Entrée pour envoyer · Maj+Entrée pour saut de ligne</p>
+            <p className="text-[10px] text-center mt-1.5 opacity-35 hidden sm:block select-none">Entrée pour envoyer - Maj+Entrée pour saut de ligne</p>
           </div>
         </>
       )}

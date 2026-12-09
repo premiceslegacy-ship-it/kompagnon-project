@@ -101,7 +101,7 @@ export function InvoiceLineSheet({ q, itemId, onClose, onSaveToCatalog }: { q: Q
 
           {hasMargin && !isEquipment && (
             <p className={`${styles.hint} ${margin >= 0 ? styles.up : styles.down}`} style={{ marginTop: -8 }}>
-              Marge sur cette ligne : {marginPct}&nbsp;% · {fmt(margin)}
+              Marge sur cette ligne : {marginPct}&nbsp;% - {fmt(margin)}
             </p>
           )}
           {!isFree && !isEquipment && unitCost > 0 && <p className={styles.hint} style={{ marginTop: -8 }}>Coût de revient : {fmt(unitCost)}</p>}
@@ -312,7 +312,7 @@ export function QuoteImportSheet({ q }: { q: Q }) {
               <ListRow
                 key={quote.id}
                 title={quote.title ?? 'Sans titre'}
-                description={`${clientName} · ${quote.number ?? '/'} · ${count} ligne${count !== 1 ? 's' : ''}`}
+                description={`${clientName} - ${quote.number ?? '/'} - ${count} ligne${count !== 1 ? 's' : ''}`}
                 trailing={<span className={styles.amount}>{quote.total_ht != null ? fmt(quote.total_ht) : '/'} HT</span>}
                 onClick={() => q.handleImportQuote(quote)}
               />
@@ -342,7 +342,7 @@ export function InvoiceCatalogSheet({ q }: { q: Q }) {
           <ListGroup title={labels.material.plural}>
             {q.filteredMaterials.map(m => (
               <ListRow key={m.id} title={m.name}
-                description={m.category ? `${m.category}${m.unit ? ` · ${m.unit}` : ''}` : (m.unit ?? undefined)}
+                description={m.category ? `${m.category}${m.unit ? ` - ${m.unit}` : ''}` : (m.unit ?? undefined)}
                 trailing={<span className={styles.amount}>{m.sale_price != null ? fmt(m.sale_price) : '-'}</span>}
                 onClick={() => q.addMaterialFromCatalog(m)} />
             ))}
@@ -352,7 +352,7 @@ export function InvoiceCatalogSheet({ q }: { q: Q }) {
           <ListGroup title={labels.laborRate.plural}>
             {q.filteredLabor.map(l => (
               <ListRow key={l.id} title={l.designation}
-                description={`${l.category ? `${l.category} · ` : ''}${l.unit ? `${l.unit} · ` : ''}Ressource interne`}
+                description={`${l.category ? `${l.category} - ` : ''}${l.unit ? `${l.unit} - ` : ''}Ressource interne`}
                 trailing={<span className={styles.amount}>{fmt(getInternalResourceUnitCost(l))}</span>}
                 onClick={() => q.addFromCatalog(l.designation, l.unit, getInternalResourceUnitCost(l), q.defaultVatRate)} />
             ))}
@@ -362,7 +362,7 @@ export function InvoiceCatalogSheet({ q }: { q: Q }) {
           <ListGroup title={labels.bundleTemplate.plural}>
             {q.filteredPrestations.map(p => (
               <ListRow key={p.id} title={p.name}
-                description={`${p.items.length} ligne${p.items.length > 1 ? 's' : ''}${p.category ? ` · ${p.category}` : ''}`}
+                description={`${p.items.length} ligne${p.items.length > 1 ? 's' : ''}${p.category ? ` - ${p.category}` : ''}`}
                 trailing={<span className={styles.amount}>{fmt(p.base_price_ht)}</span>}
                 onClick={() => q.addPrestationToItems(p)} />
             ))}
@@ -472,7 +472,7 @@ export function ScheduleSheet({ q, open, onClose }: { q: Q; open: boolean; onClo
             const locked = paid || partiallyPaid
             const scheduledAmount = q.scheduleLineAmount(s)
             const remainingAmount = s.remaining_amount ?? Math.max(0, scheduledAmount - (s.paid_amount ?? 0))
-            const suffix = paid ? ' · payée' : partiallyPaid ? ' · partiellement payée' : ''
+            const suffix = paid ? ' - payée' : partiallyPaid ? ' - partiellement payée' : ''
             return (
               <ListGroup key={s.id} title={`Échéance ${idx + 1}${suffix}`}
                 action={!locked ? <Button variant="text" size="sm" onClick={() => q.removeScheduleLine(s.id)}>Retirer</Button> : undefined}>

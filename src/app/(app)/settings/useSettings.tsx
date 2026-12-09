@@ -273,7 +273,7 @@ export function useSettings({ initialFullName, initialEmail, members, roles, joi
     function memoryTypeLabel(type: string, metadata?: { chantier_id?: string | null } | null): string {
         if (type === 'chloe_price_correction') return `Prix corrigé par ${AI_NAME}`;
         if (type === 'sarah_memory') return `Retenu par ${AI_NAME}`;
-        if (type === 'marco_memory') return metadata?.chantier_id ? `Retenu par ${AI_NAME} · ce chantier` : `Retenu par ${AI_NAME} · tous les chantiers`;
+        if (type === 'marco_memory') return metadata?.chantier_id ? `Retenu par ${AI_NAME} - ce chantier` : `Retenu par ${AI_NAME} - tous les chantiers`;
         if (type === 'quote' || type === 'invoice') return 'Résumé document';
         return type;
     }

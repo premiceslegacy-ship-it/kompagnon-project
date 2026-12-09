@@ -279,7 +279,7 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
                   <ListRow
                     key={i}
                     title={row.client_nom || 'Client à renseigner'}
-                    description={[row.designation, row.quantite ? `× ${row.quantite}` : null, row.tva ? `TVA ${row.tva} %` : null, row.statut].filter(Boolean).join(' · ')}
+                    description={[row.designation, row.quantite ? `× ${row.quantite}` : null, row.tva ? `TVA ${row.tva} %` : null, row.statut].filter(Boolean).join(' - ')}
                     trailing={<span className={styles.fieldValue}>{row.prix_unitaire_ht} €</span>}
                   />
                 ))}

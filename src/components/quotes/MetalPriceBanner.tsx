@@ -30,7 +30,7 @@ export default function MetalPriceBanner({ grids, onGridSelect }: Props) {
           description="Vos prix fournisseur HT servent de référence. Les tarifs de devis sont arrondis au centime. Les quantités en tonnes se saisissent manuellement, avec trois décimales maximum."
         >
           {manualGrids.map(grid => {
-            const description = `${METAL_LABELS[grid.metal_code]} · ${formatter.format(grid.manual_price_eur_kg!)} €/${grid.unit} · prix manuel`
+            const description = `${METAL_LABELS[grid.metal_code]} - ${formatter.format(grid.manual_price_eur_kg!)} €/${grid.unit} - prix manuel`
             return onGridSelect ? (
               <ListRow
                 key={grid.id}

@@ -471,7 +471,7 @@ export default function MonEspaceDashboardClient({
               index > 0 && planning.travel_from_prev_min != null ? `environ ${fmtMin(planning.travel_from_prev_min)} depuis le passage précédent` : null,
               arrivedAt ? `sur site depuis ${arrivedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : null,
               planning.notes,
-            ].filter(Boolean).join(' · ')
+            ].filter(Boolean).join(' - ')
             const action = arrivedAt ? (
               <Button size="sm" variant="secondary" loading={quickSavingId === planning.id} onClick={() => handleRouteDeparture(planning)}>
                 Départ et pointer
@@ -500,7 +500,7 @@ export default function MonEspaceDashboardClient({
               task.chantier_title,
               task.due_date ? `échéance ${fmtDate(task.due_date)}${task.is_overdue ? ', en retard' : ''}` : null,
               task.status === 'en_cours' ? 'en cours' : null,
-            ].filter(Boolean).join(' · ')}
+            ].filter(Boolean).join(' - ')}
             onClick={() => setOpenTask(task)}
             trailing={task.status === 'a_faire' ? (
               <Button size="sm" variant="secondary" loading={taskLoadingId === `${task.id}:en_cours`} disabled={!!taskLoadingId} onClick={() => handleTaskStatus(task, 'en_cours')}>Démarrer</Button>
@@ -531,7 +531,7 @@ export default function MonEspaceDashboardClient({
             key={p.id}
             leading={<span className="inline-block w-12 text-sous-titre font-atelier-medium text-encre-2 tabular-nums">{index === 0 ? (date === today ? 'Auj.' : shortDay(date)) : ''}</span>}
             title={p.label || p.chantier_title}
-            description={[p.label ? p.chantier_title : null, timeRange(p), planningAddress(p), p.notes].filter(Boolean).join(' · ')}
+            description={[p.label ? p.chantier_title : null, timeRange(p), planningAddress(p), p.notes].filter(Boolean).join(' - ')}
             onClick={() => setOpenSlot(p)}
             trailing={p.pointage_id ? <StatusPill status="success">Pointé</StatusPill> : <StatusPill status="neutral">Prévu</StatusPill>}
           />
@@ -562,7 +562,7 @@ export default function MonEspaceDashboardClient({
                 iv.date_intervention === today ? 'Aujourd’hui' : longDay(iv.date_intervention),
                 iv.start_time ? iv.start_time.slice(0, 5) : null,
                 iv.duration_hours ? `${iv.duration_hours}h` : null,
-              ].filter(Boolean).join(' · ')}
+              ].filter(Boolean).join(' - ')}
               trailing={
                 <StatusPill status={iv.statut === 'réalisée' ? 'success' : iv.statut === 'planifiée' ? 'wait' : 'neutral'}>
                   {iv.statut === 'planifiée' ? 'Planifiée' : iv.statut === 'réalisée' ? 'Réalisée' : 'Annulée'}
@@ -579,7 +579,7 @@ export default function MonEspaceDashboardClient({
         const rows = pointagesByDay[date]
         const dayTotal = rows.reduce((s, p) => s + p.hours, 0)
         return (
-          <ListGroup key={date} title={`${longDay(date)} · ${fmtHours(dayTotal)}`}>
+          <ListGroup key={date} title={`${longDay(date)} - ${fmtHours(dayTotal)}`}>
             {rows.map(p => (
               <ListRow
                 key={p.id}
@@ -689,7 +689,7 @@ export default function MonEspaceDashboardClient({
             description="Prévenez votre responsable : ces créneaux restent à traiter."
           >
             {absenceConflicts.map(slot => (
-              <ListRow key={slot.id} title={slot.chantier_title} description={`${fmtDate(slot.planned_date)}${slot.start_time ? ` · ${slot.start_time.slice(0, 5)}` : ''}`} />
+              <ListRow key={slot.id} title={slot.chantier_title} description={`${fmtDate(slot.planned_date)}${slot.start_time ? ` - ${slot.start_time.slice(0, 5)}` : ''}`} />
             ))}
           </ListGroup>
         ) : (
@@ -721,7 +721,7 @@ export default function MonEspaceDashboardClient({
         {openSlot && (
           <>
             <ListGroup>
-              <ListRow title={openSlot.chantier_title} description={[longDay(openSlot.planned_date), timeRange(openSlot), openSlotAddress, openSlot.notes].filter(Boolean).join(' · ')} />
+              <ListRow title={openSlot.chantier_title} description={[longDay(openSlot.planned_date), timeRange(openSlot), openSlotAddress, openSlot.notes].filter(Boolean).join(' - ')} />
               {openSlotMaps && <ListRow title="Itinéraire" description="Ouvre la carte dans un nouvel onglet" href={openSlotMaps} target="_blank" rel="noopener noreferrer" />}
             </ListGroup>
             <ListGroup>

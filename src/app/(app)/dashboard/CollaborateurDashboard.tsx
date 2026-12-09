@@ -86,7 +86,7 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
                       <span className={styles.mid}>
                         <span className={styles.rowTitle}>{slot.chantier_title}</span>
                         <span className={styles.rowSub}>
-                          {[slot.end_time ? `Jusqu'à ${fmtTime(slot.end_time)}` : null, slot.chantier_address, slot.notes].filter(Boolean).join(' · ') || 'Voir le chantier'}
+                          {[slot.end_time ? `Jusqu'à ${fmtTime(slot.end_time)}` : null, slot.chantier_address, slot.notes].filter(Boolean).join(' - ') || 'Voir le chantier'}
                         </span>
                       </span>
                     </Link>
@@ -108,7 +108,7 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
                       <Link href={`/chantiers/${task.chantier_id}`} className={styles.mid} style={{ color: 'inherit', textDecoration: 'none' }}>
                         <span className={styles.rowTitle}>{task.title}</span>
                         <span className={styles.rowSub}>
-                          {[task.chantier_title, task.due_date ? `pour le ${fmtDate(task.due_date)}` : null].filter(Boolean).join(' · ')}
+                          {[task.chantier_title, task.due_date ? `pour le ${fmtDate(task.due_date)}` : null].filter(Boolean).join(' - ')}
                         </span>
                       </Link>
                       <StatusPill status={task.is_overdue ? 'danger' : task.status === 'en_cours' ? 'wait' : 'neutral'}>

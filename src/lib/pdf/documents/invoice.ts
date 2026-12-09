@@ -91,7 +91,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
     ...(invoice.issue_date ? [{ label: 'Date', value: fmtLongDate(invoice.issue_date) }] : []),
     ...(invoice.preceding_invoice_ref ? [{
       label: 'Facture corrigée',
-      value: `N° ${invoice.preceding_invoice_ref}${invoice.preceding_invoice_date ? ` · ${fmtDate(invoice.preceding_invoice_date)}` : ''}`,
+      value: `N° ${invoice.preceding_invoice_ref}${invoice.preceding_invoice_date ? ` - ${fmtDate(invoice.preceding_invoice_date)}` : ''}`,
     }] : []),
     ...(invoice.due_date ? [{ label: 'À régler avant le', value: fmtLongDate(invoice.due_date) }] : []),
     ...(invoice.title ? [{ label: 'Objet', value: invoice.title }] : invoice.quote_number ? [{ label: 'Devis', value: invoice.quote_number }] : []),
@@ -108,7 +108,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
         ? [
             invClient.address_line1,
             [invClient.postal_code, invClient.city].filter(Boolean).join(' ') || null,
-            [invClient.email, invClient.phone].filter(Boolean).join(' · ') || null,
+            [invClient.email, invClient.phone].filter(Boolean).join(' - ') || null,
             invClient.siret ? `SIRET ${invClient.siret}` : (invClient.siren ? `SIREN ${invClient.siren}` : null),
             invClient.vat_number ? `TVA ${invClient.vat_number}` : null,
           ].filter((l): l is string => !!l).map(pdfText)
@@ -122,7 +122,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
   if (isSituation) {
     const lines: string[] = []
     if (invoice.quote_id) {
-      lines.push(`Avancement cumulé : ${invoice.cumulative_pct ?? 0} %${invoice.quote_number ? ` · sur devis n° ${invoice.quote_number}` : ''}`)
+      lines.push(`Avancement cumulé : ${invoice.cumulative_pct ?? 0} %${invoice.quote_number ? ` - sur devis n° ${invoice.quote_number}` : ''}`)
     }
     if (invoice.period_from && invoice.period_to) {
       lines.push(`Période d'exécution : du ${new Date(invoice.period_from).toLocaleDateString('fr-FR')} au ${new Date(invoice.period_to).toLocaleDateString('fr-FR')}`)
@@ -131,7 +131,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
     if ((invoice.retention_pct ?? 0) > 0) {
       lines.push(`Retenue de garantie : ${invoice.retention_pct} % (${fmt(invoice.retention_amount ?? 0, currency)})`)
     }
-    if (lines.length) drawNote(doc, invoiceTypeLabel, lines.join(' · '), 9)
+    if (lines.length) drawNote(doc, invoiceTypeLabel, lines.join(' - '), 9)
   }
   if (invoice.notes_client && !isSituation) drawNote(doc, null, invoice.notes_client, 9)
 
@@ -151,7 +151,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
     const parts = splitItemDescription(item.description)
     const dimDetail = formatDimDetail(item)
     const details = [
-      ...(parts.details.length ? [`Comprend : ${parts.details.join(' · ')}`] : []),
+      ...(parts.details.length ? [`Comprend : ${parts.details.join(' - ')}`] : []),
       ...(dimDetail ? [dimDetail] : []),
     ]
     const quantity = item.quantity == null ? '' : `${item.quantity}${item.unit ? ` ${pdfText(item.unit)}` : ''}`
@@ -219,7 +219,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
   if (invoice.payment_conditions) paragraphs.push({ text: invoice.payment_conditions })
   else if (organization.payment_terms_days) paragraphs.push({ text: `Règlement à ${organization.payment_terms_days} jours à compter de la date de facturation.` })
   if (organization.iban) {
-    paragraphs.push({ text: `Virement · IBAN ${organization.iban}${organization.bic ? ` · BIC ${organization.bic}` : ''}${organization.bank_name ? ` · ${organization.bank_name}` : ''}`, gapBefore: paragraphs.length ? 4.5 : 0 })
+    paragraphs.push({ text: `Virement - IBAN ${organization.iban}${organization.bic ? ` - BIC ${organization.bic}` : ''}${organization.bank_name ? ` - ${organization.bank_name}` : ''}`, gapBefore: paragraphs.length ? 4.5 : 0 })
   }
   if (invoice.number) paragraphs.push({ text: `Référence à rappeler : ${invoice.number}`, gapBefore: paragraphs.length ? 3 : 0 })
   if (organization.late_penalty_rate) {

@@ -51,7 +51,7 @@ function PhotoSheet({ q, photoId, onClose, onDelete }: {
 
   return (
     <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Photo" confirmLabel="Enregistrer" confirmLoading={saving} onConfirm={save}
-      description={`Par ${photo.uploaded_by_name}${photo.taken_at ? ` · ${new Date(photo.taken_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}`}>
+      description={`Par ${photo.uploaded_by_name}${photo.taken_at ? ` - ${new Date(photo.taken_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}`}>
       <div className={styles.stack}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={fiche.photoView} src={photo.url ?? ''} alt={photo.caption ?? 'Photo du chantier'} />

@@ -32,7 +32,7 @@ export function MaterialCard({
     : undefined
 
   return (
-    <ListGroup title={`${material.name} · ${kindLabel}`} headingLevel={3} description={computed}>
+    <ListGroup title={`${material.name} - ${kindLabel}`} headingLevel={3} description={computed}>
       {dimensionMode !== 'none' ? (
         <>
           <li className="border-b border-trait">

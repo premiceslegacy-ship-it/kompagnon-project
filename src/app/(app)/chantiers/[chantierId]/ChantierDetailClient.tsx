@@ -49,7 +49,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
   const linkedQuote = q.linkedQuote
   const hasAddress = Boolean(c.address_line1 || c.city)
   const contactTitle = q.contactName || 'Personne référente'
-  const contactDescription = [q.contactPhone, q.contactEmail].filter(Boolean).join(' · ') || (q.canEditChantier ? 'Ajouter un contact' : 'Aucun contact')
+  const contactDescription = [q.contactPhone, q.contactEmail].filter(Boolean).join(' - ') || (q.canEditChantier ? 'Ajouter un contact' : 'Aucun contact')
 
   const menuItems: MenuItem[] = [
     { label: 'Rapport PDF', onSelect: () => setOverlay('report') },
@@ -72,7 +72,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
 
         <header className={`${screen.header} ${fiche.header}`}>
           <div className={fiche.headerText}>
-            <p className={screen.kicker}>{[clientName, c.city].filter(Boolean).join(' · ') || 'Chantier'}</p>
+            <p className={screen.kicker}>{[clientName, c.city].filter(Boolean).join(' - ') || 'Chantier'}</p>
             <h1 className={screen.title}>{c.title}</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -95,7 +95,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                 <div className={fiche.next}>
                   <p className={fiche.nextLabel}>
                     {nextTask ? 'Prochaine étape' : q.taches.length ? 'Travaux terminés' : 'Aucune tâche'}
-                    {' · '}
+                    {' - '}
                     <StatusPill status={pill.status}>{pill.label}</StatusPill>
                   </p>
                   <p className={fiche.nextTitle}>{nextTask ? nextTask.title : q.taches.length ? 'Toutes les tâches sont faites' : 'Ajoutez les premières tâches'}</p>
@@ -147,7 +147,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
               )}
               <ListRow
                 title="Détails du chantier"
-                description={`${dates}${linkedQuote ? ` · devis ${linkedQuote.number ?? ''}` : ''}`}
+                description={`${dates}${linkedQuote ? ` - devis ${linkedQuote.number ?? ''}` : ''}`}
                 onClick={() => setOverlay('details')}
               />
             </ListGroup>
