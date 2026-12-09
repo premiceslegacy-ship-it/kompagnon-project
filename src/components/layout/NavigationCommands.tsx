@@ -1,6 +1,7 @@
 'use client'
 // @atelier-migrated
 
+import { SarahOrb } from '@/components/sarah/SarahCockpit'
 import {
   AlertCircle,
   Bell,
@@ -446,17 +447,16 @@ function SarahCommand() {
   const commands = useCommands()
   if (!commands.model.canUseAssistant) return null
   return (
-    <Button
+    <button
       type="button"
-      variant="text"
-      size="md"
-      className={styles.createTrigger}
+      className={styles.sarahTrigger}
       aria-haspopup="dialog"
+      title="Demander à Sarah"
       onClick={() => window.dispatchEvent(new CustomEvent('sarah-open'))}
     >
-      <MessageCircle size={19} aria-hidden="true" />
+      <SarahOrb size={28} />
       <span>Sarah</span>
-    </Button>
+    </button>
   )
 }
 

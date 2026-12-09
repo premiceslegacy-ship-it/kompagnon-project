@@ -12,7 +12,7 @@ import { SearchField } from '@/components/ui/SearchField'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatCurrency } from '@/components/shared'
 import { CreateChoiceSheet, NewChantierSheet } from './ChantierSheets'
-import { STATUS_FILTERS, chantierProgress, fmtHours, fmtShortDate, recurrenceLabel, statusPill } from './chantiersModel'
+import { STATUS_FILTERS, chantierProgress, fmtDateRange, fmtHours, fmtShortDate, recurrenceLabel, statusPill } from './chantiersModel'
 import type { Chantier } from '@/lib/data/queries/chantiers'
 import { useChantiers, type ChantiersProps } from './useChantiers'
 import screen from '@/components/layout/Screen.module.css'
@@ -108,7 +108,7 @@ export default function ChantiersClient(props: ChantiersProps) {
                 const pill = statusPill(c.status)
                 const rec = recurrenceLabel(c.recurrence)
                 const place = [c.client?.company_name, c.city].filter(Boolean).join(' - ')
-                const dates = c.start_date || c.estimated_end_date ? `${fmtShortDate(c.start_date)} → ${fmtShortDate(c.estimated_end_date)}` : ''
+                const dates = fmtDateRange(c.start_date, c.estimated_end_date)
                 return (
                   <ListRow
                     key={c.id}

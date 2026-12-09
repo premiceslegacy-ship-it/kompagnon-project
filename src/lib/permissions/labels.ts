@@ -106,7 +106,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'reports.view': 'Voir les rapports',
 
   // ─── IA ───────────────────────────────────────────────────────────────────
-  'ai.sarah':   'Sarah — widget secrétaire IA (chatbot texte + vocal ElevenLabs)',
+  'ai.sarah':   'Sarah - widget secrétaire IA (chatbot texte + vocal ElevenLabs)',
   'ai.manage':  'IA de pilotage (analyse devis, planning IA, imports documents, rapports, estimation MO)',
   'ai.terrain': 'IA terrain (assistant chantier, suggestions tâches, OCR tickets, saisie vocale, catalogue)',
 }

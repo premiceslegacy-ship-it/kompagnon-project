@@ -79,7 +79,7 @@ export async function renderRapportKpiPdfWithFonts(data: RapportKpiPdfData, font
     { label: collectedLabel, value: fmt(r?.encaisse ?? ar?.encaisse ?? 0) },
     { label: 'TVA facturée', value: fmt(r?.tvaDue ?? ar?.tvaDue ?? 0) },
     { label: 'Bénéfice estimé', value: fmt(actualMargin), note: `${fmtPct(actualMarginPct)} - avant impôts et charges fixes` },
-    { label: 'Bénéfice prévu sur factures', value: hasProjectedMargin ? fmt(projectedMargin) : '—', note: hasProjectedMargin ? `${fmtPct(projectedMarginPct)} - coûts lignes` : 'aucun coût interne saisi' },
+    { label: 'Bénéfice prévu sur factures', value: hasProjectedMargin ? fmt(projectedMargin) : '-', note: hasProjectedMargin ? `${fmtPct(projectedMarginPct)} - coûts lignes` : 'aucun coût interne saisi' },
     { label: 'Chantiers terminés', value: String(r?.chantiersTermines ?? ar?.chantiersTermines ?? 0) },
     ar
       ? { label: 'Nouveaux clients', value: String(ar.nouveauxClients) }
@@ -116,7 +116,7 @@ export async function renderRapportKpiPdfWithFonts(data: RapportKpiPdfData, font
       cells: [
         { value: pdfText(p.personName) },
         { value: fmtH(p.hours), bold: true },
-        { value: hoursReport.total > 0 ? `${((p.hours / hoursReport.total) * 100).toFixed(0)} %` : '—' },
+        { value: hoursReport.total > 0 ? `${((p.hours / hoursReport.total) * 100).toFixed(0)} %` : '-' },
       ],
     }))
     drawKitTable(doc, cols, rows, { gap, gapTop: 4 })

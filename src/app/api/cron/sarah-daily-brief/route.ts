@@ -116,7 +116,7 @@ export async function GET(req: NextRequest) {
         contextLines.push(`Planning aujourd'hui : ${filteredTodayPlanning.map(s => `${(s.chantier as any)?.title ?? '?'} (${s.label ?? 'intervention'})`).join(', ')}`)
       }
       if (dueTasks?.length) {
-        contextLines.push(`Taches en retard : ${dueTasks.map(t => `"${t.title}" — ${(t.chantier as any)?.title ?? '?'}`).join('; ')}`)
+        contextLines.push(`Taches en retard : ${dueTasks.map(t => `"${t.title}" - ${(t.chantier as any)?.title ?? '?'}`).join('; ')}`)
       }
       if (overdueInvoices?.length) {
         contextLines.push(`Factures impayées : ${overdueInvoices.map(i => `${i.number} (${clientNameFromJoin((i as any).client) ?? '?'}, ${i.total_ttc}€, échue ${i.due_date})`).join('; ')}`)

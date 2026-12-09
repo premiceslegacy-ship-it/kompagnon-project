@@ -56,7 +56,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
   const row = (p: GlobalPlanning) => (
     <ListRow
       key={p.id}
-      leading={<span className={planning.time}>{p.start_time ? p.start_time.slice(0, 5) : '—'}</span>}
+      leading={<span className={planning.time}>{p.start_time ? p.start_time.slice(0, 5) : '-'}</span>}
       title={p.label}
       description={`${slotWhere(p)}${p.member_name || p.equipe_name ? ` - ${p.member_name || p.equipe_name}` : ''}${p.team_size > 1 ? ` - ${p.team_size}${NB}pers.` : ''}`}
       trailing={<StatusPill status={p.arrived_at ? 'success' : 'neutral'}>{p.arrived_at ? 'Sur place' : slotHours(p)}</StatusPill>}

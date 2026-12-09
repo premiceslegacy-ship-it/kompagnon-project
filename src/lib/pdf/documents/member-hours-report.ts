@@ -109,7 +109,7 @@ export async function renderMemberHoursReportPdfWithFonts(data: MemberHoursRepor
   doc.addPage()
 
   drawMeta(doc, [
-    { label: isAppMember ? 'Membre' : 'Intervenant', value: pdfText(memberFullName) || '—' },
+    { label: isAppMember ? 'Membre' : 'Intervenant', value: pdfText(memberFullName) || '-' },
     { label: 'Période', value: isAnnual ? `Année ${annualYear}` : `${fmtDate(periodFrom)} au ${fmtDate(periodTo)}` },
     { label: 'Total pointé', value: fmtHours(totalHours) },
   ])
@@ -130,7 +130,7 @@ export async function renderMemberHoursReportPdfWithFonts(data: MemberHoursRepor
     const rows: KitRow[] = chantierRows.map(row => ({
       cells: [
         { value: pdfText(row.chantier_title) },
-        ...(showRateCol ? [{ value: row.rate != null ? `${row.rate} €/h` : '—' }] : []),
+        ...(showRateCol ? [{ value: row.rate != null ? `${row.rate} €/h` : '-' }] : []),
         { value: fmtHours(row.hours), bold: true },
       ],
     }))
@@ -150,7 +150,7 @@ export async function renderMemberHoursReportPdfWithFonts(data: MemberHoursRepor
       cells: [
         { value: slice.rate != null ? `${slice.rate} € par heure` : 'Sans taux défini' },
         { value: fmtHours(slice.hours) },
-        { value: slice.rate != null ? fmtCurrency(slice.cost) : '—', bold: true },
+        { value: slice.rate != null ? fmtCurrency(slice.cost) : '-', bold: true },
       ],
     }))
     drawKitTable(doc, cols, rows, { gap, gapTop: 4 })

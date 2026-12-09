@@ -110,7 +110,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
             <>
               <ListRow
                 title="Suppression programmée"
-                description={`Votre compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'}. Vous pouvez annuler avant cette date.`}
+                description={`Votre compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}. Vous pouvez annuler avant cette date.`}
               />
               <ListRow
                 title={q.cancelDeletionStatus === 'pending' ? 'Annulation…' : 'Annuler la suppression'}

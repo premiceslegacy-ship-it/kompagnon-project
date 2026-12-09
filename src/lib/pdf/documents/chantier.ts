@@ -90,7 +90,7 @@ export async function renderChantierPdfWithFonts(data: ChantierPdfData, fontByte
   drawParties(
     doc,
     { label: 'Adresse du chantier', name: pdfText(chantier.title), lines: [address, STATUS_LABELS[chantier.status] ?? chantier.status, chantier.client?.company_name ?? null].filter((l): l is string => !!l).map(pdfText) },
-    { label: 'Contact référent', name: pdfText(chantier.contact_name ?? chantier.client?.company_name ?? '—'), lines: contactLines.map(pdfText) },
+    { label: 'Contact référent', name: pdfText(chantier.contact_name ?? chantier.client?.company_name ?? '-'), lines: contactLines.map(pdfText) },
   )
   drawProgress(doc, 'Avancement', donePct)
 

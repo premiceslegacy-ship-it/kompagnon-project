@@ -43,8 +43,11 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
   const nextWho = nextTask ? (nextTask.assignments ?? []).map(a => a.label).join(', ') : ''
   const clientName = c.client?.company_name ?? null
   const team = q.initialChantierEquipes.map(e => e.name).slice(0, 2).join(', ')
-  const dates = q.startDate || q.estimatedEndDate
-    ? `${q.startDate ? new Date(q.startDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'} → ${q.estimatedEndDate ? new Date(q.estimatedEndDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}`
+  const fmtDay = (d: string, year = false) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' as const } : {}) })
+  const dates = q.startDate && q.estimatedEndDate
+    ? `${fmtDay(q.startDate)} → ${fmtDay(q.estimatedEndDate, true)}`
+    : q.startDate ? `Début le ${fmtDay(q.startDate, true)}`
+    : q.estimatedEndDate ? `Jusqu’au ${fmtDay(q.estimatedEndDate, true)}`
     : 'Sans date'
   const linkedQuote = q.linkedQuote
   const hasAddress = Boolean(c.address_line1 || c.city)

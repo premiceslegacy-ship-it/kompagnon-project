@@ -672,7 +672,7 @@ export async function updateMyAssignedTaskStatus(
     })
     sendPushToOrgPermission(orgId, 'chantiers.edit', {
       title: 'Tâche terminée',
-      body: `${actorName} a terminé "${task.title}"${chantierTitle ? ` — ${chantierTitle}` : ''}`,
+      body: `${actorName} a terminé "${task.title}"${chantierTitle ? ` - ${chantierTitle}` : ''}`,
       url: `/chantiers/${task.chantier_id}`,
     }, user.id).catch(() => {})
   }
@@ -899,7 +899,7 @@ export async function createPointage(
   ])
   sendPushToOrgPermission(orgId, 'chantiers.manage_pointages', {
     title: 'Pointage enregistré',
-    body: `${profile?.full_name ?? user.email ?? 'Un membre'} a pointé ${data.hours}h — ${chantier?.title ?? 'Chantier'}`,
+    body: `${profile?.full_name ?? user.email ?? 'Un membre'} a pointé ${data.hours}h - ${chantier?.title ?? 'Chantier'}`,
     url: `/chantiers/${chantierId}`,
   }, user.id).catch(() => {})
 
@@ -2103,7 +2103,7 @@ export async function createChantierPlanning(
   const recipients = await getPlanningRecipientUserIds(orgId, { memberId: data.memberId, equipeId: data.equipeId })
   sendPushToPlanningRecipients(recipients, {
     title: 'Nouveau créneau planifié',
-    body: `${data.label.trim()} — ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
+    body: `${data.label.trim()} - ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
     url: `/mon-espace/dashboard`,
   }, user.id).catch(() => {})
 

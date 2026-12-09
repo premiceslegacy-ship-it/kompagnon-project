@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getCachedUser } from './session-cache'
 import { cache } from 'react'
 
 export type CurrentMembershipContext = {
@@ -13,7 +14,7 @@ export type CurrentMembershipContext = {
 export const getCurrentMembershipContext = cache(async function getCurrentMembershipContext(): Promise<CurrentMembershipContext | null> {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   if (!user) return null
 
   const { data, error } = await supabase
@@ -45,7 +46,7 @@ export const getCurrentMembershipContext = cache(async function getCurrentMember
 export const getUserPermissions = cache(async function getUserPermissions(): Promise<Set<string>> {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   if (!user) return new Set()
 
   const { data: membership } = await supabase

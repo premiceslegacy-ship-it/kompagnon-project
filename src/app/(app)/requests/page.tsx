@@ -42,8 +42,7 @@ export type QuoteRequest = {
 }
 
 async function getQuoteRequests(): Promise<QuoteRequest[]> {
-  const supabase = await createClient()
-  const orgId = await getCurrentOrganizationId()
+  const [supabase, orgId] = await Promise.all([createClient(), getCurrentOrganizationId()])
   if (!orgId) return []
 
   const { data, error } = await supabase

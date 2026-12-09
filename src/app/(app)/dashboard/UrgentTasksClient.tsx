@@ -9,6 +9,8 @@ import { markQuoteAccepted } from '@/lib/data/mutations/reminders'
 import { markInvoicePaid } from '@/lib/data/mutations/invoices'
 import AIReminderModal from '@/components/shared/AIReminderModal'
 import { Avatar } from '@/components/ui/Avatar'
+import { Button } from '@/components/ui/Button'
+import { useNavigationAccess } from '@/components/layout/NavigationAccess'
 import { Hud } from '@/components/ui/Hud'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { Sheet } from '@/components/ui/Sheet'
@@ -107,6 +109,8 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
   quoteAiEnabled: boolean
 }) {
   const router = useRouter()
+  const { model } = useNavigationAccess()
+  const canCreateQuote = model.creations.some(entry => entry.id === 'create-quote')
   const [items, setItems] = useState<UrgentItem[]>(initialItems)
   const [selected, setSelected] = useState<UrgentItem | null>(null)
   const [loading, setLoading] = useState<'paid' | 'accepted' | null>(null)
@@ -202,6 +206,16 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
           <div className={styles.empty}>
             <b>Rien à traiter</b>
             Les échéances, factures en retard et devis sans réponse apparaîtront ici.
+            {canCreateQuote || model.canUseAssistant ? (
+              <div className={styles.emptyActions}>
+                {canCreateQuote ? (
+                  <Button type="button" size="md" onClick={() => go('/finances/quote-editor?returnTo=%2Fdashboard')}>Faire un devis</Button>
+                ) : null}
+                {model.canUseAssistant ? (
+                  <Button type="button" size="md" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent('sarah-open'))}>Le dicter à Sarah</Button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </section>
       ) : null}

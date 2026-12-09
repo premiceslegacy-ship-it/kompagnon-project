@@ -856,7 +856,7 @@ export async function importPrestationTypes(
         item_type: (['material', 'service', 'labor', 'transport', 'free', 'equipment'] as const).includes(line.item_type as PrestationItemType) ? line.item_type as PrestationItemType : 'free',
         material_id: null,
         labor_rate_id: null,
-        designation: line.designation?.trim() || '—',
+        designation: line.designation?.trim() || '-',
         quantity: parseFloat(line.quantity) || 1,
         unit: line.unit?.trim() || 'u',
         unit_price_ht: parseFloat(line.unit_price_ht) || 0,

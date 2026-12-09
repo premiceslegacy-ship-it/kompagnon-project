@@ -132,7 +132,7 @@ export async function renderMaintenanceInterventionPdfWithFonts(data: Maintenanc
     { label: 'Client', name: pdfText(clientName), lines: [clientAddress].filter(Boolean).map(pdfText) },
     {
       label: 'Site',
-      name: pdfText(contract?.site_name ?? chantier?.title ?? contract?.title ?? '—'),
+      name: pdfText(contract?.site_name ?? chantier?.title ?? contract?.title ?? '-'),
       lines: [siteAddress, siteContact, contract?.site_contact_email ?? null].filter((l): l is string => !!l).map(pdfText),
     },
   )

@@ -281,7 +281,7 @@ export async function upsertOperatorSubscription(formData: FormData) {
   const organizationId = organizationIdField
 
   if (!organizationId) {
-    throw new Error('organization_id explicite requis — sélectionnez l’organisation exacte dans le cockpit.')
+    throw new Error('organization_id explicite requis - sélectionnez l’organisation exacte dans le cockpit.')
   }
 
   const { data: existingSubscription, error: existingSubscriptionError } = await operator
@@ -452,7 +452,7 @@ export async function activateOperatorTrial(formData: FormData) {
   const trialTier = TRIAL_TIER
 
   if (!organizationId) {
-    throw new Error('organization_id introuvable pour cette instance — le client doit d\'abord avoir un appel IA synchronisé (ingest) ou être préconfiguré.')
+    throw new Error('organization_id introuvable pour cette instance - le client doit d\'abord avoir un appel IA synchronisé (ingest) ou être préconfiguré.')
   }
 
   const { error } = await operator

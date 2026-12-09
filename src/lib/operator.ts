@@ -60,7 +60,7 @@ export function getOperatorSourceInstance(): string {
 
     if (OPERATOR_NON_CLIENT_HOSTS.has(host)) {
       console.warn(
-        `[operator] OPERATOR_SOURCE_INSTANCE absent et host "${host}" identifié comme non-client — ` +
+        `[operator] OPERATOR_SOURCE_INSTANCE absent et host "${host}" identifié comme non-client - ` +
           'utilisation de "unknown-instance" pour éviter de créer une fiche client erronée dans le cockpit.',
       )
       return 'unknown-instance'
@@ -72,7 +72,7 @@ export function getOperatorSourceInstance(): string {
     // été injecté côté Cloudflare — c'est ce défaut d'injection qui a créé
     // la fiche client erronée à l'origine de ce garde-fou.
     console.warn(
-      `[operator] OPERATOR_SOURCE_INSTANCE absent, fallback sur le domaine "${host}" — ` +
+      `[operator] OPERATOR_SOURCE_INSTANCE absent, fallback sur le domaine "${host}" - ` +
         'vérifier l\'injection des variables Cloudflare pour cette instance.',
     )
     return host

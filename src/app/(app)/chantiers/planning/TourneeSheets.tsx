@@ -154,7 +154,7 @@ export function SiteSheet({ q, slot, onClose }: { q: TourneeState; slot: Tournee
       <Sheet open onOpenChange={o => { if (!o && !confirmDelete) onClose() }} title={slot.chantier_title} description={address || undefined} cancelLabel="Fermer">
         <div className={styles.stack}>
           <ListGroup>
-            <ListRow title="Horaires" description={`${slot.start_time?.slice(0, 5).replace(':', 'h') ?? '—'}${slot.end_time ? ` → ${slot.end_time.slice(0, 5).replace(':', 'h')}` : ''}${slot.duration_min != null ? ` - ${fmtMin(slot.duration_min)}${NB}sur site` : ''}`} />
+            <ListRow title="Horaires" description={`${slot.start_time?.slice(0, 5).replace(':', 'h') ?? '-'}${slot.end_time ? ` → ${slot.end_time.slice(0, 5).replace(':', 'h')}` : ''}${slot.duration_min != null ? ` - ${fmtMin(slot.duration_min)}${NB}sur site` : ''}`} />
             {slot.travel_from_prev_min != null && <ListRow title="Trajet" description={`~${fmtMin(slot.travel_from_prev_min)} depuis le site précédent`} />}
             <ListRow title="Équipe" description={[slot.label, slot.team_size > 1 ? `${slot.team_size}${NB}pers.` : null].filter(Boolean).join(' - ') || 'Non assignée'} />
             {slot.notes && <ListRow title="Notes" description={slot.notes} />}

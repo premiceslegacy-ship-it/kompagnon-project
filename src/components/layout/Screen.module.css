@@ -42,6 +42,8 @@
 }
 
 .ask {
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -70,6 +72,39 @@
 .ask > span {
   flex: 1;
   min-width: 0;
+}
+
+/* Champ Sarah : liseré Apple Intelligence discret, qui s'anime au survol et au focus. */
+@property --ask-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ask::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--ask-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+  opacity: 0.45;
+  transition: opacity 200ms ease;
+}
+
+.ask:hover::before,
+.ask:focus-visible::before {
+  opacity: 1;
+  animation: ask-spin 2.8s linear infinite;
+}
+
+@keyframes ask-spin {
+  to { --ask-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask:hover::before,
+  .ask:focus-visible::before { animation: none; }
 }
 
 .ask kbd {
@@ -565,6 +600,14 @@
   margin-bottom: 4px;
   color: var(--at-encre);
   font-weight: 600;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .summary {

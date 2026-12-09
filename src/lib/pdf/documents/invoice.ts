@@ -103,7 +103,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
     { label: 'De', name: organization.name, lines: organizationPartyLines(organization, { siren: true }) },
     {
       label: 'Pour',
-      name: invClient ? clientDisplayName(invClient) : '—',
+      name: invClient ? clientDisplayName(invClient) : '-',
       lines: invClient
         ? [
             invClient.address_line1,

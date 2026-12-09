@@ -85,7 +85,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
     { label: 'De', name: organization.name, lines: organizationPartyLines(organization) },
     {
       label: 'Pour',
-      name: client ? clientDisplayName(client) : '—',
+      name: client ? clientDisplayName(client) : '-',
       lines: client
         ? [
             client.address_line1,
@@ -132,7 +132,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
       { value: title, details },
       { value: quantity },
       item.price_pending
-        ? { value: '—', color: COLOR.muted }
+        ? { value: '-', color: COLOR.muted }
         : { value: item.unit_price == null ? '' : fmt(item.unit_price, quote.currency) },
     ]
     if (withVat) cells.push({ value: item.price_pending || item.vat_rate == null ? '' : `${item.vat_rate} %` })

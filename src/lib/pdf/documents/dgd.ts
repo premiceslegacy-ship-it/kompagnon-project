@@ -112,7 +112,7 @@ export async function renderDgdPdfWithFonts(data: DgdPdfData, fontBytes: FontByt
       lines: [organization.address_line1, [organization.postal_code, organization.city].filter(Boolean).join(' ') || null, organization.phone, organization.siret ? `SIRET ${organization.siret}` : null]
         .filter((l): l is string => !!l).map(pdfText),
     },
-    { label: "Maître d'ouvrage", name: clientName ?? '—', lines: chantierAddress ? [pdfText(chantierAddress)] : [] },
+    { label: "Maître d'ouvrage", name: clientName ?? '-', lines: chantierAddress ? [pdfText(chantierAddress)] : [] },
   )
   drawNote(doc, 'Marché privé de travaux', `${chantierTitle}${chantierAddress ? `, ${chantierAddress}` : ''}. Décompte établi selon la norme NF P 03-001.`, 12)
 

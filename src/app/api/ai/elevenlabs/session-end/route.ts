@@ -8,7 +8,7 @@ import { getOperatorSourceInstance } from '@/lib/operator'
 
 export const dynamic = 'force-dynamic'
 
-const MAX_SESSION_SECONDS = 15 * 60 // 15 min — plafond de sécurité anti-abus
+const MAX_SESSION_SECONDS = 15 * 60 // 15 min - plafond de sécurité anti-abus
 
 export async function POST(req: NextRequest) {
   try {

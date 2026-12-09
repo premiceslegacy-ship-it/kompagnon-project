@@ -379,8 +379,8 @@ export function formatDimensionLabel(item: Pick<DimensionableCatalogItem, 'base_
   const W = item.base_width_m
   const H = item.base_height_m
 
-  if (mode === 'linear') return L ? `${L} ml` : '—'
-  if (mode === 'area') return L && W ? `${L} × ${W} m` : '—'
-  if (mode === 'volume') return L && W && H ? `${L} × ${W} × ${H} m` : '—'
-  return '—'
+  if (mode === 'linear') return L ? `${L} ml` : '-'
+  if (mode === 'area') return L && W ? `${L} × ${W} m` : '-'
+  if (mode === 'volume') return L && W && H ? `${L} × ${W} × ${H} m` : '-'
+  return '-'
 }

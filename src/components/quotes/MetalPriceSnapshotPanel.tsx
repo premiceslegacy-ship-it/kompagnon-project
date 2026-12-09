@@ -36,7 +36,7 @@ export default function MetalPriceSnapshotPanel({ snapshots }: Props) {
         return (
           <ListRow
             key={s.id}
-            title={s.item_description ?? '—'}
+            title={s.item_description ?? '-'}
             description={`${METAL_LABELS[s.metal_code as MetalCode] ?? s.metal_code} - ${reference} - ${fmtDateHeure(s.price_date)}`}
             trailing={<span className={styles.value}>{fmtEur(s.validated_price)}</span>}
           />

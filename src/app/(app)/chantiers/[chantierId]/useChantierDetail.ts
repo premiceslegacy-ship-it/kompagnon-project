@@ -120,6 +120,8 @@ export function useChantierDetail({
 
   const segments = useMemo(() => visibleSegments(permissions), [permissions])
   const [segment, setSegment] = useState<Segment>('travaux')
+  /** Vue de l'onglet Argent (Bilan, Facturation, Coûts), gardée ici pour que les raccourcis puissent la cibler. */
+  const [argentView, setArgentView] = useState<'bilan' | 'facturation' | 'couts'>('bilan')
   const activeSegment: Segment = segments.some(s => s.value === segment) ? segment : 'travaux'
 
   // Tâches
@@ -970,6 +972,8 @@ export function useChantierDetail({
     segment,
     setSegment,
     activeSegment,
+    argentView,
+    setArgentView,
     newTacheTitle,
     setNewTacheTitle,
     newTacheDue,

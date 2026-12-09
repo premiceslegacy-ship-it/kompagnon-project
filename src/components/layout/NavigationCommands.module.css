@@ -167,6 +167,85 @@
   line-height: 18px;
 }
 
+/* Barre latérale : un nom par ligne, coupé proprement s'il est long. */
+.sidebarCommands .profileName,
+.sidebarCommands .profileOrganization {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sarah : pastille avec son avatar et le halo Apple Intelligence, qui tourne au survol. */
+@property --sarah-nav-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.sarahTrigger {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--at-encre);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.sarahTrigger::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: conic-gradient(from var(--sarah-nav-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+  opacity: 0.9;
+}
+
+.sarahTrigger::after {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--at-carte);
+}
+
+.sarahTrigger:hover::before,
+.sarahTrigger:focus-visible::before {
+  animation: sarah-nav-spin 2.4s linear infinite;
+}
+
+.sarahTrigger:active {
+  transform: scale(0.97);
+}
+
+.sarahTrigger:focus-visible {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 3px;
+}
+
+@keyframes sarah-nav-spin {
+  to { --sarah-nav-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sarahTrigger:hover::before,
+  .sarahTrigger:focus-visible::before { animation: none; }
+  .sarahTrigger { transition: none; }
+}
+
 .sidebarCommands .profileDetails {
   flex-direction: column;
   align-items: flex-start;

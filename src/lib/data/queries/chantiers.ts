@@ -248,6 +248,7 @@ export async function getChantierById(chantierId: string): Promise<ChantierDetai
           contact_name, contact_email, contact_phone,
           recurrence, recurrence_times, recurrence_team_size,
           recurrence_duration_h, recurrence_notes,
+          reception_status, reception_at, reception_notes,
           client:clients(id, company_name, email)
         `)
         .eq('id', chantierId)

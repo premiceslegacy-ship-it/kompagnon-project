@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getCachedUser } from './session-cache'
 import type { MaterialDimensionSchema, MaterialPriceVariant } from '@/lib/catalog-pricing'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -93,7 +94,7 @@ export type PrestationType = {
 
 async function getOrgId(): Promise<string | null> {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   if (!user) return null
   const { data } = await supabase
     .from('memberships')

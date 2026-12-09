@@ -252,7 +252,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
           return (
             <ListGroup
               key={first.member_id ?? first.membership_id}
-              title={first.display_name || '—'}
+              title={first.display_name || '-'}
               description={first.display_sub || undefined}
             >
               {memberGoals.map(g => {

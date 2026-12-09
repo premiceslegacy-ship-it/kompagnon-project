@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
         if (data) {
           const clientName = clientNameFromJoin((data as any).client)
           return NextResponse.json({
-            label: `Devis ${data.reference}${clientName ? ` — ${clientName}` : ''}`,
+            label: `Devis ${data.reference}${clientName ? ` - ${clientName}` : ''}`,
             context: { type: 'quote', id: quoteId, reference: data.reference, status: humanStatus(QUOTE_STATUS_LABELS, data.status), clientName, totalTtc: data.total_ttc },
           })
         }
@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
         if (data) {
           const clientName = clientNameFromJoin((data as any).client)
           return NextResponse.json({
-            label: `Facture ${data.number}${clientName ? ` — ${clientName}` : ''}`,
+            label: `Facture ${data.number}${clientName ? ` - ${clientName}` : ''}`,
             context: { type: 'invoice', id: invoiceId, reference: data.number, status: humanStatus(INVOICE_STATUS_LABELS, data.status), clientName, totalTtc: data.total_ttc },
           })
         }

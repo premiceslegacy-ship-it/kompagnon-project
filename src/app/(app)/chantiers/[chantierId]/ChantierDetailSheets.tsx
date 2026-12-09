@@ -143,7 +143,7 @@ export function BillSheet({ q, onClose }: { q: ChantierDetailState; onClose: () 
             />
           )}
           {q.chantier.quote_id && q.situationsSummary && (
-            <ListRow title="Situations de travaux" description="Voir l’avancement facturé dans l’onglet Argent." onClick={() => { onClose(); q.setSegment('argent') }} />
+            <ListRow title="Situations de travaux" description="Voir l’avancement facturé dans l’onglet Argent." onClick={() => { onClose(); q.setArgentView('facturation'); q.setSegment('argent') }} />
           )}
           <ListRow
             title="Facture libre"

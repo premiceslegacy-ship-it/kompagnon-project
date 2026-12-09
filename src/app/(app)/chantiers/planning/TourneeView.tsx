@@ -18,7 +18,7 @@ import fiche from '../[chantierId]/ChantierFiche.module.css'
 import planning from './Planning.module.css'
 
 const NB = ' '
-const hm = (t: string | null) => (t ? t.slice(0, 5).replace(':', 'h') : '—')
+const hm = (t: string | null) => (t ? t.slice(0, 5).replace(':', 'h') : '-')
 
 export default function TourneeView(props: TourneeProps) {
   const q = useTournee(props)
