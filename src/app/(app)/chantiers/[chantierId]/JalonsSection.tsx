@@ -91,7 +91,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
     setAction('none')
     if (error) { setErr(error); return }
     onUpdated(jalon.id, { status: 'invoiced', invoice_id: invoiceId })
-    if (invoiceId) router.push(`/finances/invoice-editor?${new URLSearchParams({ id: invoiceId, returnTo: `/chantiers/${chantierId}` })}`)
+    if (invoiceId) router.push(`/finances/invoice-editor?${new URLSearchParams({ id: invoiceId, returnTo: `/chantiers/${chantierId}?tab=argent&view=facturation` })}`)
   }
 
   async function remove() {
@@ -154,7 +154,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
               <ListRow title={action === 'invoice' ? 'Génération…' : 'Générer la facture'} onClick={invoice} disabled={action !== 'none'} />
             )}
             {jalon.status === 'invoiced' && jalon.invoice_id && (
-              <ListRow title="Voir la facture" href={`/finances/invoice-editor?${new URLSearchParams({ id: jalon.invoice_id, returnTo: `/chantiers/${chantierId}` })}`} />
+              <ListRow title="Voir la facture" href={`/finances/invoice-editor?${new URLSearchParams({ id: jalon.invoice_id, returnTo: `/chantiers/${chantierId}?tab=argent&view=facturation` })}`} />
             )}
             {!locked && (
               <li className={styles.destructiveRow}>

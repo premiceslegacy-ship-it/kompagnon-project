@@ -787,6 +787,7 @@ export async function sendInvoice(invoiceId: string, options?: { attachContractI
   if (sendingUser) await trackServerEvent(sendingUser.id, 'invoice_sent', { organization_id: orgId })
   revalidatePath('/finances')
   revalidatePath('/finances/recurring')
+  revalidatePath('/dashboard')
   return { error: null, paTransmission }
   } catch (err) {
     console.error('[sendInvoice] send failure:', err)

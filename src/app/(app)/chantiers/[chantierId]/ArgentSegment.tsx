@@ -103,7 +103,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
       {views.length > 0 && (
         <div className={fiche.argentViews}>
           <FilterChips
-            label="Vue de l’argent du chantier"
+            label="Vue de l’argent du chantier, un seul choix"
             options={views}
             value={[view]}
             onChange={next => setView((next.find(v => v !== view) ?? view) as ArgentView)}
@@ -188,13 +188,13 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             <section className={fiche.kpi} aria-label="Reste à facturer">
               <p className={fiche.kpiLabel}>Reste à facturer HT</p>
               <p className={fiche.kpiValue}>{r.budgetHt > 0 ? fmtMoney(leftToInvoice) : '-'}</p>
-              <p className={fiche.kpiSub}>{r.revenueHt > 0 ? `Marge facturée ${fmtPct(r.marginPct)}` : 'Aucune facture émise'}</p>
+              <p className={fiche.kpiSub}>{r.revenueHt !== 0 ? `Marge facturée ${fmtMoney(r.marginEur)}${r.revenueHt > 0 ? ` (${fmtPct(r.marginPct)})` : ''}` : 'Aucune facture émise'}</p>
             </section>
           </div>
 
           {(q.canCreateInvoice || (r.canEditChantier && r.availableToLink.length > 0)) && (
             <div className={fiche.argentActions}>
-              {q.canCreateInvoice && <Button type="button" onClick={() => router.push(`/finances/invoice-editor?chantier=${c.id}&returnTo=${encodeURIComponent(`/chantiers/${c.id}`)}`)}>Créer une facture</Button>}
+              {q.canCreateInvoice && <Button type="button" onClick={() => router.push(`/finances/invoice-editor?chantier=${c.id}&returnTo=${encodeURIComponent(`/chantiers/${c.id}?tab=argent&view=facturation`)}`)}>Créer une facture</Button>}
               {r.canEditChantier && r.availableToLink.length > 0 && <Button type="button" variant="secondary" onClick={() => setLinking(true)}>Rattacher une facture</Button>}
             </div>
           )}
@@ -223,7 +223,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
               summary={q.situationsSummary}
               canCreateSituation={q.canCreateSituation}
               canCreateSolde={q.canCreateSolde}
-              returnTo={`/chantiers/${c.id}`}
+              returnTo={`/chantiers/${c.id}?tab=argent&view=facturation`}
               defaultRetentionPct={c.default_retention_pct ?? 0}
             />
           )}

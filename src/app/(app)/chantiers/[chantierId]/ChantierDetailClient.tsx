@@ -84,7 +84,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
               items={menuItems}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
             />
-            {(q.canEditChantier || q.canCreateInvoice) && (
+            {(q.canCreateInvoice || (c.quote_id && q.situationsSummary && (q.canCreateSituation || q.canCreateSolde))) && (
               <Button size="md" onClick={() => setOverlay('bill')}>Facturer</Button>
             )}
           </div>

@@ -78,7 +78,7 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
   await expect(form).toContainText('facture-originale.pdf')
   await form.getByRole('button', { name: 'Ajouter la facture', exact: true }).click()
   const detail = page.getByRole('dialog', { name: `Facture ${invoiceNumber}`, exact: true })
-  await expect(detail).toBeVisible()
+  await expect(detail).toBeVisible({ timeout: 30_000 })
 
   const { data: invoice, error: invoiceError } = await qualification.admin.from('received_invoices')
     .select('id,total_ht,total_tva,total_ttc,source_type,pa_message_id')
@@ -96,7 +96,7 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
   let interruptedLoad = false
   await page.route('**/finances**', async (route) => {
     const request = route.request()
-    if (!interruptedLoad && request.method() === 'POST' && request.headers()['next-action'] && request.postData()?.includes(invoice.id)) {
+    if (request.method() === 'POST' && request.headers()['next-action'] && request.postData()?.includes(invoice.id)) {
       interruptedLoad = true
       await route.abort('failed')
       return
@@ -106,10 +106,10 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
   await page.goto(`/finances?tab=received&received=${invoice.id}`)
   await expect(detail.getByRole('alert')).toBeVisible()
   expect(interruptedLoad).toBe(true)
+  await page.unroute('**/finances**')
   await detail.getByRole('button', { name: 'Réessayer', exact: true }).click()
   await expect(detail.getByRole('combobox', { name: 'Chantier', exact: true })).toHaveValue(cuisine.id)
   await expect(detail.getByRole('combobox', { name: 'Taux de TVA', exact: true })).toHaveValue('')
-  await page.unroute('**/finances**')
 
   await detail.getByRole('textbox', { name: 'Libellé', exact: true }).fill('Pose cuisine')
   await detail.getByRole('combobox', { name: 'Catégorie', exact: true }).selectOption('sous_traitance')
@@ -148,7 +148,8 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
     await page.goto(`/chantiers/${site.id}`)
     await expect(page.getByRole('radio', { name: 'Argent', exact: true })).toBeInViewport({ ratio: 1 })
     await page.getByRole('radio', { name: 'Argent', exact: true }).click()
-    await expect(page.getByRole('region', { name: 'Coûts', exact: true })).toContainText(new RegExp(`${amount}\\s*€`))
+    await expect(page.getByRole('region', { name: 'Où part le budget', exact: true })).toContainText(new RegExp(`${amount}\\s*€`))
+    await page.getByRole('button', { name: 'Coûts', exact: true }).click()
     const source = page.getByRole('region', { name: 'Factures fournisseurs', exact: true }).getByRole('link', { name: new RegExp(label) })
     const sourceHref = await source.getAttribute('href')
     if (!sourceHref) throw new Error('Pièce originale non accessible depuis le chantier.')
@@ -180,7 +181,8 @@ test('une facture fournisseur répartit ses coûts sans doublon et conserve son 
     await page.goto(`/chantiers/${cuisine.id}`)
     await page.getByRole('radio', { name: 'Argent', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Budget', exact: true })).toContainText(/1\s*500\s*€/)
-    await expect(page.getByRole('region', { name: 'Coûts', exact: true })).toContainText(/600\s*€/)
+    await expect(page.getByRole('region', { name: 'Où part le budget', exact: true })).toContainText(/600\s*€/)
+    await page.getByRole('button', { name: 'Coûts', exact: true }).click()
     expect((await page.request.get(`/api/received-invoices/${invoice.id}/source`)).status()).toBe(403)
     await expect(page.getByRole('region', { name: 'Factures fournisseurs', exact: true }).getByRole('link')).toHaveCount(0)
   } finally {

@@ -30,7 +30,7 @@ export function InvoiceSheet({ q, invoice, onClose }: { q: RentabiliteState; inv
       cancelLabel="Fermer"
     >
       <ListGroup>
-        <ListRow title="Ouvrir la facture" href={`/finances/invoice-editor?id=${invoice.id}&returnTo=${encodeURIComponent(`/chantiers/${q.chantierId}`)}`} />
+        <ListRow title="Ouvrir la facture" href={`/finances/invoice-editor?id=${invoice.id}&returnTo=${encodeURIComponent(`/chantiers/${q.chantierId}?tab=argent&view=facturation`)}`} />
         {fromQuote && <ListRow title="Liée au devis du chantier" description="Une facture émise reste dans le facturé tant que son devis appartient à ce chantier." />}
         {q.canEditChantier && invoice.chantier_id === q.chantierId && !fromQuote && (
           <li className={styles.destructiveRow}>
