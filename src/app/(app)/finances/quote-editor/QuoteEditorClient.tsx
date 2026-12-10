@@ -64,6 +64,18 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
   const line = pickedLine ?? (creating && createdItem ? { sectionId: creating.sectionId, itemId: createdItem._tempId } : null)
   const closeLine = () => { setPickedLine(null); setCreating(null) }
 
+  const addFirstLine = async () => {
+    if (q.sections.length > 0) {
+      setAddSheet(q.sections[0]._tempId)
+      return
+    }
+    const sectionId = await q.handleAddSection()
+    if (!sectionId) return
+    setCreating({ sectionId, known: [] })
+    await q.handleAddFreeItem(sectionId)
+  }
+
+
   const client = q.clients.find(c => c.id === q.clientId) ?? null
   const clientNotes = (client as { internal_notes?: string | null } | null)?.internal_notes ?? null
   const referenceCandidates = q.allQuotes.filter(x => x.client_id === q.clientId && x.id !== q.quoteId)
@@ -73,6 +85,12 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
     ? <>Devis <span className={styles.documentNumber}>{q.initialQuote.number}</span></>
     : q.quoteId ? 'Édition du devis' : 'Nouveau devis'
   const aidActive = q.aidAmount != null && q.aidAmount > 0
+  const showGuidance = q.startChoice === 'done' && (!q.initialQuote || q.initialQuote.status === 'draft')
+  const guideStep = !client ? 'client' : q.visibleItems.length === 0 ? 'work' : 'review'
+  const reviewStepLabel = q.saveStatus === 'error'
+    ? 'Reprendre la sauvegarde'
+    : q.quoteId ? 'Aperçu du PDF' : q.isPending ? 'Enregistrement…' : 'Après les travaux'
+
 
   const points: string[] = []
   if (q.visibleItems.length > 0) {
@@ -132,17 +150,57 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           </div>
         </header>
         <p className={styles.saveState} role="status" data-state={q.saveStatus}>{q.isPending && !saveText ? 'Enregistrement…' : saveText}</p>
+        {showGuidance && (
+          <nav className={styles.guide} aria-label="Étapes du devis">
+            <ol className={styles.guideSteps}>
+              <li>
+                <button type="button" className={styles.guideAction} aria-current={guideStep === 'client' ? 'step' : undefined} onClick={() => setPanel('client')}>
+                  <span className={styles.guideHeading}><span aria-hidden="true">1</span><span>Client</span></span>
+                  <span className={styles.guideState}>{client ? clientDisplayName(client) : 'À choisir'}</span>
+                </button>
+              </li>
+              <li>
+                {q.visibleItems.length === 0 ? (
+                  <button type="button" className={styles.guideAction} aria-current={guideStep === 'work' ? 'step' : undefined} disabled={q.isPending || q.isAddingSection} onClick={() => void addFirstLine()}>
+                    <span className={styles.guideHeading}><span aria-hidden="true">2</span><span>Travaux</span></span>
+                    <span className={styles.guideState}>Ajouter une ligne</span>
+                  </button>
+                ) : (
+                  <a href="#quote-works" className={styles.guideAction} aria-current={guideStep === 'work' ? 'step' : undefined}>
+                    <span className={styles.guideHeading}><span aria-hidden="true">2</span><span>Travaux</span></span>
+                    <span className={styles.guideState}>{q.visibleItems.length} ligne{q.visibleItems.length > 1 ? 's' : ''} - Voir</span>
+                  </a>
+                )}
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className={styles.guideAction}
+                  aria-current={guideStep === 'review' ? 'step' : undefined}
+                  disabled={!q.quoteId && q.saveStatus !== 'error'}
+                  onClick={() => q.saveStatus === 'error' ? void q.retryPendingSave() : void q.handlePreviewPdf()}
+                >
+                  <span className={styles.guideHeading}><span aria-hidden="true">3</span><span>Relire</span></span>
+                  <span className={styles.guideState}>{reviewStepLabel}</span>
+                </button>
+              </li>
+            </ol>
+          </nav>
+        )}
         {q.errorMsg && <p className={screen.error} role="alert">{q.errorMsg}</p>}
         {q.recoveryWarning && <p className={screen.error} role="alert">{q.recoveryWarning}</p>}
         {q.saveStatus === 'error' && (
-          <button
-            type="button"
-            className={styles.linkButton}
-            disabled={q.isSending}
-            onClick={() => { void q.retryPendingSave() }}
-          >
-            Réessayer la sauvegarde
-          </button>
+          <>
+            <p className={screen.error} role="alert">La sauvegarde a échoué. Vos modifications restent dans l’éditeur : réessayez avant de quitter.</p>
+            <button
+              type="button"
+              className={styles.linkButton}
+              disabled={q.isSending}
+              onClick={() => { void q.retryPendingSave() }}
+            >
+              Réessayer la sauvegarde
+            </button>
+          </>
         )}
 
         {q.variants.length > 0 && (q.variantGroupId || q.variantLabel) && (
@@ -157,7 +215,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                 {variantName(variantCurrent)}
                 <small>
                   {variantIndex >= 0 ? variantIndex + 1 : '?'}/{q.variants.length}
-                  {variantCurrent?.total_ht != null ? ` · ${variantCurrent.total_ht.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}` : ''}
+                  {variantCurrent?.total_ht != null ? ` - ${variantCurrent.total_ht.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}` : ''}
                 </small>
               </span>
               {variantNext ? (
@@ -246,83 +304,80 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
             </>
           )}
 
-          {q.sections.length === 0 && (
+          <section id="quote-works" className={styles.workSections} aria-label="Travaux du devis" tabIndex={-1}>
+            {q.sections.length === 0 && (
+              <ListGroup>
+                <ListRow
+                  title="Ajouter une prestation"
+                  description="Description, quantité et prix"
+                  className={styles.accentRow}
+                  disabled={q.isPending || q.isAddingSection}
+                  onClick={() => void addFirstLine()}
+                />
+              </ListGroup>
+            )}
+
+            {q.sections.map(sec => {
+              const isLoose = sec._tempId === '_unsectioned'
+              const subtotal = sec.items.filter(i => !i.is_internal).reduce((s, i) => s + roundMoney(i.quantity * i.unit_price), 0)
+              return (
+                <ListGroup
+                  key={sec._tempId}
+                  title={isLoose ? undefined : (sec.title || 'Lot sans titre')}
+                  action={isLoose ? undefined : (
+                    <span className={styles.sectionHead}>
+                      <span className={styles.amount}>{fmt(subtotal)}</span>
+                      <button type="button" className={screen.round} aria-label={`Options du lot ${sec.title || ''}`.trim()} onClick={() => setSectionSheet(sec._tempId)}>
+                        <MoreHorizontal size={20} aria-hidden="true" />
+                      </button>
+                    </span>
+                  )}
+                >
+                  {sec.items.length === 0 && <li><p className={styles.notice}>Aucune ligne. Ajoutez une saisie libre ou choisissez dans le catalogue.</p></li>}
+                  {sec.items.map(item => {
+                    const isEquipment = q.isEquipmentLine(item)
+                    const meta = isEquipment ? q.parseEquipmentAmortization(item.description, item.unit_price) : null
+                    const name = (meta?.name ?? item.description.split(/\n\n?Comprend\s*:\s*/i)[0]).trim()
+                    const parts = [
+                      `${item.quantity}${NB}${item.unit} × ${fmt(item.unit_price)}`,
+                      item.price_pending ? 'prix à confirmer' : null,
+                      item.is_estimated ? 'estimé par l’IA' : null,
+                      getItemDimensionMode(item) !== 'none' ? 'dimensions' : null,
+                    ].filter(Boolean)
+                    return (
+                      <ListRow
+                        key={item._tempId}
+                        title={name || 'Ligne sans description'}
+                        description={parts.join(' - ')}
+                        trailing={item.is_internal || isEquipment
+                          ? <StatusPill status="neutral">{isEquipment ? 'Équipement' : 'Interne'}</StatusPill>
+                          : <span className={styles.amount}>{fmt(item.quantity * item.unit_price)}</span>}
+                        onClick={() => setPickedLine({ sectionId: sec._tempId, itemId: item._tempId })}
+                      />
+                    )
+                  })}
+                  <ListRow title="Ajouter une ligne" className={styles.accentRow} onClick={() => setAddSheet(sec._tempId)} />
+                </ListGroup>
+              )
+            })}
+
             <ListGroup>
               <ListRow
-                title="Ajouter une prestation"
-                description="Description, quantité et prix"
+                title="Ajouter une section"
+                description="Un lot, avec son sous-total"
                 className={styles.accentRow}
                 disabled={q.isPending || q.isAddingSection}
-                onClick={async () => {
-                  const sectionId = await q.handleAddSection()
-                  if (!sectionId) return
-                  setCreating({ sectionId, known: [] })
-                  await q.handleAddFreeItem(sectionId)
-                }}
+                onClick={() => void q.handleAddSection()}
+              />
+              <ListRow
+                title="Prestation type"
+                description={`Plusieurs lignes d'un coup, depuis ${q.catalogContext.labelSet.bundleTemplate.plural.toLowerCase()}`}
+                disabled={q.isPending || q.isAddingSection}
+                onClick={() => { q.setPrestationSearch(''); q.setPrestationOpen(true) }}
               />
             </ListGroup>
-          )}
 
-          {q.sections.map(sec => {
-            const isLoose = sec._tempId === '_unsectioned'
-            const subtotal = sec.items.filter(i => !i.is_internal).reduce((s, i) => s + roundMoney(i.quantity * i.unit_price), 0)
-            return (
-              <ListGroup
-                key={sec._tempId}
-                title={isLoose ? undefined : (sec.title || 'Lot sans titre')}
-                action={isLoose ? undefined : (
-                  <span className={styles.sectionHead}>
-                    <span className={styles.amount}>{fmt(subtotal)}</span>
-                    <button type="button" className={screen.round} aria-label={`Options du lot ${sec.title || ''}`.trim()} onClick={() => setSectionSheet(sec._tempId)}>
-                      <MoreHorizontal size={20} aria-hidden="true" />
-                    </button>
-                  </span>
-                )}
-              >
-                {sec.items.length === 0 && <li><p className={styles.notice}>Aucune ligne. Ajoutez une saisie libre ou choisissez dans le catalogue.</p></li>}
-                {sec.items.map(item => {
-                  const isEquipment = q.isEquipmentLine(item)
-                  const meta = isEquipment ? q.parseEquipmentAmortization(item.description, item.unit_price) : null
-                  const name = (meta?.name ?? item.description.split(/\n\n?Comprend\s*:\s*/i)[0]).trim()
-                  const parts = [
-                    `${item.quantity}${NB}${item.unit} × ${fmt(item.unit_price)}`,
-                    item.price_pending ? 'prix à confirmer' : null,
-                    item.is_estimated ? 'estimé par l’IA' : null,
-                    getItemDimensionMode(item) !== 'none' ? 'dimensions' : null,
-                  ].filter(Boolean)
-                  return (
-                    <ListRow
-                      key={item._tempId}
-                      title={name || 'Ligne sans description'}
-                      description={parts.join(' · ')}
-                      trailing={item.is_internal || isEquipment
-                        ? <StatusPill status="neutral">{isEquipment ? 'Équipement' : 'Interne'}</StatusPill>
-                        : <span className={styles.amount}>{fmt(item.quantity * item.unit_price)}</span>}
-                      onClick={() => setPickedLine({ sectionId: sec._tempId, itemId: item._tempId })}
-                    />
-                  )
-                })}
-                <ListRow title="Ajouter une ligne" className={styles.accentRow} onClick={() => setAddSheet(sec._tempId)} />
-              </ListGroup>
-            )
-          })}
-
-          <ListGroup>
-            <ListRow
-              title="Ajouter une section"
-              description="Un lot, avec son sous-total"
-              className={styles.accentRow}
-              disabled={q.isPending || q.isAddingSection}
-              onClick={() => void q.handleAddSection()}
-            />
-            <ListRow
-              title="Prestation type"
-              description={`Plusieurs lignes d'un coup, depuis ${q.catalogContext.labelSet.bundleTemplate.plural.toLowerCase()}`}
-              disabled={q.isPending || q.isAddingSection}
-              onClick={() => { q.setPrestationSearch(''); q.setPrestationOpen(true) }}
-            />
-          </ListGroup>
-
+          </section>
           <ListGroup>
             <ListRow title="Total HT" trailing={<span className={styles.amount}>{fmt(q.totalHt)}</span>} />
             <ListRow title="TVA" trailing={<span className={styles.amount}>{fmt(q.totalTva)}</span>} />

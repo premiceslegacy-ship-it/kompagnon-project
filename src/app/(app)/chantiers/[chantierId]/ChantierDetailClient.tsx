@@ -43,13 +43,16 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
   const nextWho = nextTask ? (nextTask.assignments ?? []).map(a => a.label).join(', ') : ''
   const clientName = c.client?.company_name ?? null
   const team = q.initialChantierEquipes.map(e => e.name).slice(0, 2).join(', ')
-  const dates = q.startDate || q.estimatedEndDate
-    ? `${q.startDate ? new Date(q.startDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'} → ${q.estimatedEndDate ? new Date(q.estimatedEndDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}`
+  const fmtDay = (d: string, year = false) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' as const } : {}) })
+  const dates = q.startDate && q.estimatedEndDate
+    ? `${fmtDay(q.startDate)} → ${fmtDay(q.estimatedEndDate, true)}`
+    : q.startDate ? `Début le ${fmtDay(q.startDate, true)}`
+    : q.estimatedEndDate ? `Jusqu’au ${fmtDay(q.estimatedEndDate, true)}`
     : 'Sans date'
   const linkedQuote = q.linkedQuote
   const hasAddress = Boolean(c.address_line1 || c.city)
   const contactTitle = q.contactName || 'Personne référente'
-  const contactDescription = [q.contactPhone, q.contactEmail].filter(Boolean).join(' · ') || (q.canEditChantier ? 'Ajouter un contact' : 'Aucun contact')
+  const contactDescription = [q.contactPhone, q.contactEmail].filter(Boolean).join(' - ') || (q.canEditChantier ? 'Ajouter un contact' : 'Aucun contact')
 
   const menuItems: MenuItem[] = [
     { label: 'Rapport PDF', onSelect: () => setOverlay('report') },
@@ -72,7 +75,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
 
         <header className={`${screen.header} ${fiche.header}`}>
           <div className={fiche.headerText}>
-            <p className={screen.kicker}>{[clientName, c.city].filter(Boolean).join(' · ') || 'Chantier'}</p>
+            <p className={screen.kicker}>{[clientName, c.city].filter(Boolean).join(' - ') || 'Chantier'}</p>
             <h1 className={screen.title}>{c.title}</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -81,7 +84,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
               items={menuItems}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
             />
-            {(q.canEditChantier || q.canCreateInvoice) && (
+            {(q.canCreateInvoice || (c.quote_id && q.situationsSummary && (q.canCreateSituation || q.canCreateSolde))) && (
               <Button size="md" onClick={() => setOverlay('bill')}>Facturer</Button>
             )}
           </div>
@@ -95,7 +98,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                 <div className={fiche.next}>
                   <p className={fiche.nextLabel}>
                     {nextTask ? 'Prochaine étape' : q.taches.length ? 'Travaux terminés' : 'Aucune tâche'}
-                    {' · '}
+                    {' - '}
                     <StatusPill status={pill.status}>{pill.label}</StatusPill>
                   </p>
                   <p className={fiche.nextTitle}>{nextTask ? nextTask.title : q.taches.length ? 'Toutes les tâches sont faites' : 'Ajoutez les premières tâches'}</p>
@@ -147,7 +150,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
               )}
               <ListRow
                 title="Détails du chantier"
-                description={`${dates}${linkedQuote ? ` · devis ${linkedQuote.number ?? ''}` : ''}`}
+                description={`${dates}${linkedQuote ? ` - devis ${linkedQuote.number ?? ''}` : ''}`}
                 onClick={() => setOverlay('details')}
               />
             </ListGroup>

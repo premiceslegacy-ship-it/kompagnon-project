@@ -30,7 +30,7 @@ describe('relances : jours', () => {
     expect(clampFirstDelay(1)).toBe(3)
     expect(clampFirstDelay(null)).toBe(3)
     expect(clampFirstDelay(10)).toBe(10)
-    expect(senderSummary('Dupont BTP', 'c@d.fr')).toBe('Dupont BTP · c@d.fr')
+    expect(senderSummary('Dupont BTP', 'c@d.fr')).toBe('Dupont BTP - c@d.fr')
     expect(senderSummary('', '')).toBe('Non configuré')
   })
 })

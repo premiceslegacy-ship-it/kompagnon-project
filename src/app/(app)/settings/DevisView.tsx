@@ -67,7 +67,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
                 <ListRow
                   key={grid.id}
                   title={grid.label}
-                  description={[...detail, ...links].join(' · ')}
+                  description={[...detail, ...links].join(' - ')}
                   trailing={<StatusPill status="neutral">{grid.source_type === 'manual' ? 'Prix manuel' : 'À compléter'}</StatusPill>}
                   onClick={() => openGrid(grid)}
                 />
@@ -87,7 +87,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
             <ListRow
               key={clause.id}
               title={clause.title}
-              description={`${clause.category ?? 'Général'} · ${clausePreview(clause.body)}`}
+              description={`${clause.category ?? 'Général'} - ${clausePreview(clause.body)}`}
               onClick={() => setClauseForm(clauseToForm(clause))}
             />
           ))}

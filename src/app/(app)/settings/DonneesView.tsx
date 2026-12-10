@@ -57,7 +57,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
               <ListRow
                 key={memory.id}
                 title={memory.content}
-                description={`${memoryTypeLabel(memory.type, AI_NAME, memory.metadata)} · ${frDate(memory.created_at)}`}
+                description={`${memoryTypeLabel(memory.type, AI_NAME, memory.metadata)} - ${frDate(memory.created_at)}`}
                 onClick={() => setMemory(memory)}
               />
             ))}
@@ -91,7 +91,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
               item.expiresAt ? `disponible jusqu’au ${q.formatExportDate(item.expiresAt)}` : null,
               item.errorMessage,
               ...item.warnings,
-            ].filter(Boolean).join(' · ')
+            ].filter(Boolean).join(' - ')
             return (
               <ListRow
                 key={item.id}
@@ -110,7 +110,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
             <>
               <ListRow
                 title="Suppression programmée"
-                description={`Votre compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'}. Vous pouvez annuler avant cette date.`}
+                description={`Votre compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}. Vous pouvez annuler avant cette date.`}
               />
               <ListRow
                 title={q.cancelDeletionStatus === 'pending' ? 'Annulation…' : 'Annuler la suppression'}
@@ -146,7 +146,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
       <Sheet open={memory !== null} onOpenChange={o => { if (!o) { setMemory(null); setForget(false) } }} title="Souvenir" cancelLabel="Fermer">
         {memory && (
           <div className={local.sheetBody}>
-            <ListGroup description={`${memoryTypeLabel(memory.type, AI_NAME, memory.metadata)} · ${frDate(memory.created_at)}`}>
+            <ListGroup description={`${memoryTypeLabel(memory.type, AI_NAME, memory.metadata)} - ${frDate(memory.created_at)}`}>
               <ListRow title={memory.content} />
             </ListGroup>
             <ListGroup>

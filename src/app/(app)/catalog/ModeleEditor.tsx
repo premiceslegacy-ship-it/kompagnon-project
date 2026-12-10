@@ -79,7 +79,7 @@ export default function ModeleEditor({ editing, ctx, materials, laborRates, onSa
             <b>{fmtMoney(t.price)}</b>
             <small>
               Coût de revient {fmtMoney(t.cost)}
-              {t.marginPct !== null && <> · <StatusPill status={t.marginPct >= 25 ? 'success' : t.marginPct >= 5 ? 'wait' : 'danger'}>Marge {t.marginPct.toFixed(1).replace('.', ',')}{NB}%</StatusPill></>}
+              {t.marginPct !== null && <> - <StatusPill status={t.marginPct >= 25 ? 'success' : t.marginPct >= 5 ? 'wait' : 'danger'}>Marge {t.marginPct.toFixed(1).replace('.', ',')}{NB}%</StatusPill></>}
             </small>
           </div>
 
@@ -103,7 +103,7 @@ export default function ModeleEditor({ editing, ctx, materials, laborRates, onSa
                   <ListRow
                     key={it.tempId}
                     title={lineTitle(it)}
-                    description={`${lineLabels[it.item_type]} · ${parseFloat(it.quantity) || 0}${NB}${it.item_type === 'equipment' ? 'usage' : it.unit} × ${fmtMoney(unitAmount)}`}
+                    description={`${lineLabels[it.item_type]} - ${parseFloat(it.quantity) || 0}${NB}${it.item_type === 'equipment' ? 'usage' : it.unit} × ${fmtMoney(unitAmount)}`}
                     trailing={<span className={styles.trailStack}><span className={styles.amount}>{fmtMoney(lineAmount(it))}</span>{it.is_internal && <StatusPill status="neutral">Interne</StatusPill>}</span>}
                     onClick={() => setLine({ sectionId: s.tempId, item: it, isNew: false })}
                   />

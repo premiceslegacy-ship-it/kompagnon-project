@@ -71,6 +71,14 @@ export function fmtShortDate(d: string | null): string {
   return d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '/'
 }
 
+/** Période lisible : « 09/12/26 → 20/01/27 », « Début le 09/12/26 », « Jusqu’au 20/01/27 » ou vide. */
+export function fmtDateRange(start: string | null, end: string | null): string {
+  if (start && end) return `${fmtShortDate(start)} → ${fmtShortDate(end)}`
+  if (start) return `Début le ${fmtShortDate(start)}`
+  if (end) return `Jusqu’au ${fmtShortDate(end)}`
+  return ''
+}
+
 /** Actions de statut disponibles pour un chantier, selon son statut actuel. */
 export function statusTransitions(status: ChantierStatus): { to: ChantierStatus; label: string }[] {
   const out: { to: ChantierStatus; label: string }[] = []

@@ -40,7 +40,7 @@ function CatalogGroup({ q, type, title, items }: { q: SettingsState; type: Publi
         <ListRow
           key={item.id}
           title={item.name}
-          description={[item.category, item.unit].filter(Boolean).join(' · ') || undefined}
+          description={[item.category, item.unit].filter(Boolean).join(' - ') || undefined}
           trailing={isPublicItemSelected(refs, item.id, type) ? <Tick /> : undefined}
           onClick={() => q.togglePublicCatalogItem(item.id, type)}
         />

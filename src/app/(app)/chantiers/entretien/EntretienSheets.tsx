@@ -71,7 +71,7 @@ export function ContractSheet({ q, clients, quotes }: { q: EntretienState; clien
               <option value="">{!f.client_id ? 'Choisissez d’abord un client' : q.clientQuotes.length === 0 ? 'Aucun devis pour ce client' : 'Aucun devis lié'}</option>
               {q.clientQuotes.map(x => (
                 <option key={x.id} value={x.id}>
-                  {[x.number, x.title].filter(Boolean).join(' · ') || 'Devis'}{x.total_ht != null ? ` · ${fmtMoney(x.total_ht)} HT` : ''}{x.internal_cost_total_ht > 0 ? ` · coût ${fmtMoney(x.internal_cost_total_ht)}` : ''}
+                  {[x.number, x.title].filter(Boolean).join(' - ') || 'Devis'}{x.total_ht != null ? ` - ${fmtMoney(x.total_ht)} HT` : ''}{x.internal_cost_total_ht > 0 ? ` - coût ${fmtMoney(x.internal_cost_total_ht)}` : ''}
                 </option>
               ))}
             </Field>
@@ -347,8 +347,8 @@ export function BudgetSheet({ c, d, open, onClose, materials, laborRates, presta
             ) : (
               <Field type="select" label="Ligne du catalogue" value={draft.catalogId} onChange={e => d.pickCatalogItem(draft.source, e.target.value)}>
                 <option value="">Sélectionner dans le catalogue</option>
-                {draft.source === 'material' && materials.map(item => <option key={item.id} value={item.id}>{item.name}{item.reference ? ` · ${item.reference}` : ''}</option>)}
-                {draft.source === 'labor' && laborRates.map(item => <option key={item.id} value={item.id}>{item.designation}{item.reference ? ` · ${item.reference}` : ''}</option>)}
+                {draft.source === 'material' && materials.map(item => <option key={item.id} value={item.id}>{item.name}{item.reference ? ` - ${item.reference}` : ''}</option>)}
+                {draft.source === 'labor' && laborRates.map(item => <option key={item.id} value={item.id}>{item.designation}{item.reference ? ` - ${item.reference}` : ''}</option>)}
                 {draft.source === 'prestation' && prestationTypes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </Field>
             )}

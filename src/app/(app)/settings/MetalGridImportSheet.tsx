@@ -73,7 +73,7 @@ export default function MetalGridImportSheet({ open, onClose }: { open: boolean;
               <ListRow
                 key={i}
                 title={row.label}
-                description={[row.metal_code, `${row.manual_price_eur_kg} € HT/${row.unit}`, ...gridDetails({ grade: row.grade ?? null, thickness_mm: row.thickness_mm ?? null, format_label: row.format_label ?? null })].join(' · ')}
+                description={[row.metal_code, `${row.manual_price_eur_kg} € HT/${row.unit}`, ...gridDetails({ grade: row.grade ?? null, thickness_mm: row.thickness_mm ?? null, format_label: row.format_label ?? null })].join(' - ')}
               />
             ))}
           </ListGroup>

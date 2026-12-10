@@ -105,7 +105,7 @@ export function HistoriqueClient({ initialDocuments }: { initialDocuments: Doc[]
               <ListRow
                 key={`${doc.type}-${doc.id}`}
                 title={`${doc.type === 'quote' ? 'Devis' : 'Facture'} ${doc.number ?? '/'}`}
-                description={`${doc.title ?? (doc.type === 'quote' ? 'Devis sans titre' : 'Facture sans titre')} · ${shortDate(doc.created_at)}${doc.type === 'quote' && doc.status === 'accepted' && doc.signed_at ? ` · signé le ${shortDate(doc.signed_at)}` : ''}`}
+                description={`${doc.title ?? (doc.type === 'quote' ? 'Devis sans titre' : 'Facture sans titre')} - ${shortDate(doc.created_at)}${doc.type === 'quote' && doc.status === 'accepted' && doc.signed_at ? ` - signé le ${shortDate(doc.signed_at)}` : ''}`}
                 trailing={
                   <span className={styles.trailStack}>
                     <span className={styles.amount}>{doc.total_ttc != null ? money(doc.total_ttc) : '/'}</span>

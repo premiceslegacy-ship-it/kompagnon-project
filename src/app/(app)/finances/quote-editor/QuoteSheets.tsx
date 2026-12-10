@@ -41,7 +41,7 @@ export function ReferenceSheet({ q, open, onClose }: SheetProps) {
           {candidates.map(x => (
             <ListRow
               key={x.id}
-              title={`${x.number ? `${x.number} · ` : ''}${x.title ?? 'Sans titre'}`}
+              title={`${x.number ? `${x.number} - ` : ''}${x.title ?? 'Sans titre'}`}
               trailing={q.parentQuoteId === x.id ? tick : undefined}
               onClick={() => select(x.id)}
             />
@@ -306,7 +306,7 @@ export function SectionSheet({ q, sectionId, onClose }: { q: QuoteEditor; sectio
               <ListRow
                 title="Marge du lot"
                 description={marginPct < 15 ? 'Marge inférieure à 15 %' : undefined}
-                trailing={<span className={`${styles.amount} ${margin >= 0 ? '' : styles.down}`}>{fmt(margin)} · {marginPct.toFixed(0)}&nbsp;%</span>}
+                trailing={<span className={`${styles.amount} ${margin >= 0 ? '' : styles.down}`}>{fmt(margin)} - {marginPct.toFixed(0)}&nbsp;%</span>}
               />
             )}
           </ListGroup>
@@ -383,7 +383,7 @@ export function CatalogSheet({ q }: { q: QuoteEditor }) {
               <ListRow
                 key={mat.id}
                 title={mat.name}
-                description={[mat.category, hasDimensionPricing(mat) ? 'dimensionnel' : null].filter(Boolean).join(' · ') || undefined}
+                description={[mat.category, hasDimensionPricing(mat) ? 'dimensionnel' : null].filter(Boolean).join(' - ') || undefined}
                 trailing={<span className={styles.amount}>{fmt(getCatalogSaleUnitPrice(mat))}&nbsp;/&nbsp;{mat.unit ?? 'u'}</span>}
                 onClick={() => void q.handleCatalogSelect(mat, 'material')}
               />
@@ -424,7 +424,7 @@ export function PrestationSheet({ q }: { q: QuoteEditor }) {
               <ListRow
                 key={p.id}
                 title={p.name}
-                description={[p.category, p.items && p.items.length > 0 ? `${p.items.length} ligne${p.items.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ') || undefined}
+                description={[p.category, p.items && p.items.length > 0 ? `${p.items.length} ligne${p.items.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' - ') || undefined}
                 trailing={<span className={styles.amount}>{fmt(p.base_price_ht)}&nbsp;/&nbsp;{p.unit}</span>}
                 onClick={() => void q.handlePrestationSelect(p)}
               />

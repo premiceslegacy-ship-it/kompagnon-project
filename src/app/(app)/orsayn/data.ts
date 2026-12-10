@@ -463,7 +463,7 @@ export async function getCockpitData(): Promise<CockpitData | null> {
   }
 
   const featureUsageRows = buildUsageAggregate((event) => event.quota_feature ?? event.feature, getUsageFeatureLabel).slice(0, 6)
-  const modelUsageRows = buildUsageAggregate((event) => `${event.provider}:${event.model}`, (event) => `${event.provider} · ${event.model}`).slice(0, 6)
+  const modelUsageRows = buildUsageAggregate((event) => `${event.provider}:${event.model}`, (event) => `${event.provider} - ${event.model}`).slice(0, 6)
   const pricingSignalRows = activeRows.filter((row) => row.monthUsageCostEur > 0).slice().sort((a, b) => b.monthUsageCostEur - a.monthUsageCostEur).slice(0, 6)
 
   const recommendations = activeRows.flatMap((row): CommercialRecommendation[] => {

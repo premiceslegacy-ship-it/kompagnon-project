@@ -63,7 +63,7 @@ export function PrestationCard({
           <ListGroup
             key={line.id}
             headingLevel={3}
-            title={index === 0 ? `${pt.name} · ${line.designation}` : line.designation}
+            title={index === 0 ? `${pt.name} - ${line.designation}` : line.designation}
             description={mode !== 'none' ? `Quantité calculée : ${line.quantity.toFixed(2)} ${AREA_UNITS[mode]}` : undefined}
             action={line.isCustom ? <Button variant="text" size="sm" onClick={() => onLineRemove(line.id)}>Retirer</Button> : undefined}
           >

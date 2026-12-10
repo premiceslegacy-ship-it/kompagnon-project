@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 Contexte métier :
 ${businessPrompt}
 
-Ton rôle ici : rédiger le corps d'un email client soigné, sans HTML, directement utilisable. Pas de ligne d'objet dans ta réponse — seulement le corps du message.
+Ton rôle ici : rédiger le corps d'un email client soigné, sans HTML, directement utilisable. Pas de ligne d'objet dans ta réponse - seulement le corps du message.
 
 Règles de rédaction :
 - Jamais d'emojis.

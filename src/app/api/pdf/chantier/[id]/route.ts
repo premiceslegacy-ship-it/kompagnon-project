@@ -14,7 +14,7 @@ import { isValidUuid } from '@/lib/security'
 
 function pdfOrigin(): string {
   const origin = process.env.NEXT_PUBLIC_APP_URL
-  if (!origin) throw new Error('NEXT_PUBLIC_APP_URL manquant — requis pour charger les polices PDF')
+  if (!origin) throw new Error('NEXT_PUBLIC_APP_URL manquant - requis pour charger les polices PDF')
   return origin
 }
 

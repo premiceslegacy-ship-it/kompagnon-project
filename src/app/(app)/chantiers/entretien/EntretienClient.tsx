@@ -64,7 +64,7 @@ export default function EntretienClient(props: EntretienProps) {
                         key={c.id}
                         className={open?.id === c.id ? local.selected : undefined}
                         title={c.title}
-                        description={[client, FREQUENCE_LABELS[c.frequence], c.interventions_count > 0 ? `${c.interventions_count} intervention${c.interventions_count > 1 ? 's' : ''}` : null, next].filter(Boolean).join(' · ')}
+                        description={[client, FREQUENCE_LABELS[c.frequence], c.interventions_count > 0 ? `${c.interventions_count} intervention${c.interventions_count > 1 ? 's' : ''}` : null, next].filter(Boolean).join(' - ')}
                         trailing={
                           <span className={styles.trailStack}>
                             {c.montant_ht !== null && <span className={styles.amount}>{fmtMoney(c.montant_ht)}</span>}

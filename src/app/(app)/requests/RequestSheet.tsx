@@ -28,7 +28,7 @@ export function RequestSheet({ request, patch, onClose }: { request: QuoteReques
         open
         onOpenChange={open => { if (!open) onClose() }}
         title={request.name}
-        description={`${formatRequestDate(request.created_at)}${request.subject ? ` · ${request.subject}` : ''}`}
+        description={`${formatRequestDate(request.created_at)}${request.subject ? ` - ${request.subject}` : ''}`}
         cancelLabel="Fermer"
       >
         <div className={styles.detail}>

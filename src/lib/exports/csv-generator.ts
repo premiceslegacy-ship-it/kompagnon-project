@@ -161,7 +161,7 @@ export function generateCsv(invoices: CsvInvoice[], isVatSubject: boolean, inclu
   }
   footerParts.push('Conservez ce fichier 6 ans minimum (art. L. 102 B LPF).')
 
-  const lines = [headerLine, ...dataLines, '', footerParts.join(' — ')]
+  const lines = [headerLine, ...dataLines, '', footerParts.join(' - ')]
   // UTF-8 avec BOM pour ouverture Excel correcte
   return '﻿' + lines.join('\r\n')
 }

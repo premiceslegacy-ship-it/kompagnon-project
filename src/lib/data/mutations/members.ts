@@ -18,7 +18,7 @@ import { renderMemberHoursReportPdf } from '@/lib/pdf/documents/member-hours-rep
 
 function pdfOrigin(): string {
   const origin = process.env.NEXT_PUBLIC_APP_URL
-  if (!origin) throw new Error('NEXT_PUBLIC_APP_URL manquant — requis pour charger les polices PDF')
+  if (!origin) throw new Error('NEXT_PUBLIC_APP_URL manquant - requis pour charger les polices PDF')
   return origin
 }
 
@@ -934,7 +934,7 @@ export async function updateMyTaskFromSpace(
     })
     await sendPushToOrgPermission(session.organizationId, 'chantiers.edit', {
       title: 'Tâche terminée',
-      body: `${actorName} a terminé "${task.title}"${(task.chantier as any)?.title ? ` — ${(task.chantier as any).title}` : ''}`,
+      body: `${actorName} a terminé "${task.title}"${(task.chantier as any)?.title ? ` - ${(task.chantier as any).title}` : ''}`,
       url: `/chantiers/${task.chantier_id}`,
     }, member.profile_id ?? null)
   }

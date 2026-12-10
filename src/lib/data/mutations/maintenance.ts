@@ -1094,8 +1094,8 @@ function maintenanceRecurringTitle(rawTitle: string | null | undefined) {
 function maintenanceContractLabel(rawTitle: string | null | undefined) {
   const title = (rawTitle ?? '').trim() || 'Contrat'
   const label = title
-    .replace(/^entretien\s*[—-]\s*/i, '')
-    .replace(/^contrat d['’]entretien\s*[—-]\s*/i, '')
+    .replace(/^entretien\s*[—–-]\s*/i, '')
+    .replace(/^contrat d['’]entretien\s*[—–-]\s*/i, '')
     .trim()
   return label || 'Contrat'
 }

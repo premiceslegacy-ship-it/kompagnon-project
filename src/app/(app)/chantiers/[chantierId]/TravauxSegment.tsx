@@ -31,7 +31,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
     <>
       <ListGroup
         title={q.taches.length ? `${done} sur ${q.taches.length} terminée${done > 1 ? 's' : ''}` : 'Tâches'}
-        description={q.taches.length === 0 ? 'Aucune tâche pour l’instant.' : canEdit ? 'Touchez le rond pour changer l’état d’une tâche.' : undefined}
+        description={q.taches.length === 0 ? canEdit ? 'Ajoutez une tâche ci-dessous, puis touchez son rond pour suivre son état.' : 'Aucune tâche pour l’instant.' : canEdit ? 'Touchez le rond pour changer l’état d’une tâche.' : undefined}
       >
         {q.taches.map(t => {
           const who = (t.assignments ?? []).map(a => a.label).join(', ')
@@ -40,7 +40,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
               key={t.id}
               title={t.title}
               className={t.status === 'termine' ? fiche.done : undefined}
-              description={[TACHE_LABELS[t.status], who, dueLabel(t.due_date), t.progress_note ? 'avec note' : null].filter(Boolean).join(' · ')}
+              description={[TACHE_LABELS[t.status], who, dueLabel(t.due_date), t.progress_note ? 'avec note' : null].filter(Boolean).join(' - ')}
               leading={
                 <button
                   type="button"
@@ -73,7 +73,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
           {q.notes.map(note => (
             <ListRow
               key={note.id}
-              title={`${note.author_name} · ${new Date(note.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`}
+              title={`${note.author_name} - ${new Date(note.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`}
               description={note.content}
               trailing={
                 <button type="button" className={fiche.iconButton} data-tone="danger" aria-label="Supprimer la note" onClick={() => setDeletingNoteId(note.id)}>

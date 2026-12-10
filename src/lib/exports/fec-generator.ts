@@ -144,8 +144,8 @@ function line(
 
 function buildEcritureLib(inv: FecInvoice): string {
   const clientName = inv.client?.display_name ?? 'Client inconnu'
-  const base = `${inv.number} — ${clientName}`
-  if (inv.pa_message_id) return `${base} — Peppol:${inv.pa_message_id}`
+  const base = `${inv.number} - ${clientName}`
+  if (inv.pa_message_id) return `${base} - Peppol:${inv.pa_message_id}`
   return base
 }
 
@@ -302,7 +302,7 @@ function generateReceivedInvoiceLines(
   const dateStr = fmtDate(ri.invoice_date)
   const supplierAuxNum = (ri.supplier_siret ?? '').substring(0, 9)
   const supplierAuxLib = ri.supplier_name
-  const lib = `${ri.invoice_number} — ${ri.supplier_name}`
+  const lib = `${ri.invoice_number} - ${ri.supplier_name}`
   const lines: FecLine[] = []
 
   const acNum = nextNum(counters, 'AC', year)

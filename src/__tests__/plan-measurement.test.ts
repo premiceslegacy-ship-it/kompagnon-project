@@ -93,7 +93,7 @@ describe('buildMeasurementItems', () => {
 })
 
 describe('deriveApproxPerimeter', () => {
-  it('applique P ≈ 4·√A · 1,1', () => {
+  it('applique P ≈ 4·√A - 1,1', () => {
     expect(deriveApproxPerimeter(30)).toBeCloseTo(24.11, 1)
     expect(deriveApproxPerimeter(10.5)).toBeCloseTo(14.26, 1)
   })

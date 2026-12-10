@@ -3,7 +3,7 @@
 // Logique de la fiche chantier : états, calculs et envois. L'affichage vit dans ChantierDetailClient.tsx.
 
 import React, { useState, useRef, useEffect, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 
 import type { ChantierDetail, Tache, TacheStatus, Pointage, ChantierPhoto, ChantierNote, Equipe, ChantierPlanning } from '@/lib/data/queries/chantiers'
 import type { QuoteStub } from '@/lib/data/queries/quotes'
@@ -94,6 +94,7 @@ export function useChantierDetail({
   canSuggestAiMilestones = false,
 }: ChantierDetailProps) {
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [chantier] = useState(initialChantier)
   const [taches, setTaches] = useState(initialTaches)
@@ -119,7 +120,10 @@ export function useChantierDetail({
   }, [initialPlannings])
 
   const segments = useMemo(() => visibleSegments(permissions), [permissions])
-  const [segment, setSegment] = useState<Segment>('travaux')
+  const [segment, setSegment] = useState<Segment>(() => segments.find(s => s.value === searchParams.get('tab'))?.value ?? 'travaux')
+  /** Vue de l'onglet Argent, conservée dans les liens de retour de facturation. */
+  const initialArgentView = searchParams.get('view')
+  const [argentView, setArgentView] = useState<'bilan' | 'facturation' | 'couts'>(initialArgentView === 'facturation' || initialArgentView === 'couts' ? initialArgentView : 'bilan')
   const activeSegment: Segment = segments.some(s => s.value === segment) ? segment : 'travaux'
 
   // Tâches
@@ -304,7 +308,8 @@ export function useChantierDetail({
       setBillingError(error ?? 'Facture introuvable.')
       return
     }
-    router.push(`/finances/invoice-editor?id=${invoiceId}&returnTo=${encodeURIComponent(`/chantiers/${chantier.id}`)}`)
+    const returnTo = `/chantiers/${chantier.id}${canViewExpenses ? '?tab=argent&view=facturation' : ''}`
+    router.push(`/finances/invoice-editor?id=${invoiceId}&returnTo=${encodeURIComponent(returnTo)}`)
   }
 
   // PDF période
@@ -970,6 +975,8 @@ export function useChantierDetail({
     segment,
     setSegment,
     activeSegment,
+    argentView,
+    setArgentView,
     newTacheTitle,
     setNewTacheTitle,
     newTacheDue,

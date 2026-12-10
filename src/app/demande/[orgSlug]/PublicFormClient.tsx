@@ -151,7 +151,7 @@ export default function PublicFormClient({
               <ListGroup key={key} title={groupIndex === 0 ? section.kindLabel : undefined}>
                 <ListRow
                   title={group.label}
-                  description={`${countLabel(group.items.length, section.singular, section.plural)}${selCount ? ` · ${countLabel(selCount, 'sélectionné', 'sélectionnés')}` : ''}`}
+                  description={`${countLabel(group.items.length, section.singular, section.plural)}${selCount ? ` - ${countLabel(selCount, 'sélectionné', 'sélectionnés')}` : ''}`}
                   onClick={() => form.toggleCategory(key)}
                   trailing={<span className="text-note text-encre-2">{isOpen ? 'Masquer' : 'Afficher'}</span>}
                 />

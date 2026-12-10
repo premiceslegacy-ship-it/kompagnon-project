@@ -16,7 +16,7 @@ export const PRODUCT_MODULE_KEYS = [
   'quote_ai',
   'planning_ai',
   'chantier_assistant',  // Assistant IA inline dans la fiche chantier
-  'sarah_assistant',     // Sarah — widget global secrétaire métier (Pro+)
+  'sarah_assistant',     // Sarah - widget global secrétaire métier (Pro+)
   'suggest_tasks',
   'catalog_ai',
   'document_import_ai',
@@ -116,7 +116,7 @@ export const MODULES_BY_TIER: Record<SubscriptionTier, Record<ProductModuleKey, 
     quote_ai: true,
     planning_ai: true,
     chantier_assistant: true,
-    sarah_assistant: true,      // Sarah widget global — Pro+
+    sarah_assistant: true,      // Sarah widget global - Pro+
     suggest_tasks: true,
     catalog_ai: true,
     document_import_ai: true,
@@ -149,7 +149,7 @@ export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, numbe
     labor_estimate_ai: UNLIMITED,
     receipt_ocr: UNLIMITED,
     voice_input: 120,
-    voice_live_minutes: 60,     // ~2 min/jour ouvré — marge ElevenLabs préservée (~$6-7/mois)
+    voice_live_minutes: 60,     // ~2 min/jour ouvré - marge ElevenLabs préservée (~$6-7/mois)
   },
   expert: {
     relances_ai: UNLIMITED,
@@ -165,7 +165,7 @@ export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, numbe
     labor_estimate_ai: UNLIMITED,
     receipt_ocr: UNLIMITED,
     voice_input: UNLIMITED,
-    voice_live_minutes: 300,    // ~10 min/jour ouvré — ElevenLabs ~$30-36/mois (couvert par hausse Expert 119→139€)
+    voice_live_minutes: 300,    // ~10 min/jour ouvré - ElevenLabs ~$30-36/mois (couvert par hausse Expert 119→139€)
   },
 }
 

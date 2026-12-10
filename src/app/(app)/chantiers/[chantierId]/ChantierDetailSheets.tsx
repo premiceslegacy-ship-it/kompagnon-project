@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/Field'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
+import SituationsSection from '@/components/situations/SituationsSection'
 import { DateRow } from '../FormRows'
 import { BILLING_PERIOD_OPTIONS, MONTH_NAMES } from './chantierModel'
 import type { ChantierDetailState } from './useChantierDetail'
@@ -64,7 +65,7 @@ export function DetailsSheet({ q, onClose }: { q: ChantierDetailState; onClose: 
           <option value="">Aucun devis</option>
           {q.linkableQuotes.map(quote => (
             <option key={quote.id} value={quote.id}>
-              {quote.number ? `${quote.number} · ` : ''}{quote.title ?? 'Sans titre'}{quote.client_name ? ` (${quote.client_name})` : ''}
+              {quote.number ? `${quote.number} - ` : ''}{quote.title ?? 'Sans titre'}{quote.client_name ? ` (${quote.client_name})` : ''}
             </option>
           ))}
         </Field>
@@ -128,7 +129,8 @@ export function ContactSheet({ q, onClose }: { q: ChantierDetailState; onClose: 
 
 /** Facturer : situation, solde, période, retenue ou facture libre, toujours liées au chantier. */
 export function BillSheet({ q, onClose }: { q: ChantierDetailState; onClose: () => void }) {
-  const returnTo = encodeURIComponent(`/chantiers/${q.chantier.id}`)
+  const returnPath = `/chantiers/${q.chantier.id}${q.canViewExpenses ? '?tab=argent&view=facturation' : ''}`
+  const returnTo = encodeURIComponent(returnPath)
   const periodic = q.billingPeriod !== 'none' && Number(q.billingAmount) > 0
   return (
     <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Facturer" description="La facture s’ouvre dans l’éditeur, déjà liée au chantier.">
@@ -137,20 +139,32 @@ export function BillSheet({ q, onClose }: { q: ChantierDetailState; onClose: () 
           {periodic && q.canCreateInvoice && (
             <ListRow
               title={q.billingGenerating ? 'Génération…' : 'Facture de période'}
-              description={`${q.billingAmount}${NB}€ HT · prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
+              description={`${q.billingAmount}${NB}€ HT - prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
               disabled={q.billingGenerating}
               onClick={q.handleGeneratePeriodInvoice}
             />
           )}
-          {q.chantier.quote_id && q.situationsSummary && (
-            <ListRow title="Situations de travaux" description="Voir l’avancement facturé dans l’onglet Argent." onClick={() => { onClose(); q.setSegment('argent') }} />
+          {q.chantier.quote_id && q.situationsSummary && q.canViewExpenses && (
+            <ListRow title="Situations de travaux" description="Voir l’avancement facturé dans l’onglet Argent." onClick={() => { onClose(); q.setArgentView('facturation'); q.setSegment('argent') }} />
           )}
-          <ListRow
-            title="Facture libre"
-            description="Depuis zéro, liée à ce chantier"
-            href={`/finances/invoice-editor?chantier=${q.chantier.id}&returnTo=${returnTo}`}
-          />
+          {q.canCreateInvoice && (
+            <ListRow
+              title="Facture libre"
+              description="Depuis zéro, liée à ce chantier"
+              href={`/finances/invoice-editor?chantier=${q.chantier.id}&returnTo=${returnTo}`}
+            />
+          )}
         </ListGroup>
+        {q.chantier.quote_id && q.situationsSummary && !q.canViewExpenses && (q.canCreateSituation || q.canCreateSolde) && (
+          <SituationsSection
+            chantierId={q.chantier.id}
+            summary={q.situationsSummary}
+            canCreateSituation={q.canCreateSituation}
+            canCreateSolde={q.canCreateSolde}
+            returnTo={returnPath}
+            defaultRetentionPct={q.chantier.default_retention_pct ?? 0}
+          />
+        )}
         {q.billingError && <p className={screen.error} role="alert">{q.billingError}</p>}
       </div>
     </Sheet>

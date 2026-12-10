@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getCachedUser } from './session-cache'
 
 import { getUserPermissions } from './membership'
 
@@ -61,9 +62,7 @@ export async function canAssignRoleToCurrentUser(organizationId: string, roleId:
 export async function getOrgJoinCode(): Promise<string | null> {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getCachedUser()
 
   if (!user) return null
 
@@ -92,9 +91,7 @@ export async function getOrgJoinCode(): Promise<string | null> {
 export async function getOrgRoles(): Promise<OrgRole[]> {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getCachedUser()
 
   if (!user) return []
 
@@ -130,7 +127,7 @@ export async function getOrgRoles(): Promise<OrgRole[]> {
 export async function getRolesWithPermissions(): Promise<AllPermissionsData> {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   if (!user) return { roles: [], allPermissions: [] }
 
   const { data: membership } = await supabase

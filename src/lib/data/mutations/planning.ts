@@ -216,7 +216,7 @@ export async function createPlanningSlot(data: PlanningSlotInput): Promise<{ err
   const recipients = await getPlanningRecipientUserIds(orgId, { memberId: data.memberId, equipeId: data.equipeId })
   sendPushToPlanningRecipients(recipients, {
     title: 'Nouveau créneau planifié',
-    body: `${data.label} — ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
+    body: `${data.label} - ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
     url: '/mon-espace/dashboard',
   }, user.id).catch(() => {})
   revalidatePath('/chantiers/planning')
@@ -964,7 +964,7 @@ export async function upsertTourneeSlot(
     const recipients = await getPlanningRecipientUserIds(orgId, { memberId: data.memberId, equipeId: data.equipeId })
     sendPushToPlanningRecipients(recipients, {
       title: 'Créneau mis à jour',
-      body: `${data.label} — ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
+      body: `${data.label} - ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
       url: '/mon-espace/dashboard',
     }, user.id).catch(() => {})
     revalidatePath('/chantiers/planning')
@@ -981,7 +981,7 @@ export async function upsertTourneeSlot(
   const recipients = await getPlanningRecipientUserIds(orgId, { memberId: data.memberId, equipeId: data.equipeId })
   sendPushToPlanningRecipients(recipients, {
     title: 'Nouveau créneau planifié',
-    body: `${data.label} — ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
+    body: `${data.label} - ${data.plannedDate}${data.startTime ? ` à ${data.startTime}` : ''}`,
     url: '/mon-espace/dashboard',
   }, user.id).catch(() => {})
   revalidatePath('/chantiers/planning')

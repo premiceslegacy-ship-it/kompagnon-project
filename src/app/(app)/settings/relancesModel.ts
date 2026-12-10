@@ -40,7 +40,7 @@ export function clampFirstDelay(value: number | null | undefined): number {
   return Math.max(3, value && Number.isFinite(value) ? Math.round(value) : 3)
 }
 
-/** « Alice · alice@x.fr », ou ce qui est renseigné, pour la ligne de l'expéditeur. */
+/** « Alice - alice@x.fr », ou ce qui est renseigné, pour la ligne de l'expéditeur. */
 export function senderSummary(name: string, address: string): string {
-  return [name.trim(), address.trim()].filter(Boolean).join(' · ') || 'Non configuré'
+  return [name.trim(), address.trim()].filter(Boolean).join(' - ') || 'Non configuré'
 }

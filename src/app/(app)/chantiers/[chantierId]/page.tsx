@@ -22,7 +22,7 @@ import { getOrganization } from '@/lib/data/queries/organization'
 import { getMaterials } from '@/lib/data/queries/catalog'
 import { isModuleEnabled } from '@/lib/data/queries/organization-modules'
 import { canManageLaborRates, hasPermission } from '@/lib/data/queries/membership'
-import { createClient } from '@/lib/supabase/server'
+import { getCachedUser } from '@/lib/data/queries/session-cache'
 import ChantierDetailClient from './ChantierDetailClient'
 
 export default async function ChantierDetailPage({
@@ -105,16 +105,13 @@ export default async function ChantierDetailPage({
     isModuleEnabled('suggest_tasks'),
   ])
 
-  // Charger le résumé des situations si le chantier est lié à un devis
-  const situationsSummary = chantier?.quote_id
-    ? await getSituationsSummary(chantier.quote_id)
-    : null
-
-  const reserves = await getChantierReserves(params.chantierId)
-
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const currentUserId = user?.id ?? null
+  // Situations (si devis lié), réserves et utilisateur courant sont indépendants : en parallèle.
+  const [situationsSummary, reserves, currentUser] = await Promise.all([
+    chantier?.quote_id ? getSituationsSummary(chantier.quote_id) : Promise.resolve(null),
+    getChantierReserves(params.chantierId),
+    getCachedUser(),
+  ])
+  const currentUserId = currentUser?.id ?? null
 
   if (!chantier) notFound()
 

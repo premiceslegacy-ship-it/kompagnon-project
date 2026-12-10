@@ -336,5 +336,5 @@ export function computeQuoteTotals(sections: LocalSection[]) {
 }
 
 export function formatGridLabel(label: string, details: string[]) {
-  return details.length > 0 ? `${label} · ${details.join(' · ')}` : label
+  return details.length > 0 ? `${label} - ${details.join(' - ')}` : label
 }

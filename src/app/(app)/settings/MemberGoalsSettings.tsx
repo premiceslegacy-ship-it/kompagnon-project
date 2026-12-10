@@ -252,7 +252,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
           return (
             <ListGroup
               key={first.member_id ?? first.membership_id}
-              title={first.display_name || '—'}
+              title={first.display_name || '-'}
               description={first.display_sub || undefined}
             >
               {memberGoals.map(g => {
@@ -261,7 +261,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
                   <ListRow
                     key={g.id}
                     title={g.label ?? metricLabel}
-                    description={`Objectif : ${g.target}${g.unit ?? ''}${g.note ? ` · ${g.note}` : ''}`}
+                    description={`Objectif : ${g.target}${g.unit ?? ''}${g.note ? ` - ${g.note}` : ''}`}
                     trailing={
                       <Button variant="destructive" size="sm" onClick={() => handleDelete(g.id)} loading={deleting === g.id}>
                         Supprimer
@@ -297,7 +297,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
                   <optgroup label="Intervenants terrain">
                     {filteredIntervenants.map(m => (
                       <option key={m.id} value={m.id}>
-                        {[m.prenom, m.name].filter(Boolean).join(' ')}{m.role_label ? ` · ${m.role_label}` : ''}
+                        {[m.prenom, m.name].filter(Boolean).join(' ')}{m.role_label ? ` - ${m.role_label}` : ''}
                       </option>
                     ))}
                   </optgroup>
@@ -306,7 +306,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
                   <optgroup label="Membres de l’organisation">
                     {pureOrgMembers.map(m => (
                       <option key={m.user_id} value={`org:${m.membership_id}`}>
-                        {m.full_name ?? m.email} · {m.role_name}
+                        {m.full_name ?? m.email} - {m.role_name}
                       </option>
                     ))}
                   </optgroup>

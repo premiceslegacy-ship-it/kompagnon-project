@@ -65,7 +65,7 @@ export function AuthLayout({
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {children}
         <nav className={styles.legal} aria-label="Liens légaux">
-          <Link href={LEGAL_PATHS.terms}>Conditions</Link> · <Link href={LEGAL_PATHS.privacy}>Confidentialité</Link> ·{' '}
+          <Link href={LEGAL_PATHS.terms}>Conditions</Link> - <Link href={LEGAL_PATHS.privacy}>Confidentialité</Link> -{' '}
           <Link href={LEGAL_PATHS.legal}>Mentions légales</Link>
         </nav>
       </div>

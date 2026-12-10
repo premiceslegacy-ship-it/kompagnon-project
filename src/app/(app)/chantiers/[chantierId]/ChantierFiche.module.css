@@ -437,3 +437,23 @@
     margin-inline-start: auto;
   }
 }
+
+/* Argent : choix de la vue, puis l'action principale de la vue juste dessous. */
+.argentViews {
+  margin-bottom: 8px;
+}
+
+.argentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+
+.kpiUnit {
+  margin-inline-start: 4px;
+  color: var(--at-encre-2);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

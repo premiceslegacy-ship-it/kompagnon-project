@@ -477,7 +477,7 @@ function ItemReviewCard({
       <ListGroup>
         <ListRow
           title={getItemName(item) || 'Sans nom'}
-          description={[KIND_LABELS[item.kind] ?? item.kind, category, hasLow ? 'À vérifier' : null].filter(Boolean).join(' · ')}
+          description={[KIND_LABELS[item.kind] ?? item.kind, category, hasLow ? 'À vérifier' : null].filter(Boolean).join(' - ')}
           trailing={<Button variant="text" size="sm" onClick={onRemove}>Supprimer</Button>}
         />
       </ListGroup>

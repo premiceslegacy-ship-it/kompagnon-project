@@ -35,7 +35,7 @@ export function RentabiliteView({ q }: { q: RapportsState }) {
   const periodWord = q.vue === 'mois' ? 'ce mois-ci' : 'cette année'
   return (
     <div className={local.stack}>
-      <Hero label="Bénéfice réel" value={r.hasCostData ? fmt(r.beneficeEstime) : '-'} note={r.hasCostData ? `${fmtPct(marginRatio)} · facturé HT moins dépenses et main-d’œuvre réelles` : `Aucun coût réel saisi ${periodWord}`} />
+      <Hero label="Bénéfice réel" value={r.hasCostData ? fmt(r.beneficeEstime) : '-'} note={r.hasCostData ? `${fmtPct(marginRatio)} - facturé HT moins dépenses et main-d’œuvre réelles` : `Aucun coût réel saisi ${periodWord}`} />
       {r.costsLikelyIncomplete && (
         <p className={local.notice} role="status">
           <strong>Coûts probablement incomplets {periodWord}.</strong> Les dépenses et heures saisies pèsent moins de 5 % du facturé : « bénéfice réel » et « trésorerie nette » sont sans doute surestimés. Pensez à enregistrer le matériel acheté et les heures pointées.
@@ -43,9 +43,9 @@ export function RentabiliteView({ q }: { q: RapportsState }) {
       )}
       <ListGroup>
         <ListRow title={billed} description={q.isVatSubject && r.caTtc > 0 ? `${fmt(r.caTtc)} TTC facturé` : 'Factures émises, non forcément encaissées'} trailing={money(r.caHt, r.caHt > 0)} />
-        <ListRow title={collected} description={q.isVatSubject && r.encaisse > 0 ? `dont ${fmt(r.encaisseTva)} de TVA · ${fmt(r.encaisseHt)} HT` : 'Paiements enregistrés'} trailing={money(r.encaisse, r.encaisse > 0)} />
+        <ListRow title={collected} description={q.isVatSubject && r.encaisse > 0 ? `dont ${fmt(r.encaisseTva)} de TVA - ${fmt(r.encaisseHt)} HT` : 'Paiements enregistrés'} trailing={money(r.encaisse, r.encaisse > 0)} />
         <ListRow title="Trésorerie nette" description={r.hasCostData ? 'Encaissé moins TVA à reverser et coûts, avant URSSAF et impôts' : `Aucun coût réel saisi ${periodWord}`} trailing={money(r.tresorerieNette, r.hasCostData)} />
-        <ListRow title="Marge théorique" description={r.hasProjectedCostData ? `${fmtPct(r.projectedMarginPct)} · d’après les prix de revient des lignes facturées` : 'Aucun prix de revient saisi'} trailing={money(r.projectedMarginHt, r.hasProjectedCostData)} />
+        <ListRow title="Marge théorique" description={r.hasProjectedCostData ? `${fmtPct(r.projectedMarginPct)} - d’après les prix de revient des lignes facturées` : 'Aucun prix de revient saisi'} trailing={money(r.projectedMarginHt, r.hasProjectedCostData)} />
       </ListGroup>
       <p className={styles.hint} style={{ margin: '0 16px' }}>
         « Bénéfice réel » se base sur les dépenses et heures saisies sur vos chantiers. « Marge théorique » se base sur le prix de revient de chaque ligne facturée, indépendamment des dépenses réellement saisies.
@@ -109,7 +109,7 @@ export function EntretienView({ q }: { q: RapportsState }) {
         <ListRow title="Heures d’entretien" description={mr.laborCost > 0 ? `${fmt(mr.laborCost)} de coût de main-d’œuvre` : undefined} trailing={<span className={local.value}>{mr.hoursTotal > 0 ? fmtH(mr.hoursTotal) : '-'}</span>} />
         <ListRow title="Facturé HT" description="Factures émises sur la période" trailing={money(mr.revenueHt, mr.revenueHt > 0)} />
         <ListRow title="Encaissé HT" description={mr.revenueHt > 0 && mr.encaisseHt < mr.revenueHt ? `${fmt(mr.revenueHt - mr.encaisseHt)} en attente` : 'Factures marquées payées'} trailing={money(mr.encaisseHt, mr.encaisseHt > 0)} />
-        {f.actualCost > 0 && <ListRow title="Coûts terrain" description={`Pièces ${fmt(mr.partsCost)} · déplacement ${fmt(mr.travelCost)} · autres dépenses du chantier support`} trailing={money(f.fieldCost)} />}
+        {f.actualCost > 0 && <ListRow title="Coûts terrain" description={`Pièces ${fmt(mr.partsCost)} - déplacement ${fmt(mr.travelCost)} - autres dépenses du chantier support`} trailing={money(f.fieldCost)} />}
         {f.actualCost > 0 && <ListRow title="Marge estimée" description={mr.revenueHt > 0 ? `${fmtPct(f.actualMarginPct)} après coûts terrain et main-d’œuvre` : undefined} trailing={money(mr.marginEur, mr.marginEur > 0)} />}
       </ListGroup>
       {hasExpected && (
@@ -166,7 +166,7 @@ export function ClassementsView({ q }: { q: RapportsState }) {
         {q.topClients.length === 0 && <ListRow title="Aucune donnée pour cette période" />}
         {q.topClients.slice(0, 10).map((c, i) => (
           <ListRow key={c.clientId} leading={<span className={local.rank}>{i + 1}</span>} title={c.clientName}
-            description={`Marge ${fmt(c.marginEur)}${c.chantiersCount > 0 ? ` · ${c.chantiersCount} chantier${c.chantiersCount > 1 ? 's' : ''}` : ''}`}
+            description={`Marge ${fmt(c.marginEur)}${c.chantiersCount > 0 ? ` - ${c.chantiersCount} chantier${c.chantiersCount > 1 ? 's' : ''}` : ''}`}
             trailing={<span className={local.value}>{fmt(c.caHt)}</span>} href={`/clients/${c.clientId}`} />
         ))}
       </ListGroup>
@@ -174,7 +174,7 @@ export function ClassementsView({ q }: { q: RapportsState }) {
         {bestChantiers.length === 0 && <ListRow title="Aucune donnée pour cette période" />}
         {bestChantiers.map((c, i) => (
           <ListRow key={c.chantierId} leading={<span className={local.rank}>{i + 1}</span>} title={c.chantierTitle}
-            description={[c.clientName, `${billed} ${fmt(c.caHt)}`, `Marge HT ${fmtPct(c.marginPct)}`].filter(Boolean).join(' · ')}
+            description={[c.clientName, `${billed} ${fmt(c.caHt)}`, `Marge HT ${fmtPct(c.marginPct)}`].filter(Boolean).join(' - ')}
             trailing={<span className={`${local.value} ${c.marginEur >= 0 ? local.good : local.bad}`}>{fmt(c.marginEur)}</span>} href={`/chantiers/${c.chantierId}`} />
         ))}
       </ListGroup>

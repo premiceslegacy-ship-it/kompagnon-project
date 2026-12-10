@@ -90,7 +90,7 @@ function PlanSheet({ q, defaultDate, onClose }: { q: ChantierDetailState; defaul
               <option value="">Aucun membre</option>
               {q.initialIndividualMembers.map(m => {
                 const name = [m.prenom, m.name].filter(Boolean).join(' ') || m.name
-                return <option key={m.id} value={m.id}>{name}{m.role_label ? ` · ${m.role_label}` : ''}{m.taux_horaire != null ? ` · ${m.taux_horaire}€/h` : ''}</option>
+                return <option key={m.id} value={m.id}>{name}{m.role_label ? ` - ${m.role_label}` : ''}{m.taux_horaire != null ? ` - ${m.taux_horaire}€/h` : ''}</option>
               })}
             </Field>
           )}
@@ -141,8 +141,8 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
   let recLabel = ''
   if (rec && rec !== 'none') {
     recLabel = rec === 'plurihebdomadaire' ? `${chantier.recurrence_times ?? '?'} fois/semaine` : RECURRENCE_LABELS[rec] ?? rec
-    if (chantier.recurrence_team_size) recLabel += ` · ${chantier.recurrence_team_size} pers.`
-    if (chantier.recurrence_duration_h) recLabel += ` · ${fmtHours(chantier.recurrence_duration_h)}/passage`
+    if (chantier.recurrence_team_size) recLabel += ` - ${chantier.recurrence_team_size} pers.`
+    if (chantier.recurrence_duration_h) recLabel += ` - ${fmtHours(chantier.recurrence_duration_h)}/passage`
   }
 
   const step = (delta: number) => setSelected(d => { const n = new Date(d); n.setDate(n.getDate() + delta); return n })
@@ -169,7 +169,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
       </ListGroup>
 
       {withSlots.map(({ d, dateStr, slots }) => (
-        <ListGroup key={dateStr} title={`${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${dateStr === todayStr ? ' · aujourd’hui' : ''}`}>
+        <ListGroup key={dateStr} title={`${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${dateStr === todayStr ? ' - aujourd’hui' : ''}`}>
           {slots.map(s => {
             const hours = s.end ? `${fmtTime(s.start)} – ${fmtTime(s.end)}` : fmtTime(s.start)
             if (s.planning) {
@@ -178,7 +178,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
                 <ListRow
                   key={s.key}
                   title={pl.label}
-                  description={`${hours} · ${pl.team_size}${NB}pers.${pl.notes ? ` · ${pl.notes}` : ''}`}
+                  description={`${hours} - ${pl.team_size}${NB}pers.${pl.notes ? ` - ${pl.notes}` : ''}`}
                   trailing={<StatusPill status="neutral">Prévu</StatusPill>}
                   onClick={() => setOpenId(pl.id)}
                 />
@@ -189,7 +189,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
               <ListRow
                 key={s.key}
                 title={p.user_name}
-                description={[hours, fmtHours(p.hours), p.tache_title].filter(Boolean).join(' · ')}
+                description={[hours, fmtHours(p.hours), p.tache_title].filter(Boolean).join(' - ')}
                 trailing={<StatusPill status="success">Pointé</StatusPill>}
               />
             )
@@ -200,9 +200,9 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
       {planning && <PlanSheet q={q} defaultDate={getLocalDateStr(selected)} onClose={() => setPlanning(false)} />}
 
       {open && (
-        <Sheet open onOpenChange={o => { if (!o) setOpenId(null) }} title={open.label} description={`${new Date(open.planned_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${open.start_time ? ` · ${fmtTime(open.start_time)}${open.end_time ? ` – ${fmtTime(open.end_time)}` : ''}` : ''}`} cancelLabel="Fermer">
+        <Sheet open onOpenChange={o => { if (!o) setOpenId(null) }} title={open.label} description={`${new Date(open.planned_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${open.start_time ? ` - ${fmtTime(open.start_time)}${open.end_time ? ` – ${fmtTime(open.end_time)}` : ''}` : ''}`} cancelLabel="Fermer">
           <div className={styles.stack}>
-            <ListGroup description={[equipeOf(open)?.name, `${open.team_size} personne${open.team_size > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}>
+            <ListGroup description={[equipeOf(open)?.name, `${open.team_size} personne${open.team_size > 1 ? 's' : ''}`].filter(Boolean).join(' - ')}>
               {open.notes && <ListRow title="Notes" description={open.notes} />}
               <li className={styles.destructiveRow}>
                 <button type="button" onClick={() => { setDeleting(open); setOpenId(null) }}>Supprimer le créneau</button>

@@ -96,7 +96,7 @@ export default function ContractSignClient({
 
   const both = mode === 'both' && !!linkedQuote
   const contractKind = contractType === 'maintenance' ? 'Contrat de maintenance' : 'Contrat de sous-traitance'
-  const subtitle = [contractKind, contractTitle].filter(Boolean).join(' · ')
+  const subtitle = [contractKind, contractTitle].filter(Boolean).join(' - ')
 
   const handleSubmit = () => {
     setError(null)
@@ -198,7 +198,7 @@ export default function ContractSignClient({
 
   const canSign = Boolean(signatoryName.trim() && signatureImage)
   const linkedQuoteSummary = linkedQuote
-    ? [linkedQuote.number, linkedQuote.title, fmtCurrency(linkedQuote.total_ttc)].filter(Boolean).join(' · ')
+    ? [linkedQuote.number, linkedQuote.title, fmtCurrency(linkedQuote.total_ttc)].filter(Boolean).join(' - ')
     : ''
 
   return (

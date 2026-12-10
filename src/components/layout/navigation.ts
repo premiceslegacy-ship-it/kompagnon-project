@@ -35,7 +35,7 @@ const CONTRACTS: NavigationEntry = { id: 'contracts', label: 'Contrats', href: '
 const RECURRING: NavigationEntry = { id: 'recurring', label: 'Récurrentes', href: '/finances/recurring', icon: 'recurring' }
 // Reachable from the quote editor (« Assisté ») and from the search, not as a navigation shortcut.
 const QUOTE_AI: NavigationEntry = { id: 'quote-ai', label: 'Devis avec Sarah', description: 'Dicter, décrire ou importer un document', href: '/atelier-ia', icon: 'assistant' }
-const CHANTIERS: NavigationEntry = { id: 'chantiers', label: 'Chantiers', href: '/chantiers', icon: 'chantier' }
+const CHANTIERS: NavigationEntry = { id: 'chantiers', label: 'Chantiers', description: 'Travaux, achats et coûts par chantier', href: '/chantiers', icon: 'chantier' }
 const PLANNING: NavigationEntry = { id: 'planning', label: 'Planning', href: '/chantiers/planning', icon: 'planning' }
 const CLIENTS: NavigationEntry = { id: 'clients', label: 'Clients', href: '/clients', icon: 'clients' }
 const REQUESTS: NavigationEntry = { id: 'requests', label: 'Demandes', href: '/requests', icon: 'requests' }
@@ -43,12 +43,12 @@ const COMPANY: NavigationEntry = { id: 'company', label: 'Entreprise', href: '/e
 
 const COMPANY_GROUPS: readonly (readonly (NavigationEntry & { readonly permission: string })[])[] = [
   [
-    { id: 'catalogue', label: 'Catalogue', href: '/catalog', icon: 'catalogue', permission: 'catalog.view' },
+    { id: 'catalogue', label: 'Catalogue', description: 'Articles et prix d’achat de référence', href: '/catalog', icon: 'catalogue', permission: 'catalog.view' },
     { id: 'reports', label: 'Rapports', href: '/rapports', icon: 'reports', permission: 'dashboard.view_ca' },
     { id: 'maintenance', label: 'Entretien', href: '/chantiers/entretien', icon: 'maintenance', permission: 'chantiers.view' },
   ],
   [
-    { id: 'hours', label: 'Heures', href: '/chantiers/heures', icon: 'hours', permission: 'chantiers.view' },
+    { id: 'hours', label: 'Heures', description: 'Pointages par personne et chantier', href: '/chantiers/heures', icon: 'hours', permission: 'chantiers.view' },
     { id: 'teams', label: 'Équipes', href: '/chantiers/equipes', icon: 'teams', permission: 'chantiers.view' },
   ],
   [{ id: 'settings', label: 'Réglages', href: '/settings', icon: 'settings', permission: 'settings.view' }],
@@ -65,10 +65,20 @@ export function buildNavigationModel({ permissionKeys, currentRoleSlug, modules 
   const permissions = new Set(permissionKeys)
   const wildcard = permissions.has('*')
   const can = (key: string) => wildcard || permissions.has(key)
-  const outgoingVisible = can('quotes.view') || can('invoices.view')
+  const quotesVisible = can('quotes.view')
+  const issuedInvoicesVisible = can('invoices.view')
+  const receivedInvoicesVisible = can('received_invoices.view')
+  const outgoingVisible = quotesVisible || issuedInvoicesVisible
   const documents: NavigationEntry[] = []
-  if (outgoingVisible) documents.push({ ...DOCUMENTS, label: 'Devis et factures' })
-  else if (can('received_invoices.view')) documents.push({ ...DOCUMENTS, label: 'Factures fournisseurs', href: '/finances?tab=received' })
+  if (outgoingVisible) {
+    documents.push({
+      ...DOCUMENTS,
+      label: quotesVisible && issuedInvoicesVisible ? 'Devis et factures' : quotesVisible ? 'Devis' : 'Factures',
+      ...(receivedInvoicesVisible ? { description: 'Factures fournisseurs' } : {}),
+    })
+  } else if (receivedInvoicesVisible) {
+    documents.push({ ...DOCUMENTS, label: 'Factures fournisseurs', href: '/finances?tab=received' })
+  }
   if (can('contracts.view')) documents.push(CONTRACTS)
   if (outgoingVisible) documents.push(RECURRING)
   const quoteAi = (currentRoleSlug === 'owner' || currentRoleSlug === 'admin') && (modules.quote_ai || modules.document_import_ai || modules.voice_input)

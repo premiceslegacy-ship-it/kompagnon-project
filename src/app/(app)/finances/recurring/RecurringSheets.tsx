@@ -200,7 +200,7 @@ export function RecurringCatalogSheet({ q }: { q: Q }) {
         {q.filteredMaterials.length > 0 && (
           <ListGroup title="Matériaux">
             {q.filteredMaterials.map(m => (
-              <ListRow key={m.id} title={m.name} description={m.category ? `${m.category}${m.unit ? ` · ${m.unit}` : ''}` : (m.unit ?? undefined)}
+              <ListRow key={m.id} title={m.name} description={m.category ? `${m.category}${m.unit ? ` - ${m.unit}` : ''}` : (m.unit ?? undefined)}
                 trailing={<span className={styles.amount}>{m.sale_price != null ? fmt(m.sale_price) : '-'}</span>} onClick={() => q.addMaterialFromCatalog(m)} />
             ))}
           </ListGroup>
@@ -208,7 +208,7 @@ export function RecurringCatalogSheet({ q }: { q: Q }) {
         {q.filteredLabor.length > 0 && (
           <ListGroup title="Ressources internes">
             {q.filteredLabor.map(l => (
-              <ListRow key={l.id} title={l.designation} description={`${l.category ? `${l.category} · ` : ''}${l.unit ? `${l.unit} · ` : ''}Ressource interne`}
+              <ListRow key={l.id} title={l.designation} description={`${l.category ? `${l.category} - ` : ''}${l.unit ? `${l.unit} - ` : ''}Ressource interne`}
                 trailing={<span className={styles.amount}>{fmt(getInternalResourceUnitCost(l))}</span>}
                 onClick={() => q.addFromCatalog(l.designation, l.unit, getInternalResourceUnitCost(l), q.defaultVatRate)} />
             ))}
@@ -217,7 +217,7 @@ export function RecurringCatalogSheet({ q }: { q: Q }) {
         {q.filteredPrestations.length > 0 && (
           <ListGroup title="Prestations">
             {q.filteredPrestations.map(p => (
-              <ListRow key={p.id} title={p.name} description={`${p.items.length} ligne${p.items.length > 1 ? 's' : ''}${p.category ? ` · ${p.category}` : ''}`}
+              <ListRow key={p.id} title={p.name} description={`${p.items.length} ligne${p.items.length > 1 ? 's' : ''}${p.category ? ` - ${p.category}` : ''}`}
                 trailing={<span className={styles.amount}>{fmt(p.base_price_ht)}</span>} onClick={() => q.addPrestationToItems(p)} />
             ))}
           </ListGroup>

@@ -85,12 +85,12 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
     { label: 'De', name: organization.name, lines: organizationPartyLines(organization) },
     {
       label: 'Pour',
-      name: client ? clientDisplayName(client) : '—',
+      name: client ? clientDisplayName(client) : '-',
       lines: client
         ? [
             client.address_line1,
             [client.postal_code, client.city].filter(Boolean).join(' ') || null,
-            [client.email, client.phone].filter(Boolean).join(' · ') || null,
+            [client.email, client.phone].filter(Boolean).join(' - ') || null,
             client.siret ? `SIRET ${client.siret}` : null,
           ].filter((l): l is string => !!l).map(pdfText)
         : [],
@@ -124,7 +124,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
       : legacyParts.details
     const dimDetail = formatDimDetail(item)
     const details = [
-      ...(detailLines.length ? [`Comprend : ${detailLines.join(' · ')}`] : []),
+      ...(detailLines.length ? [`Comprend : ${detailLines.join(' - ')}`] : []),
       ...(dimDetail ? [dimDetail] : []),
     ]
     const quantity = item.quantity == null ? '' : `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`
@@ -132,7 +132,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
       { value: title, details },
       { value: quantity },
       item.price_pending
-        ? { value: '—', color: COLOR.muted }
+        ? { value: '-', color: COLOR.muted }
         : { value: item.unit_price == null ? '' : fmt(item.unit_price, quote.currency) },
     ]
     if (withVat) cells.push({ value: item.price_pending || item.vat_rate == null ? '' : `${item.vat_rate} %` })
@@ -175,7 +175,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
     paragraphs.push({ text: `Règlement à ${organization.payment_terms_days} jours à compter de la date de facturation.`, gapBefore: paragraphs.length ? 4.5 : 0 })
   }
   if (organization.iban) {
-    paragraphs.push({ text: `Virement · IBAN ${organization.iban}${organization.bic ? ` · BIC ${organization.bic}` : ''}${organization.bank_name ? ` · ${organization.bank_name}` : ''}`, gapBefore: paragraphs.length ? 4.5 : 0 })
+    paragraphs.push({ text: `Virement - IBAN ${organization.iban}${organization.bic ? ` - BIC ${organization.bic}` : ''}${organization.bank_name ? ` - ${organization.bank_name}` : ''}`, gapBefore: paragraphs.length ? 4.5 : 0 })
   }
   if (organization.late_penalty_rate) {
     paragraphs.push({ text: `Pénalités de retard : ${organization.late_penalty_rate} % par an.`, gapBefore: 4.5 })

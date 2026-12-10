@@ -91,7 +91,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
     setAction('none')
     if (error) { setErr(error); return }
     onUpdated(jalon.id, { status: 'invoiced', invoice_id: invoiceId })
-    if (invoiceId) router.push(`/finances/invoice-editor?${new URLSearchParams({ id: invoiceId, returnTo: `/chantiers/${chantierId}` })}`)
+    if (invoiceId) router.push(`/finances/invoice-editor?${new URLSearchParams({ id: invoiceId, returnTo: `/chantiers/${chantierId}?tab=argent&view=facturation` })}`)
   }
 
   async function remove() {
@@ -110,7 +110,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
         open
         onOpenChange={o => { if (!o && !confirmDelete) onClose() }}
         title="Jalon d’acompte"
-        description={`${STATUS[jalon.status].label}${amount > 0 ? ` · ${formatCurrency(amount)}${NB}HT` : ''}`}
+        description={`${STATUS[jalon.status].label}${amount > 0 ? ` - ${formatCurrency(amount)}${NB}HT` : ''}`}
         confirmLabel={locked ? undefined : 'Enregistrer'}
         onConfirm={locked ? undefined : save}
         confirmLoading={loading}
@@ -154,7 +154,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
               <ListRow title={action === 'invoice' ? 'Génération…' : 'Générer la facture'} onClick={invoice} disabled={action !== 'none'} />
             )}
             {jalon.status === 'invoiced' && jalon.invoice_id && (
-              <ListRow title="Voir la facture" href={`/finances/invoice-editor?${new URLSearchParams({ id: jalon.invoice_id, returnTo: `/chantiers/${chantierId}` })}`} />
+              <ListRow title="Voir la facture" href={`/finances/invoice-editor?${new URLSearchParams({ id: jalon.invoice_id, returnTo: `/chantiers/${chantierId}?tab=argent&view=facturation` })}`} />
             )}
             {!locked && (
               <li className={styles.destructiveRow}>
@@ -264,14 +264,14 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
       {aiCreditsError && <AICreditsErrorModal onClose={() => setAiCreditsError(false)} />}
       {notice && <p className={screen.alert} data-expired={totalPct > 100}><span>{notice}</span></p>}
       <ListGroup
-        title={`Jalons d’acompte${jalons.length ? ` · ${totalPct.toFixed(0)}${NB}% alloué` : ''}`}
+        title={`Jalons d’acompte${jalons.length ? ` - ${totalPct.toFixed(0)}${NB}% alloué` : ''}`}
         description="Les jalons structurent la facturation par étapes."
       >
         {jalons.map(j => (
           <ListRow
             key={j.id}
             title={j.title}
-            description={`${j.acompte_pct}${NB}%${budgetHt > 0 ? ` · ${formatCurrency((budgetHt * j.acompte_pct) / 100)}${NB}HT` : ''}${j.taches_total ? ` · ${j.taches_done}/${j.taches_total} tâches` : ''}`}
+            description={`${j.acompte_pct}${NB}%${budgetHt > 0 ? ` - ${formatCurrency((budgetHt * j.acompte_pct) / 100)}${NB}HT` : ''}${j.taches_total ? ` - ${j.taches_done}/${j.taches_total} tâches` : ''}`}
             trailing={<StatusPill status={STATUS[j.status].pill}>{STATUS[j.status].label}</StatusPill>}
             onClick={() => setOpenId(j.id)}
           />
@@ -326,7 +326,7 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
           open
           onOpenChange={o => { if (!o) setAiSuggestions(null) }}
           title="Jalons proposés"
-          description={`Total : ${aiSuggestions.reduce((s, j) => s + j.acompte_pct, 0)}${NB}%${aiSuggestions.reduce((s, j) => s + j.acompte_pct, 0) !== 100 ? ' · à ajuster ensuite' : ''}`}
+          description={`Total : ${aiSuggestions.reduce((s, j) => s + j.acompte_pct, 0)}${NB}%${aiSuggestions.reduce((s, j) => s + j.acompte_pct, 0) !== 100 ? ' - à ajuster ensuite' : ''}`}
           confirmLabel="Créer ces jalons"
           confirmLoading={creatingFromAi}
           onConfirm={handleCreateFromAi}
@@ -336,7 +336,7 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
               <ListRow
                 key={i}
                 title={s.title}
-                description={[s.description, s.tasks?.length ? `${s.tasks.length} tâche${s.tasks.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' · ') || undefined}
+                description={[s.description, s.tasks?.length ? `${s.tasks.length} tâche${s.tasks.length > 1 ? 's' : ''}` : null].filter(Boolean).join(' - ') || undefined}
                 trailing={<span className={styles.amount}>{s.acompte_pct}{NB}%</span>}
               />
             ))}

@@ -637,10 +637,10 @@ export default function FinancesClient({
 
   // ── Résumé du segment, dans l'en-tête de la liste ────────────────────────────
   const summary = activeTab === 'quotes'
-    ? `${qEmisCount} émis, ${qAcceptedCount} accepté${qAcceptedCount > 1 ? 's' : ''} · ${formatCurrency(qEmisHt)} HT${pct(qEmisHt, qEmisHtPrev)}`
+    ? `${qEmisCount} émis, ${qAcceptedCount} accepté${qAcceptedCount > 1 ? 's' : ''} - ${formatCurrency(qEmisHt)} HT${pct(qEmisHt, qEmisHtPrev)}`
     : activeTab === 'invoices'
-      ? `${formatCurrency(caMois)} HT facturé${pct(caMois, caMoisPrev)} · ${formatCurrency(totalEncaisse)} encaissé${pct(totalEncaisse, totalEncaissePrev)}`
-      : `${receivedToPayTotal > 0 ? `${formatCurrency(receivedToPayTotal)} à payer` : 'Rien à payer'}${receivedOverdueCount > 0 ? ` · ${receivedOverdueCount} en retard` : ''}`
+      ? `${formatCurrency(caMois)} HT facturé${pct(caMois, caMoisPrev)} - ${formatCurrency(totalEncaisse)} encaissé${pct(totalEncaisse, totalEncaissePrev)}`
+      : `${receivedToPayTotal > 0 ? `${formatCurrency(receivedToPayTotal)} à payer` : 'Rien à payer'}${receivedOverdueCount > 0 ? ` - ${receivedOverdueCount} en retard` : ''}`
 
   // Répartition du mois, sous le résumé : qui attend, qui est payé, qui est en retard.
   const splitSegments = activeTab === 'quotes'
@@ -736,6 +736,13 @@ export default function FinancesClient({
           />
           <p className={styles.summary}>{summary}</p>
         </div>
+        {activeTab === 'received' && (
+          <p className={screen.note}>
+            {canAllocateReceivedInvoices
+              ? 'Si le PDF original est disponible, comparez-le aux montants HT et à la TVA par chantier. Pour corriger, choisissez « Modifier la répartition ».'
+              : 'Ouvrez une facture pour consulter ses montants HT et sa TVA par chantier, ainsi que son PDF original s’il est disponible.'}
+          </p>
+        )}
         {splitSegments.some(seg => seg.value > 0) && <SplitBar className={styles.split} label={splitLabel} segments={splitSegments} />}
 
         <div className={styles.searchRow}>
@@ -776,7 +783,9 @@ export default function FinancesClient({
             {filtersActive
               ? 'Essayez un autre statut ou une autre recherche.'
               : activeTab === 'received'
-                ? 'Les factures reçues par votre plateforme de facturation électronique apparaîtront ici.'
+                ? canProcessReceivedInvoices
+                  ? 'Ajoutez une facture fournisseur avec son PDF original, puis répartissez son montant HT par chantier.'
+                  : 'Les factures reçues par votre plateforme de facturation électronique apparaîtront ici.'
                 : 'Changez de mois, ou créez un document.'}
             {filtersActive ? (
               <div className={styles.emptyAction}>
@@ -796,7 +805,7 @@ export default function FinancesClient({
                       <span aria-hidden="true"><Avatar name={client} size={34} /></span>
                       <span className={screen.mid}>
                         <span className={screen.rowTitle}>{client}</span>
-                        <span className={screen.rowSub}>{[q.number ?? 'Sans numéro', q.title ?? 'Sans titre'].join(' · ')}</span>
+                        <span className={screen.rowSub}>{[q.number ?? 'Sans numéro', q.title ?? 'Sans titre'].join(' - ')}</span>
                       </span>
                       <span className={screen.rowEnd}>
                         <span className={screen.amount}>{q.total_ttc != null ? formatCurrency(q.total_ttc) : '/'}</span>
@@ -818,8 +827,8 @@ export default function FinancesClient({
                       <span className={screen.mid}>
                         <span className={screen.rowTitle}>{client}</span>
                         <span className={screen.rowSub}>
-                          {[inv.number ?? 'Sans numéro', kind, inv.title].filter(Boolean).join(' · ')}
-                          {isOverdue && inv.due_date ? <span className={styles.late}> · échue le {shortDate(inv.due_date)}</span> : null}
+                          {[inv.number ?? 'Sans numéro', kind, inv.title].filter(Boolean).join(' - ')}
+                          {isOverdue && inv.due_date ? <span className={styles.late}> - échue le {shortDate(inv.due_date)}</span> : null}
                         </span>
                       </span>
                       <span className={screen.rowEnd}>
@@ -840,8 +849,8 @@ export default function FinancesClient({
                       <span className={screen.mid}>
                         <span className={screen.rowTitle}>{ri.supplier_name}</span>
                         <span className={screen.rowSub}>
-                          {[ri.invoice_number, shortDate(ri.invoice_date), ri.chantier_title].filter(Boolean).join(' · ')}
-                          {isOverdue && ri.due_date ? <span className={styles.late}> · échue le {shortDate(ri.due_date)}</span> : null}
+                          {[ri.invoice_number, shortDate(ri.invoice_date), ri.chantier_title].filter(Boolean).join(' - ')}
+                          {isOverdue && ri.due_date ? <span className={styles.late}> - échue le {shortDate(ri.due_date)}</span> : null}
                         </span>
                       </span>
                       <span className={screen.rowEnd}>
@@ -892,7 +901,7 @@ export default function FinancesClient({
               <section className={`${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Total TTC</span><StatusPill status={st.status}>{st.label}</StatusPill></div>
                 <div className={screen.big}>{q.total_ttc != null ? formatCurrency(q.total_ttc) : '/'}</div>
-                <div className={screen.sub}>{q.total_ht != null ? `${formatCurrency(q.total_ht)} HT` : ''}{q.title ? ` · ${q.title}` : ''}</div>
+                <div className={screen.sub}>{q.total_ht != null ? `${formatCurrency(q.total_ht)} HT` : ''}{q.title ? ` - ${q.title}` : ''}</div>
               </section>
               {primary ? <Button size="lg" className={styles.primary} onClick={primary.onClick}>{primary.label}</Button> : null}
               <ListGroup title="Informations">
@@ -950,10 +959,10 @@ export default function FinancesClient({
                 <div className={screen.sub}>
                   {inv.total_ht != null ? `${formatCurrency(inv.total_ht)} HT` : ''}
                   {inv.invoice_type !== 'avoir' && (inv.credited_ttc ?? 0) > 0
-                    ? ` · avoirs émis ${formatCurrency(inv.credited_ttc ?? 0)}`
+                    ? ` - avoirs émis ${formatCurrency(inv.credited_ttc ?? 0)}`
                     : ''}
                   {inv.invoice_type !== 'avoir' && ['sent', 'viewed', 'partial', 'overdue'].includes(inv.status)
-                    ? ` · reste à encaisser ${formatCurrency(remaining)}`
+                    ? ` - reste à encaisser ${formatCurrency(remaining)}`
                     : ''}
                 </div>
               </section>
@@ -997,7 +1006,7 @@ export default function FinancesClient({
               <section className={`${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Montant TTC</span><StatusPill status={st.status}>{st.label}</StatusPill></div>
                 <div className={screen.big}>{formatCurrency(ri.total_ttc)}</div>
-                <div className={screen.sub}>{formatCurrency(ri.total_ht)} HT · TVA {formatCurrency(ri.total_tva)}</div>
+                <div className={screen.sub}>{formatCurrency(ri.total_ht)} HT - TVA {formatCurrency(ri.total_tva)}</div>
               </section>
               <ListGroup title="Informations">
                 <ListRow title="Date de facture" trailing={<span className={styles.value}>{shortDate(ri.invoice_date)}</span>} />
@@ -1065,7 +1074,7 @@ export default function FinancesClient({
                 <ListRow
                   key={s.id}
                   title={s.label}
-                  description={`${s.amount_type === 'percentage' && s.percentage ? `${s.percentage}${NB}% · ` : ''}${shortDate(s.due_date)} · reste ${formatCurrency(s.remaining_amount)} sur ${formatCurrency(s.amount)}`}
+                  description={`${s.amount_type === 'percentage' && s.percentage ? `${s.percentage}${NB}% - ` : ''}${shortDate(s.due_date)} - reste ${formatCurrency(s.remaining_amount)} sur ${formatCurrency(s.amount)}`}
                   trailing={<span className={styles.value}>{formatCurrency(s.remaining_amount)}{paymentScheduleItemId === s.id ? <span className={styles.tick} aria-label=", sélectionnée"> ✓</span> : null}</span>}
                   onClick={() => { setPaymentScheduleItemId(s.id); setPaymentAmount(String(s.remaining_amount)) }}
                 />
@@ -1073,7 +1082,7 @@ export default function FinancesClient({
             </ListGroup>
             {paymentScheduleItemId !== '__full__' ? (
               <label className={styles.field}>
-                <span>Montant reçu · reste {formatCurrency(paymentModal.schedule.find(s => s.id === paymentScheduleItemId)?.remaining_amount ?? 0)}</span>
+                <span>Montant reçu - reste {formatCurrency(paymentModal.schedule.find(s => s.id === paymentScheduleItemId)?.remaining_amount ?? 0)}</span>
                 <input
                   type="number"
                   min="0.01"

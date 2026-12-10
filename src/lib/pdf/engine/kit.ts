@@ -140,7 +140,7 @@ export function drawCompactHeader(doc: PdfDoc, brand: Brand, heading: DocTitle):
   const F = doc.fonts
   const top = PAGE.height - PAGE.headerTop
   const h = drawBrand(doc, brand, PAGE.margin, top, 19.5)
-  const label = pdfText(`${heading.title}${heading.number ? ` ${heading.number}` : ''} · suite`)
+  const label = pdfText(`${heading.title}${heading.number ? ` ${heading.number}` : ''} - suite`)
   const w = textWidth(F.regular, K.small + 0.7, label)
   doc.page.drawText(label, { x: PAGE.width - PAGE.margin - w, y: top - h / 2 - 3, size: K.small + 0.7, font: F.regular, color: COLOR.secondary })
   const line = top - h - 10.5
@@ -470,7 +470,7 @@ export function installFooter(doc: PdfDoc, legalLines: string[]): void {
   doc.onFinishPage = ({ page, pageIndex, pageCount }) => {
     const pageLabel = `Page ${pageIndex + 1} / ${pageCount}`
     const last = lines.length ? lines[lines.length - 1] : ''
-    const merged = last ? `${last} · ${pageLabel}` : pageLabel
+    const merged = last ? `${last} - ${pageLabel}` : pageLabel
     const out = last && textWidth(F.regular, K.foot, merged) <= CONTENT_WIDTH
       ? [...lines.slice(0, -1), merged]
       : [...lines, pageLabel]

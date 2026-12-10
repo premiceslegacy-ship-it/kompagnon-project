@@ -1,70 +1,74 @@
-# Cache KV sur le dashboard — fait le 2 sept. 2026
+# Cache dashboard : état observé et protocole
 
-**Statut : implémenté et vérifié en conditions réelles.** Voir "Ce qui a été fait" en bas de ce document. Le reste de cette page documente le contexte et la décision initiale (reportée le 1er sept., traitée le lendemain avec une approche plus sûre que celle prévue ici : injection de dépendances plutôt que duplication).
+**État au 8 décembre 2026 :** le cache dashboard existe déjà dans le code. L’audit source et les mesures locales synthétiques ci-dessous ne justifient pas de nouveau cache ni de correction de performance pour l’instant. Les mesures HTTP utilisent le serveur Node fourni, pas le Worker OpenNext ni une trace navigateur.
 
-## Constat
+## Architecture actuellement présente
 
-Le cache incrémental OpenNext est provisionné mais inutilisé. `wrangler.jsonc` déclare deux bindings KV :
+- `src/lib/data/queries/dashboard-cached.ts` enveloppe `getDashboardStats`, `getPrevMonthKPIs`, `getBillingTrend` et `getDashboardSetupReadiness` dans `unstable_cache`, avec `revalidate: 60`.
+- La clé reçoit les arguments de chaque fonction : `orgId` et mois, plus le booléen composite `canViewChantierRisks` pour les statistiques. Le wrapper résout ce booléen avec les permissions `chantiers.expenses.view` et `chantiers.view` avant l’appel cache.
+- Le dashboard résout `orgId` via `getCurrentOrganizationId()` hors du cache. Ce chemin vérifie l’utilisateur avec `auth.getUser()` et lit son membership actif. Le contexte de rôle et les permissions sont également résolus côté session.
+- **Ces clés ne sont pas une frontière d’autorisation.** `createAdminClient()` utilise le service role et contourne RLS. Les gardes de page, la résolution de l’organisation, les filtres de données, les rôles et les permissions doivent rester corrects indépendamment d’un hit cache. Le rôle n’est pas un argument des caches KPI, tendance ou readiness ; la page actuelle ne rend la tendance qu’avec `dashboard.view_ca` et la readiness qu’au rôle `owner`. Cela ne prouve pas l’isolation entre rôles ou organisations.
+- `open-next.config.ts` branche les caches KV configurés dans `wrangler.jsonc`. Les mesures HTTP ci-dessous utilisent `next start` et le cache local sur disque du serveur fourni : elles ne qualifient ni OpenNext ni KV.
+## Protections vérifiées et assertions non démontrées
 
-```
-NEXT_INC_CACHE_KV  (id: 5a526e05657d4d0b944a1f8d8d09b109)
-NEXT_TAG_CACHE_KV  (id: d0c1ba14b0a441679d0ccc9fa0a448e0)
-```
+- Dans le code : `createClient()` lit la session cookie ; `getCurrentOrganizationId()` réutilise `auth.getUser()` et le membership actif. Le dashboard reçoit ses permissions depuis le contexte de session ; `canViewChantierRisks` est calculé avant le cache et fait partie des arguments des statistiques. La page conditionne les chiffres CA à `dashboard.view_ca` et la checklist au rôle `owner`.
+- En local : la session owner authentifiée a résolu le membership Morel et lu le chantier cible via RLS ; la lecture du résumé de coûts a rendu 2 984 € HT, conforme à cette fixture.
+- Non vérifiés : un second tenant sur le même mois, deux rôles du même tenant, le refus d’accès aux propres coûts, toutes les branches de filtre organisation, les erreurs, les mutations, l’invalidation réelle et les hits KV sur Worker. L’organisation Morel n’a qu’un membership actif `owner` ; les acteurs synthétiques A/B/viewer des fixtures d’isolation ne sont pas présents dans cette base locale.
+- Le changement de mois teste seulement un argument différent de cache ; il ne teste ni l’organisation ni le rôle. Les anciennes affirmations « isolation confirmée », « environ 5× », HTML sans fuite et tests 153/153 ne sont pas reproduites ici et ne valent pas preuve actuelle.
+- Le commentaire actuel de la page cite aussi un p95 d’environ 10 s sans cache ; aucune trace ni protocole correspondant n’a été observé ici. Ce n’est pas un chiffre actuel vérifié.
 
-`open-next.config.ts` les branche déjà comme `incrementalCache`/`tagCache`. Mais aucun appel `unstable_cache` n'existe dans `src/lib/data/queries/`, donc ce cache ne sert jamais : chaque navigation recalcule tout depuis Supabase. C'est le levier de performance le plus visible identifié dans l'audit de la Phase 7.
 
-Le dashboard (`src/lib/data/queries/dashboard.ts`, 754 lignes) est l'endpoint le plus lourd : `getDashboardStats` seule fait ~18 requêtes Supabase en un `Promise.all`, plus `getDashboardSetupReadiness` et `getPrevMonthKPIs` à côté. `dashboard/page.tsx` appelle en tout 8 modules de queries.
+## Invalidation observée
 
-## Pourquoi ce n'est pas un simple wrapper
+- Aucun `revalidateTag` ni `updateTag` n’est présent dans les mutations recherchées ; les enveloppes n’ont pas de tags.
+- Plusieurs mutations appellent `revalidatePath('/dashboard')`. Le code ne démontre pas que ces appels invalident les entrées `unstable_cache`. Ne pas promettre une actualisation immédiate après mutation : le TTL de 60 s est configuré, mais sa fraîcheur effective doit être exercée sur le runtime livré.
+- Vérification à faire dans la qualification locale : remplir une entrée, changer une donnée de dashboard via l’action autorisée, puis relire sans et avec expiration/invalidation attendue. Ne pas exécuter ce scénario sur une base partagée ou réelle.
 
-`unstable_cache` de Next.js **ne peut pas envelopper une fonction qui lit `cookies()`**. Or `getDashboardStats` et consorts appellent `createClient()` (`@/lib/supabase/server`), qui lit la session via les cookies de la requête — c'est un accès dynamique par utilisateur, incompatible avec le cache de Next (qui lèverait une erreur `Dynamic Server Usage`, ou pire, mettrait en cache une réponse liée à une session dans un cache partagé).
+## Mesures de diagnostic réellement effectuées
 
-La seule architecture correcte : des variantes qui utilisent `createAdminClient()` (service role, pas de cookies) et prennent `orgId` en **paramètre explicite** plutôt que de le résoudre depuis la session à l'intérieur de la fonction cachée.
+Cible autorisée : base synthétique `atelier-personas-20261206`, API locale `127.0.0.1:56321`, DB `127.0.0.1:56322`. Le statut explicite et `supabase/config.toml` correspondaient au projet attendu. L’acteur owner a été résolu via membership actif limité à l’organisation Morel ; les lectures métier ci-dessous ont utilisé un client utilisateur authentifié (RLS), pas un client service role. Ces mesures DAL directes n’étaient pas dans un contexte Next.
 
-## Pourquoi c'est reporté
+| Opération | Premier appel | Répétitions | Résultat et limites |
+|---|---:|---:|---|
+| `getDashboardStats('2026-12')`, branche des alertes de marge désactivée | 19 requêtes PostgREST, 235,75 ms | 8 runs : 19 appels/run, p50 26,10 ms, p95 51,21 ms | HTTP 2xx ; mesure du DAL seul, pas de la page, et pas de la branche service role utilisée pour les alertes de marge. |
+| Groupe parallèle `getDashboardStats` + KPI mois précédent + tendance 6 mois + readiness | 28 appels, 166,61 ms | 8 runs : 28 appels/run, p50 32,07 ms, p95 77,85 ms | Client utilisateur ; branche des alertes de marge désactivée. N’inclut pas les autres chargements du dashboard ni le cache. |
+| `getChantierCostSummaries` pour le chantier synthétique donné | 4 appels, 56,94 ms | 8 runs : 4 appels/run, p50 9,18 ms, p95 26,15 ms | Coût calculé 2 984 € HT, conforme à la fixture ; RLS utilisateur. |
+| Chaîne de lecture détail devis (3 sélections séquentielles, équivalentes à `getQuoteById`) | 3 appels, 25,71 ms | 8 runs : p50 9,77 ms, p95 11,75 ms | 1 section et 3 lignes ; requêtes directes source-équivalentes, pas la page complète de l’éditeur. |
 
-- `createAdminClient()` contourne RLS par design. Le code actuel s'appuie sur RLS *et* filtre explicitement `.eq('organization_id', orgId)` sur chaque requête (défense en profondeur déjà en place, vérifié par lecture) — donc le passage au client admin est net sur le papier, mais dupliquer ~750 lignes de logique métier dense en une seconde implémentation "cache-compatible" crée un risque réel de divergence entre les deux versions au fil des évolutions futures, et un risque de régression multi-tenant si un seul filtre `organization_id` est oublié dans la copie.
-- Aucun profiling réel n'a encore mesuré si le dashboard est effectivement le goulot dominant en production — l'audit l'identifie comme le plus lourd *structurellement* (nombre de requêtes), pas par une mesure de latence réelle.
-- Décision du 1er sept. 2026 : prioriser un chantier plus sûr (fusion des deux requêtes séquentielles du middleware SELF_SERVICE_MODE, déjà fait et validé en conditions réelles) et mesurer d'abord avec un script de charge avant d'investir dans ce refactor plus lourd.
+Les « premiers appels » ne sont **pas** des mesures de cache froid ; les répétitions ne sont **pas** des hits cache chaud. Les runs répétés donnent seulement un ordre de grandeur sur ce petit jeu local réutilisé. Avec huit échantillons, le p95 est le maximum observé et n’est pas une estimation robuste. Aucun goulot démontré par ces chiffres ; aucune latence de production ou Core Web Vital ne peut en être déduite.
 
-## Plan si on y revient
+## Mesures HTTP du serveur fourni
 
-1. **Mesurer d'abord** : lancer le script de charge (`scripts/load-test.mjs`, à créer si pas encore fait) contre `npm run preview` sur `/dashboard` pour confirmer que c'est bien le goulot avant d'investir.
-2. **Créer les variantes cache-compatibles** à côté des fonctions existantes (ne pas remplacer directement) : `getDashboardStatsCached(orgId, month)` dans un nouveau fichier ou en fin de `dashboard.ts`, utilisant `createAdminClient()`, chaque requête gardant son `.eq('organization_id', orgId)` explicite copié à l'identique depuis l'original.
-3. **Envelopper avec `unstable_cache`** :
-   ```ts
-   import { unstable_cache } from 'next/cache'
-   const getCached = unstable_cache(
-     async (orgId: string, month: string) => { /* logique admin */ },
-     ['dashboard-stats'],
-     { revalidate: 60, tags: [`dashboard:${orgId}`] }
-   )
-   ```
-   v1 : TTL 60 secondes suffit pour des KPI qui tolèrent une minute de latence, sans se lancer dans l'invalidation par tag depuis les mutations (v2 seulement si le TTL s'avère insuffisant en usage réel).
-4. **Clé de cache toujours dérivée de `orgId`** — jamais de cache partagé sans org dans la clé, sous peine de fuite cross-tenant.
-5. **`dashboard/page.tsx`** appelle la variante cachée à la place de l'originale, uniquement pour ce call site (les autres consommateurs de `getDashboardStats` — s'il y en a — restent sur l'original tant qu'ils ne sont pas audités un par un).
-6. **Tester l'isolation multi-tenant** : 2 comptes de 2 organisations différentes, vérifier qu'aucune donnée ne fuit entre les deux malgré le cache partagé côté KV.
-7. **Mesurer après** et comparer au chiffre de l'étape 1.
+Serveur parent fourni : `http://localhost:3466`, Node 24.22.1, Next 16.4.5 en `next start`, artefact `.next` existant (non construit par cette contribution), annoncé source-équivalent à `main`. Session owner synthétique générée en mémoire ; requêtes séquentielles, corps contrôlés en mémoire et jamais imprimés. Première réponse puis huit répétitions identiques. Cache non réinitialisé ; l’état initial est inconnu, donc aucun accès n’est qualifié de « froid » et aucune répétition de « hit chaud ». Tous les statuts étaient 200 et le contrôle de contenu indiqué a réussi.
 
-## Fichiers concernés
+| Route | Premier accès : TTFB / total / octets | 8 répétitions : TTFB p50 / p95 ; total p50 / p95 | Contrôle |
+|---|---:|---:|---|
+| `/dashboard?mois=2026-12` | 1 823,06 / 2 316,15 ms / 53 376 | 135,86 / 1 153,40 ms ; 143,31 / 1 164,88 ms | Libellés dashboard attendus ; session owner. La branche de permission marge n’a pas été forcée à `false`, contrairement au test DAL précédent, mais aucun compteur n’établit ici qu’un résultat de marge a été produit. |
+| `/chantiers/{id synthétique}` | 386,48 / 628,65 ms / 69 823 | 219,34 / 612,64 ms ; 399,79 / 809,20 ms | Titre du chantier présent. |
+| `/finances/quote-editor?id={devis synthétique}` | 177,71 / 291,03 ms / 68 246 | 133,24 / 304,99 ms ; 181,39 / 327,83 ms | Identifiant ou numéro du devis présent. |
+| `/api/sarah/page-context?pathname=/dashboard` | 285,71 / 286,23 ms / 42 | 168,64 / 399,67 ms ; 168,89 / 399,99 ms | JSON avec libellé dashboard et contexte nul. |
+| `/api/sarah/actions` | 236,93 / 237,10 ms / 14 | 96,95 / 107,87 ms ; 97,08 / 108,01 ms | JSON avec tableau `actions`. |
 
-- `src/lib/data/queries/dashboard.ts` (getDashboardStats, getDashboardSetupReadiness, getPrevMonthKPIs)
-- `src/app/(app)/dashboard/page.tsx` (8 modules de queries appelés)
-- `open-next.config.ts`, `wrangler.jsonc` (KV déjà configuré, rien à changer côté infra)
+TTFB est le délai jusqu’aux en-têtes HTTP ; « total » inclut la lecture complète du corps. Avec n=8, le p95 au rang le plus proche est le maximum observé. Ces temps ne séparent pas serveur/DB/rendu et ne sont pas des Core Web Vitals. Aucun compteur DAL n’a été recueilli pour ces requêtes complètes. Sarah a été exercée en GET seulement ; aucun POST ni appel IA.
 
-## Ce qui a été fait (2 sept. 2026)
 
-Approche retenue, plus sûre que la duplication prévue ci-dessus : **injection de dépendances plutôt que copie de logique**. Les trois fonctions de `dashboard.ts` acceptent maintenant un paramètre optionnel `deps: { client: SupabaseClient; orgId: string }` — si absent, comportement inchangé (client de session + org résolue depuis les cookies) ; si fourni, aucun appel à `cookies()`. Zéro ligne de logique métier dupliquée, donc aucun risque de divergence entre une version "normale" et une version "cache" qui auraient évolué séparément.
+## Mesure navigateur de la candidate intégrée
 
-- `src/lib/data/queries/dashboard.ts` : `getDashboardStats`, `getDashboardSetupReadiness`, `getPrevMonthKPIs` acceptent `deps?: { client, orgId }`.
-- `src/lib/data/queries/dashboard-cached.ts` (nouveau) : enveloppe ces trois fonctions avec `unstable_cache` (TTL 60s, pas d'invalidation par tag en v1), en injectant `createAdminClient()` + l'`orgId` résolu par l'appelant. La clé de cache Next inclut automatiquement les arguments (`orgId`, `month`) — isolation multi-tenant garantie structurellement, pas seulement par convention.
-- `src/app/(app)/dashboard/page.tsx` : résout `orgId` via `getCurrentOrganizationId()` (hors cache, avant l'appel), puis appelle les variantes `*Cached`.
+Même instance synthétique Morel, `localhost:3466`, Node 24.22.1 et Next 16.4.5 en production locale. Chrome, largeur émulée 390 px, acteur owner, service worker contourné, sans limitation CPU/réseau. Un premier document puis cinq répétitions par route. Le navigateur et le serveur ne sont pas vidés de leurs caches. Des qualifications et un build du site s’exécutaient sur la même machine : ce relevé ne constitue pas un avant/après comparable aux appels HTTP précédents.
 
-**Vérifié en conditions réelles** (`npm run preview`, vrai runtime Workers, vrai KV, compte démo Weber) :
-- Gain mesuré : 2,18s (cache froid) → 0,66s puis 0,44s (cache chaud), environ 5x plus rapide.
-- Isolation par clé confirmée : changer un paramètre (testé avec `?mois=`, même mécanisme que `orgId`) force un cache froid puis redevient rapide au hit suivant — preuve directe que le cache ne peut pas mélanger deux organisations.
-- Contenu de la page vérifié (grep sur le HTML rendu) : les bonnes données de l'organisation apparaissent, aucune fuite constatée.
-- `npm run build` et `opennextjs-cloudflare build` passent sans erreur `Dynamic Server Usage` (qui aurait signalé un accès `cookies()` resté dans le chemin caché).
-- Suite de tests complète : 153/153 toujours au vert.
+| Document | Premier TTFB / document complet | 5 répétitions : TTFB p50 / maximum | Document complet p50 / maximum |
+|---|---:|---:|---:|
+| Dashboard, décembre 2026 | 189 / 430 ms | 230 / 293 ms | 253 / 319 ms |
+| Fiche chantier synthétique | 675 / 943 ms | 316 / 385 ms | 559 / 637 ms |
+| Éditeur du devis synthétique | 638 / 883 ms | 344 / 1 201 ms | 702 / 1 397 ms |
 
-**Non fait / laissé pour plus tard si besoin** : invalidation par tag depuis les mutations (le TTL 60s seul suffit pour des KPI qui tolèrent une minute de latence) ; test d'isolation avec un deuxième compte réel connecté simultanément (non fait pour éviter de créer un compte de test supplémentaire en base ; l'isolation est démontrée par construction de la clé de cache, qui est un mécanisme Next standard, pas une logique maison).
+Les dix-huit documents ont répondu HTTP 200. TTFB = `responseStart - requestStart` ; document complet = `responseEnd - startTime`, via `PerformanceNavigationTiming`. Ces mesures ne couvrent pas toute l’hydratation, ne sont pas des Core Web Vitals et ne qualifient pas le Worker de production. Avec cinq répétitions, le p95 serait seulement le maximum. Aucun gain de vitesse ni nouvel état de cache n’est revendiqué. Aucun POST IA ou vocal n’a été nécessaire.
+
+## Limites restantes et protocole
+
+- Les GET dashboard, fiche chantier, éditeur devis et Sarah contexte/actions sont mesurés dans les conditions HTTP décrites ci-dessus. La liste chantiers n’a pas été exercée. Les routes de lecture Sarah ont été utilisées sans POST ni fournisseur IA.
+- Aucun accès ne peut être étiqueté « froid » ou « chaud » : le cache du serveur `next start` est local sur disque, son état n’a pas été observé et il n’a pas été réinitialisé. Il n’y a ni invalidation par mutation, ni test d’isolation cross-tenant ou cross-role dans ce run.
+- Les seules identités alternatives connues par les fixtures d’isolation (Tenant A, Tenant B, Viewer) sont absentes de la base locale ; aucun second rôle ou tenant n’a été créé. L’isolation et la visibilité négative des coûts restent donc `NOT_TESTED`.
+- Pour une future correction justifiée : garder le même serveur/runtime, acteur, fixture et geste avant/après ; relever TTFB, durée HTTP totale, octets et compteurs de requêtes. Qualifier un accès « froid » uniquement si l’absence de l’entrée est vérifiée. N’utiliser que des comptes synthétiques déjà présents pour tester les mêmes mois entre organisations et les permissions entre rôles.
+
+Les temps HTTP ici ne sont pas des Core Web Vitals : aucune trace navigateur hydratée n’a été recueillie. Node `next start` ne qualifie pas le Worker OpenNext ni son binding KV.

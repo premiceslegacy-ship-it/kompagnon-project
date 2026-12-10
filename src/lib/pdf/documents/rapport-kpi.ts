@@ -64,7 +64,7 @@ export async function renderRapportKpiPdfWithFonts(data: RapportKpiPdfData, font
   const brand = { logo: logoImg, name: organization.name }
   const heading = { title: vue === 'mois' ? 'Rapport mensuel' : 'Rapport annuel', number: vue === 'mois' ? `${MONTHS_FR[month - 1]} ${year}` : String(year) }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
-  installFooter(doc, [pdfText([organization.name, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' · '))])
+  installFooter(doc, [pdfText([organization.name, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' - '))])
   doc.addPage()
 
   drawMeta(doc, [
@@ -78,8 +78,8 @@ export async function renderRapportKpiPdfWithFonts(data: RapportKpiPdfData, font
   drawKpiTiles(doc, [
     { label: collectedLabel, value: fmt(r?.encaisse ?? ar?.encaisse ?? 0) },
     { label: 'TVA facturée', value: fmt(r?.tvaDue ?? ar?.tvaDue ?? 0) },
-    { label: 'Bénéfice estimé', value: fmt(actualMargin), note: `${fmtPct(actualMarginPct)} · avant impôts et charges fixes` },
-    { label: 'Bénéfice prévu sur factures', value: hasProjectedMargin ? fmt(projectedMargin) : '—', note: hasProjectedMargin ? `${fmtPct(projectedMarginPct)} · coûts lignes` : 'aucun coût interne saisi' },
+    { label: 'Bénéfice estimé', value: fmt(actualMargin), note: `${fmtPct(actualMarginPct)} - avant impôts et charges fixes` },
+    { label: 'Bénéfice prévu sur factures', value: hasProjectedMargin ? fmt(projectedMargin) : '-', note: hasProjectedMargin ? `${fmtPct(projectedMarginPct)} - coûts lignes` : 'aucun coût interne saisi' },
     { label: 'Chantiers terminés', value: String(r?.chantiersTermines ?? ar?.chantiersTermines ?? 0) },
     ar
       ? { label: 'Nouveaux clients', value: String(ar.nouveauxClients) }
@@ -116,7 +116,7 @@ export async function renderRapportKpiPdfWithFonts(data: RapportKpiPdfData, font
       cells: [
         { value: pdfText(p.personName) },
         { value: fmtH(p.hours), bold: true },
-        { value: hoursReport.total > 0 ? `${((p.hours / hoursReport.total) * 100).toFixed(0)} %` : '—' },
+        { value: hoursReport.total > 0 ? `${((p.hours / hoursReport.total) * 100).toFixed(0)} %` : '-' },
       ],
     }))
     drawKitTable(doc, cols, rows, { gap, gapTop: 4 })

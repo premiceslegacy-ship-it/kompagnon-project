@@ -65,6 +65,19 @@
   padding: 0;
   color: var(--at-encre-2);
 }
+.voiceButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 90px;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--at-encre-2);
+  font: 500 12px/16px var(--font-inter);
+  white-space: nowrap;
+}
 
 
 .messages {
@@ -338,28 +351,29 @@
 
 .composerSurface {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   min-width: 0;
-  padding: 8px;
+  padding: 8px 10px;
   border: 1px solid var(--at-trait);
   border-radius: var(--at-rayon-champ);
-  background: var(--at-fond);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--at-accent) 4%, var(--at-fond)), var(--at-carte) 56%);
 }
 
 .composerInput {
-  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 56px;
   max-height: 160px;
-  padding: 10px 8px;
+  padding: 10px 4px;
   border: 0;
   border-radius: var(--at-rayon-controle-petit);
   outline: none;
   resize: none;
   background: transparent;
   color: var(--at-encre);
-  font: 400 15px/22px var(--font-inter);
+  font: 400 16px/23px var(--font-inter);
 }
 
 .composerInput::placeholder {
@@ -367,10 +381,6 @@
   opacity: 1;
 }
 
-.composerInput:focus-visible {
-  outline: 2px solid var(--at-accent-texte);
-  outline-offset: 1px;
-}
 
 .composerInput:disabled {
   cursor: not-allowed;
@@ -380,16 +390,34 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.composerAction {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 64px;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--at-encre-2);
+  font: 500 12px/16px var(--font-inter);
+  white-space: nowrap;
 }
 
 .sendButton {
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 92px;
   min-height: 44px;
-  padding: 0;
+  padding-inline: 12px;
+  white-space: nowrap;
 }
 
 .keyboardHint {
@@ -517,17 +545,325 @@
   .iconButton {
     flex-basis: 44px;
   }
+  .keyboardHint {
+    display: none;
+  }
+
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .typingDot,
-  .voiceBars[data-active='true'] .voiceBar {
-    animation: none;
-  }
-}
 
 @media (min-width: 900px) {
   .sheet {
     height: min(86dvh, 760px);
+  }
+}
+.deliveryStatus {
+  color: var(--at-encre-aide);
+}
+
+.deliveryStatus[data-status='sending'] {
+  color: var(--at-accent-texte);
+}
+
+.deliveryStatus[data-status='failed'],
+.deliveryStatus[data-status='uncertain'] {
+  color: var(--at-danger-texte);
+}
+
+.deliveryStatus::before {
+  content: '-';
+  margin-inline: 6px;
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.composerLabel {
+  color: var(--at-encre);
+  font: 600 12px/18px var(--font-inter);
+}
+
+
+.composerSurface {
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 180ms ease;
+}
+
+.composerSurface[data-state='focus'] {
+  border-color: var(--at-accent-texte);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--at-accent) 10%, var(--at-carte)), var(--at-carte) 58%, color-mix(in srgb, var(--at-accent) 4%, var(--at-fond)));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--at-accent) 18%, transparent), 0 6px 24px -8px color-mix(in srgb, var(--at-accent) 32%, transparent);
+}
+
+.composerSurface[data-state='sending'] {
+  border-color: color-mix(in srgb, var(--at-accent-texte) 54%, var(--at-trait));
+  background: linear-gradient(140deg, color-mix(in srgb, var(--at-accent) 12%, var(--at-carte)), var(--at-carte) 62%);
+}
+
+.composerSurface[data-state='error'] {
+  border-color: var(--at-danger-texte);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--at-baisse) 7%, var(--at-carte)), var(--at-carte) 60%);
+}
+
+.messageRow {
+  animation: sarah-message-in 180ms ease-out both;
+}
+
+.typingDots > span:first-child {
+  margin-right: 4px;
+  color: var(--at-encre-2);
+  font: 400 12px/18px var(--font-inter);
+}
+
+.actionButton {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+
+@keyframes sarah-message-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typingDot,
+  .voiceBars[data-active='true'] .voiceBar,
+  .messageRow {
+    animation: none;
+  }
+
+  .composerSurface {
+    transition: none;
+  }
+}
+.deliveryStatus[data-status='sent'],
+.actionStatus[data-status='success'] {
+  color: var(--at-accent-texte);
+}
+
+.actionStatus[data-status='error'] {
+  color: var(--at-danger-texte);
+}
+
+/* ─── Cockpit Sarah : avatar vivant, réponse qui se révèle, saisie à halo ─────────── */
+
+@property --sarah-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes sarah-spin {
+  to { --sarah-angle: 360deg; }
+}
+
+@keyframes sarah-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.18); }
+}
+
+@keyframes sarah-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+@keyframes sarah-word-in {
+  from { opacity: 0; filter: blur(5px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+.orb {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.orb::before,
+.orb::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: conic-gradient(from var(--sarah-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+}
+
+.orb::before {
+  inset: -2.5px;
+  z-index: -1;
+  opacity: 0.7;
+}
+
+.orb::after {
+  inset: -4px;
+  z-index: -2;
+  opacity: 0;
+  filter: blur(9px);
+}
+
+.orb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--at-carte);
+  background: var(--at-sarah-fond);
+  object-fit: cover;
+}
+
+.orb[data-state='thinking']::before,
+.orb[data-state='thinking']::after {
+  animation: sarah-spin 2.4s linear infinite;
+}
+
+.orb[data-state='thinking']::before { opacity: 1; }
+.orb[data-state='thinking']::after { opacity: 0.55; }
+
+.orb[data-state='listening']::before {
+  animation: sarah-spin 5s linear infinite;
+  opacity: 1;
+}
+
+.orb[data-state='listening']::after {
+  animation: sarah-breathe 1.8s ease-in-out infinite;
+}
+
+.word {
+  animation: sarah-word-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.thinking {
+  display: grid;
+  gap: 9px;
+  min-width: min(260px, 70vw);
+  padding: 12px 14px 14px;
+  border: 1px solid var(--at-trait);
+  border-radius: var(--at-rayon-carte);
+  border-top-left-radius: var(--at-rayon-controle-petit);
+  background: var(--at-carte);
+}
+
+.thinkingLabel {
+  color: var(--at-encre-2);
+  font: 500 13px/18px var(--font-inter);
+  background: linear-gradient(90deg, var(--at-encre-2) 35%, var(--at-accent-texte) 50%, var(--at-encre-2) 65%) 120% 0 / 240% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sarah-shimmer 1.9s linear infinite;
+}
+
+.skel {
+  display: block;
+  height: 8px;
+  border-radius: var(--at-rayon-pilule);
+  background: linear-gradient(90deg, var(--at-trait) 30%, color-mix(in srgb, var(--at-accent) 32%, var(--at-trait)) 50%, var(--at-trait) 70%) 120% 0 / 240% 100% no-repeat;
+  animation: sarah-shimmer 1.6s linear infinite;
+}
+
+.appHeaderContext[data-thinking] {
+  color: var(--at-accent-texte);
+}
+
+.intro {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0 10px;
+  text-align: center;
+}
+
+.intro p {
+  margin: 10px 0 0;
+  color: var(--at-encre);
+  font: 600 17px/24px var(--font-inter);
+  letter-spacing: -0.01em;
+}
+
+.intro p + span {
+  max-width: 100%;
+  padding: 3px 11px;
+  border: 1px solid var(--at-trait);
+  border-radius: var(--at-rayon-pilule);
+  background: var(--at-carte);
+  color: var(--at-encre-2);
+  font: 500 12px/18px var(--font-inter);
+  overflow-wrap: anywhere;
+}
+
+.sarahMessageBubble {
+  box-shadow: 0 1px 0 var(--at-reflet) inset, 0 10px 24px -18px color-mix(in srgb, var(--at-encre) 35%, transparent);
+}
+
+.suggestionButton {
+  border-color: color-mix(in srgb, var(--at-accent) 38%, var(--at-trait));
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.suggestionButton:hover:not(:disabled) {
+  border-color: var(--at-accent-texte);
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--at-accent) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.composerSurface {
+  position: relative;
+}
+
+.composerSurface::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sarah-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+  -webkit-mask: linear-gradient(var(--at-masque) 0 0) content-box, linear-gradient(var(--at-masque) 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.composerSurface[data-state='focus']::before {
+  opacity: 0.9;
+  animation: sarah-spin 7s linear infinite;
+}
+
+.composerSurface[data-state='sending']::before {
+  opacity: 1;
+  animation: sarah-spin 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb::before,
+  .orb::after,
+  .word,
+  .thinkingLabel,
+  .skel,
+  .composerSurface::before {
+    animation: none !important;
+  }
+
+  .suggestionButton:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .thinkingLabel {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+  }
+
+  .orb::before,
+  .orb::after,
+  .composerSurface::before {
+    display: none;
   }
 }

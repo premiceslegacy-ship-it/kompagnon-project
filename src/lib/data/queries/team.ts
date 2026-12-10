@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { getCachedUser } from './session-cache'
 
 export type TeamMember = {
   membership_id: string
@@ -24,7 +25,7 @@ export type TeamMember = {
 export async function getTeamMembers(): Promise<TeamMember[]> {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   if (!user) return []
 
   const { data: myMembership } = await supabase

@@ -12,7 +12,7 @@ import { SearchField } from '@/components/ui/SearchField'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatCurrency } from '@/components/shared'
 import { CreateChoiceSheet, NewChantierSheet } from './ChantierSheets'
-import { STATUS_FILTERS, chantierProgress, fmtHours, fmtShortDate, recurrenceLabel, statusPill } from './chantiersModel'
+import { STATUS_FILTERS, chantierProgress, fmtDateRange, fmtHours, fmtShortDate, recurrenceLabel, statusPill } from './chantiersModel'
 import type { Chantier } from '@/lib/data/queries/chantiers'
 import { useChantiers, type ChantiersProps } from './useChantiers'
 import screen from '@/components/layout/Screen.module.css'
@@ -44,7 +44,7 @@ export default function ChantiersClient(props: ChantiersProps) {
     { label: 'Entretien', onSelect: () => q.goTo('/chantiers/entretien', "Ouverture de l'entretien...") },
   ]
 
-  const summary = `${stats.enCours}${NB}en cours · ${stats.terminesCeMois}${NB}terminé${stats.terminesCeMois > 1 ? 's' : ''} ce mois · ${fmtHours(stats.heuresCeMois)}${NB}pointées`
+  const summary = `${stats.enCours}${NB}en cours - ${stats.terminesCeMois}${NB}terminé${stats.terminesCeMois > 1 ? 's' : ''} ce mois - ${fmtHours(stats.heuresCeMois)}${NB}pointées`
 
   return (
     <main className={screen.root}>
@@ -107,15 +107,15 @@ export default function ChantiersClient(props: ChantiersProps) {
               {pageData.items.map(c => {
                 const pill = statusPill(c.status)
                 const rec = recurrenceLabel(c.recurrence)
-                const place = [c.client?.company_name, c.city].filter(Boolean).join(' · ')
-                const dates = c.start_date || c.estimated_end_date ? `${fmtShortDate(c.start_date)} → ${fmtShortDate(c.estimated_end_date)}` : ''
+                const place = [c.client?.company_name, c.city].filter(Boolean).join(' - ')
+                const dates = fmtDateRange(c.start_date, c.estimated_end_date)
                 return (
                   <ListRow
                     key={c.id}
                     href={`/chantiers/${c.id}`}
                     leading={leadingFor(c)}
                     title={c.title}
-                    description={[place, rec, dates].filter(Boolean).join(' · ') || undefined}
+                    description={[place, rec, dates].filter(Boolean).join(' - ') || undefined}
                     trailing={
                       <span className={styles.trailStack}>
                         <span className={styles.amount}>{formatCurrency(c.budget_ht)}</span>

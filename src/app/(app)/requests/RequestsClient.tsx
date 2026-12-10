@@ -52,7 +52,7 @@ export default function RequestsClient({ initialRequests }: { initialRequests: Q
                     key={request.id}
                     leading={<Avatar name={request.name} />}
                     title={request.name}
-                    description={[request.subject ?? request.prestation_type, formatRequestDate(request.created_at, false)].filter(Boolean).join(' · ')}
+                    description={[request.subject ?? request.prestation_type, formatRequestDate(request.created_at, false)].filter(Boolean).join(' - ')}
                     trailing={<StatusPill status={status.status}>{status.label}</StatusPill>}
                     onClick={() => q.open(request)}
                   />

@@ -36,14 +36,4 @@ describe('voix de Sarah', () => {
     expect(read('src/app/api/cron/sarah-proactive/route.ts')).toContain('Je me permets de vous relancer')
   })
 
-  it('tutoie aussi dans l\'accueil et les indications du widget, sans toucher aux messages système', () => {
-    const widget = read('src/components/sarah/SarahWidget.tsx')
-    expect(widget).toContain('Je suis Sarah, ton assistante')
-    expect(widget).toContain('Tu peux aussi me parler')
-    expect(widget).toContain('Pose ta question ou donne une instruction')
-    expect(widget).not.toContain('votre assistante')
-    expect(widget).not.toContain('Posez votre question')
-    // Les erreurs et quotas restent des messages d\'application, vouvoyés.
-    expect(widget).toContain('Vous avez utilisé toutes vos minutes ce mois-ci.')
-  })
 })

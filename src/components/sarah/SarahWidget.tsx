@@ -5,14 +5,14 @@ import React, {
 } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
-  Send, Mic, MicOff, X, ChevronDown,
+  Send, Mic, MicOff, X,
   AlertCircle, CheckCircle2, ExternalLink, Zap, PhoneOff,
   Paperclip, FileText, ImageIcon, AudioLines, Loader2,
 } from 'lucide-react'
 import type { NotificationsSummary } from '@/lib/data/queries/notifications'
 import { useSarahVoice } from './useSarahVoice'
 import type { VoiceLiveState, VoiceLiveError } from './useSarahVoice'
-import { Avatar } from '@/components/ui/Avatar'
+import { RevealText, SarahIntro, SarahOrb, ThinkingBlock } from './SarahCockpit'
 import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { SarahLegacyChrome } from './SarahLegacyChrome'
@@ -39,6 +39,7 @@ type ActionProposal = {
   risk: 'low' | 'medium' | 'high'
   confirmed?: boolean
   executionStatus?: 'executing' | 'failed' | 'uncertain'
+  dismissing?: boolean
   autoExecuted?: boolean
   deepLink?: string | null
   payload?: Record<string, unknown>
@@ -51,6 +52,7 @@ type Message = {
   timestamp: Date
   action?: ActionProposal
   errorCode?: SarahErrorCode
+  deliveryStatus?: 'sending' | 'sent' | 'failed' | 'uncertain'
 }
 
 
@@ -90,27 +92,6 @@ const ALERTS_SEEN_KEY = 'sarah_alerts_seen_signature'
 const VOICE_HINT_KEY = 'sarah_voice_hint_dismissed'
 
 function isClient() { return typeof window !== 'undefined' }
-// ─── Labels avec article ──────────────────────────────────────────────────────
-
-const LABELS_WITH_ARTICLE: Record<string, string> = {
-  'Tableau de bord': 'le Tableau de bord',
-  'Chantiers': 'les Chantiers',
-  'Planning global': 'le Planning global',
-  'Entretien & maintenance': "l'Entretien & maintenance",
-  'Finances': 'les Finances',
-  'Clients': 'les Clients',
-  'Atelier IA': "l'Atelier IA",
-  'Rapports': 'les Rapports',
-  'Paramètres': 'les Paramètres',
-  'Editeur de devis': "l'Editeur de devis",
-  'Editeur de facture': "l'Editeur de facture",
-  'Factures récurrentes': 'les Factures récurrentes',
-}
-
-function withArticle(label: string): string {
-  return LABELS_WITH_ARTICLE[label] ?? label
-}
-
 // ─── Greeting ─────────────────────────────────────────────────────────────────
 
 function firstName(full: string | null) { return full?.split(' ')[0] ?? null }
@@ -190,49 +171,140 @@ function actionFromPersisted(row: PersistedSarahAction): ActionProposal {
   }
 }
 
-function buildGreeting(ctx: PageContext, userName: string | null, alertCount: number, alerts?: SarahAlerts | null): string {
+function hasSarahUiPermission(permissionKeys: readonly string[], key: string): boolean {
+  return permissionKeys.includes('*') || permissionKeys.includes(key)
+}
+
+function buildGreeting(
+  ctx: PageContext,
+  userName: string | null,
+  alertCount: number,
+  alerts: SarahAlerts | null | undefined,
+  permissionKeys: readonly string[],
+): string {
+  const can = (key: string) => hasSarahUiPermission(permissionKeys, key)
   const prenom = firstName(userName)
-  const salut  = prenom ? `Salut ${prenom}.` : 'Salut.'
+  const salut = prenom ? `Bonjour ${prenom}.` : 'Bonjour.'
 
   if (!ctx.context) {
-    const alertLines = buildAlertLines(alerts)
-    const urgence = alertCount > 0
-      ? alertLines.length > 0
-        ? ` J'ai un point précis à te signaler :\n\n${alertLines.map(line => `- ${line}`).join('\n')}`
-        : ' Je regarde tes alertes du jour et je te détaille ça.'
-      : ' Pose-moi une question ou demande-moi d\'effectuer une action.'
-    return `${salut} Je suis Sarah, ton assistante.\n\nTu es sur ${withArticle(ctx.label)}.${urgence}`
+    const alertLines = can('dashboard.view') ? buildAlertLines(alerts) : []
+    if (alertCount > 0 && can('dashboard.view')) {
+      const details = alertLines.length
+        ? `Voici les points du jour :\n\n${alertLines.map(line => `- ${line}`).join('\n')}`
+        : 'Ton brief du jour est disponible.'
+      return `${salut}\n\n${details}`
+    }
+
+    const subjects = [
+      can('quotes.view') ? 'tes devis' : null,
+      can('invoices.view') ? 'tes factures' : null,
+      can('chantiers.view') ? 'tes chantiers' : null,
+    ].filter((subject): subject is string => subject !== null)
+    const nextStep = subjects.length
+      ? `Pose une question sur ${subjects.join(', ')}.`
+      : 'Décris le travail à préparer sur cette page.'
+    return `${salut}\n\n${nextStep}`
   }
 
-  const { type, title, name, clientName, reference, status, totalTtc, clientType } = ctx.context
+  const { type, title, name, clientName, reference, status, totalTtc } = ctx.context
   if (type === 'chantier') {
+    if (!can('chantiers.view')) {
+      return `${salut} Tu es sur une fiche chantier.\n\nDis-moi ce que tu cherches.`
+    }
     const who = clientName ? `, client ${clientName}` : ''
-    const state = status ? ` (statut ${status})` : ''
-    return `${salut} Chantier "${title}"${who}${state}.\n\nJe peux te dire ce qui a été fait, ce qui est prévu, les tâches, le planning et les factures liées.`
+    const areas = [
+      can('chantiers.view_tasks') ? 'les tâches' : null,
+      can('chantiers.planning') ? 'le planning' : null,
+      can('chantiers.pointage') ? 'tes heures' : null,
+      can('chantiers.profitability.view') || can('chantiers.expenses.view') ? 'le budget' : null,
+    ].filter((area): area is string => area !== null)
+    const guidance = areas.length ? `Je peux faire le point sur ${areas.join(', ')}.` : 'Pose une question sur cette fiche.'
+    return `${salut} Chantier ${title ?? 'en cours'}${who}.\n\n${guidance}`
   }
   if (type === 'client') {
-    const kind = clientType ? ` (${clientType})` : ''
-    return `${salut} Fiche client : ${name ?? 'inconnu'}${kind}.\n\nJe peux lister ses devis, ses factures, ses chantiers et l'historique utile.`
+    if (!can('clients.view')) {
+      return `${salut} Tu es sur une fiche client.\n\nDis-moi ce que tu cherches.`
+    }
+    const areas = [
+      can('quotes.view') ? 'ses devis' : null,
+      can('invoices.view') ? 'ses factures' : null,
+      can('chantiers.view') ? 'ses chantiers' : null,
+    ].filter((area): area is string => area !== null)
+    const guidance = areas.length ? `Je peux retrouver ${areas.join(', ')}.` : 'Pose une question sur cette fiche.'
+    return `${salut} Fiche client : ${name ?? 'client'}.\n\n${guidance}`
   }
   if (type === 'quote') {
+    if (!can('quotes.view')) {
+      const canPrepare = can('quotes.create') || can('quotes.edit')
+      return `${salut} Tu es dans l’éditeur de devis.\n\n${canPrepare ? 'Je peux t’aider à préparer les lignes du devis.' : 'Décris le travail à préparer.'}`
+    }
     const amount = fmtCurrency(typeof totalTtc === 'string' || typeof totalTtc === 'number' ? totalTtc : null)
     if (!reference && !clientName && !status && !amount) {
-      return `${salut} Tu es dans l'éditeur de devis.\n\nJe peux t'aider à construire le devis, analyser les lignes ou vérifier la marge.`
+      const guidance = can('quotes.edit') ? 'Je peux analyser les lignes ou préparer une modification.' : 'Je peux analyser les lignes de ce devis.'
+      return `${salut} Tu es dans l’éditeur de devis.\n\n${guidance}`
     }
-    const state = status ? `, statut ${status}` : ''
     const total = amount ? `, ${amount}` : ''
-    return `${salut} Tu es sur le devis ${reference ?? 'en cours'}${clientName ? ` pour ${clientName}` : ''}${state}${total}.\n\nJe peux analyser le contenu, les lignes, la marge ou préparer l'envoi.`
+    const guidance = can('quotes.edit') ? 'Je peux analyser les lignes ou préparer une modification.' : 'Je peux analyser les lignes de ce devis.'
+    return `${salut} Devis ${reference ?? 'en cours'}${clientName ? ` pour ${clientName}` : ''}${total}.\n\n${guidance}`
   }
   if (type === 'invoice') {
+    if (!can('invoices.view')) {
+      const canPrepare = can('invoices.create') || can('invoices.edit')
+      return `${salut} Tu es dans l’éditeur de facture.\n\n${canPrepare ? 'Je peux t’aider à préparer la facture.' : 'Décris le travail à préparer.'}`
+    }
     const amount = fmtCurrency(typeof totalTtc === 'string' || typeof totalTtc === 'number' ? totalTtc : null)
     if (!reference && !clientName && !status && !amount) {
-      return `${salut} Tu es dans l'éditeur de facture.\n\nJe peux t'aider à construire la facture, vérifier les montants ou l'échéance.`
+      const guidance = can('invoices.record_payment') ? 'Je peux vérifier les montants, les paiements reçus ou l’échéance.' : 'Je peux vérifier les montants et l’échéance.'
+      return `${salut} Tu es dans l’éditeur de facture.\n\n${guidance}`
     }
-    const state = status ? `, statut ${status}` : ''
     const total = amount ? `, ${amount}` : ''
-    return `${salut} Tu es sur la facture ${reference ?? 'en cours'}${clientName ? ` pour ${clientName}` : ''}${state}${total}.\n\nJe peux vérifier l'échéance, les paiements reçus et préparer une relance.`
+    const guidance = can('invoices.record_payment') ? 'Je peux vérifier les paiements reçus ou l’échéance.' : 'Je peux vérifier les montants et l’échéance.'
+    return `${salut} Facture ${reference ?? 'en cours'}${clientName ? ` pour ${clientName}` : ''}${total}.\n\n${guidance}`
   }
-  return `${salut} Je suis Sarah, ton assistante.\n\nTu es sur ${withArticle(ctx.label)}. Pose-moi une question ou demande-moi d'effectuer une action.`
+  return `${salut}\n\nPose une question ou dis-moi ce que tu veux préparer.`
+}
+
+type SarahSuggestion = { label: string; prompt: string }
+
+function getSarahSuggestions(pageCtx: PageContext, permissionKeys: readonly string[]): SarahSuggestion[] {
+  const can = (key: string) => hasSarahUiPermission(permissionKeys, key)
+  switch (pageCtx.context?.type) {
+    case 'chantier':
+      return [
+        ...(can('chantiers.view_tasks')
+          ? [{ label: 'Tâches à suivre', prompt: 'Quelles tâches restent à faire sur ce chantier ?' }]
+          : []),
+        ...(can('chantiers.profitability.view') || can('chantiers.expenses.view')
+          ? [{ label: 'Point budget', prompt: 'Où en est le budget de ce chantier ?' }]
+          : []),
+      ]
+    case 'quote':
+      return can('quotes.view')
+        ? [{ label: 'Vérifier les lignes', prompt: 'Analyse les lignes de ce devis et signale les points à vérifier.' }]
+        : []
+    case 'invoice':
+      return can('invoices.view')
+        ? [
+            { label: 'Échéance', prompt: 'Quelle est l’échéance de cette facture ?' },
+            { label: 'Reste à encaisser', prompt: 'Quels paiements restent à recevoir pour cette facture ?' },
+          ]
+        : []
+    case 'client':
+      return [
+        ...(can('quotes.view')
+          ? [{ label: 'Devis en attente', prompt: 'Quels devis de ce client attendent une réponse ?' }]
+          : []),
+        ...(can('invoices.view')
+          ? [{ label: 'Factures à encaisser', prompt: 'Quelles factures de ce client restent à régler ?' }]
+          : []),
+      ]
+    default:
+      return [
+        ...(can('dashboard.view') ? [{ label: 'Brief du jour', prompt: 'Brief du jour' }] : []),
+        ...(can('invoices.view') ? [{ label: 'Factures en retard', prompt: 'Quelles factures sont en retard de paiement ?' }] : []),
+        ...(can('chantiers.view') ? [{ label: 'Chantiers à surveiller', prompt: 'Quels chantiers demandent mon attention ?' }] : []),
+      ]
+  }
 }
 
 // ─── Exécution réelle des actions ─────────────────────────────────────────────
@@ -274,51 +346,105 @@ async function executeAction(action: ActionProposal): Promise<ActionResult> {
 
 // ─── Composant erreur inline ──────────────────────────────────────────────────
 
-function ErrorBanner({ code, presentation = 'legacy' }: { code: SarahErrorCode; presentation?: 'app' | 'legacy' }) {
-  const { title, body, upgrade } = getSarahErrorContent(code)
-  if (presentation === 'app') {
+function ErrorBanner({
+  code,
+  presentation = 'app',
+  resultUncertain = false,
+  hasFailedSubmission = false,
+  resendAuthorizedAfterCheck = false,
+  onAuthorizeResend,
+}: {
+  code: SarahErrorCode
+  presentation?: 'app' | 'legacy'
+  resultUncertain?: boolean
+  hasFailedSubmission?: boolean
+  resendAuthorizedAfterCheck?: boolean
+  onAuthorizeResend?: () => void
+}) {
+  const pathname = usePathname()
+  const query = new URLSearchParams(useSearchParams().toString())
+  query.delete('sarahActionId')
+  const queryString = query.toString()
+  const unsavedEditor = (pathname === '/finances/quote-editor' || pathname === '/finances/invoice-editor') && !query.get('id')
+  const verificationHref = unsavedEditor ? '/finances' : queryString ? `${pathname}?${queryString}` : pathname
+  const verificationLabel = unsavedEditor ? 'Voir les documents à côté' : 'Voir la page à côté'
+  const content = getSarahErrorContent(code)
+  const title = resultUncertain ? 'Résultat non confirmé' : content.title
+  const body = resultUncertain
+    ? `${content.title}. ${content.body} Une action a peut-être déjà eu lieu. Vérifiez la page dans un autre onglet avant de renvoyer.`
+    : content.body
+  const acknowledgment = resultUncertain && hasFailedSubmission
+    ? resendAuthorizedAfterCheck
+      ? <span role="status">Vérification confirmée ; vous pouvez renvoyer.</span>
+      : presentation === 'legacy' ? (
+          <button
+            type="button"
+            className="min-h-11 self-start rounded-xl border px-3 text-xs font-semibold"
+            style={{ borderColor: 'rgba(255,159,28,0.4)', color: 'rgb(var(--accent-primary))' }}
+            onClick={onAuthorizeResend}
+            aria-label="J’ai vérifié le résultat et j’autorise une nouvelle demande."
+          >
+            J’ai vérifié
+          </button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={onAuthorizeResend}
+            aria-label="J’ai vérifié le résultat et j’autorise une nouvelle demande."
+            title="Autorise un nouvel envoi, sans l’envoyer automatiquement."
+          >
+            J’ai vérifié
+          </Button>
+        )
+    : null
+  if (presentation === 'legacy') {
     return (
-      <div className={styles.errorBanner} role="alert">
+      <div className="mx-4 my-2 rounded-2xl p-4 flex flex-col gap-2.5 border"
+        style={{
+          background: content.upgrade ? 'linear-gradient(135deg, rgba(255,159,28,0.08), rgba(255,159,28,0.04))' : 'rgba(239,68,68,0.06)',
+          borderColor: content.upgrade ? 'rgba(255,159,28,0.25)' : 'rgba(239,68,68,0.2)',
+        }}>
         <div className="flex items-start gap-2">
-          {upgrade ? <Zap size={18} aria-hidden="true" /> : <AlertCircle size={18} aria-hidden="true" />}
-          <div className="min-w-0 flex-1">
-            <p className={styles.errorTitle}>{title}</p>
-            <p className={styles.errorBody}>{body}</p>
+          {content.upgrade ? <Zap size={14} className="mt-0.5 flex-shrink-0 text-accent" /> : <AlertCircle size={14} className="mt-0.5 flex-shrink-0 text-danger" />}
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold mb-0.5" style={{ color: content.upgrade ? 'rgb(var(--accent-primary))' : 'rgb(var(--danger))' }}>{title}</p>
+            <p className="text-xs leading-relaxed opacity-70">{body}</p>
           </div>
         </div>
-        {upgrade && (
-          <a className={styles.errorLink} href={UPGRADE_URL} target="_blank" rel="noopener noreferrer">
-            Voir les offres <ExternalLink size={14} aria-hidden="true" />
+        {resultUncertain && <a href={verificationHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-xs underline">{verificationLabel} <ExternalLink size={14} aria-hidden="true" /></a>}
+        {acknowledgment}
+        {content.upgrade && (
+          <a href={UPGRADE_URL} target="_blank" rel="noopener noreferrer"
+            className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl text-xs font-bold transition-all hover:brightness-110 active:scale-95 text-black"
+            style={{ background: 'rgb(var(--accent-primary))' }}>
+            Voir les offres <ExternalLink size={11} />
           </a>
         )}
       </div>
     )
   }
   return (
-    <div className="mx-4 my-2 rounded-2xl p-4 flex flex-col gap-2.5 border"
-      style={{
-        background: upgrade ? 'linear-gradient(135deg, rgba(255,159,28,0.08), rgba(255,159,28,0.04))' : 'rgba(239,68,68,0.06)',
-        borderColor: upgrade ? 'rgba(255,159,28,0.25)' : 'rgba(239,68,68,0.2)',
-      }}>
+    <div className={styles.errorBanner} role="alert">
       <div className="flex items-start gap-2">
-        {upgrade ? <Zap size={14} className="mt-0.5 flex-shrink-0 text-accent" /> : <AlertCircle size={14} className="mt-0.5 flex-shrink-0 text-danger" />}
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold mb-0.5" style={{ color: upgrade ? 'rgb(var(--accent-primary))' : 'rgb(var(--danger))' }}>{title}</p>
-          <p className="text-xs leading-relaxed opacity-70">{body}</p>
+        {content.upgrade ? <Zap size={18} aria-hidden="true" /> : <AlertCircle size={18} aria-hidden="true" />}
+        <div className="min-w-0 flex-1">
+          <p className={styles.errorTitle}>{title}</p>
+          <p className={styles.errorBody}>{body}</p>
         </div>
       </div>
-      {upgrade && (
-        <a href={UPGRADE_URL} target="_blank" rel="noopener noreferrer"
-          className="flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl text-xs font-bold transition-all hover:brightness-110 active:scale-95 text-black"
-          style={{ background: 'rgb(var(--accent-primary))' }}>
-          Voir les offres <ExternalLink size={11} />
-        </a>
-      )}
+      <div className={styles.errorActions}>
+        {resultUncertain && <a className={styles.errorLink} href={verificationHref} target="_blank" rel="noopener noreferrer">{verificationLabel} <ExternalLink size={14} aria-hidden="true" /></a>}
+        {acknowledgment}
+        {content.upgrade && (
+          <a className={styles.errorLink} href={UPGRADE_URL} target="_blank" rel="noopener noreferrer">
+            Voir les offres <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+      </div>
     </div>
   )
 }
-
-// ─── Avatar ───────────────────────────────────────────────────────────────────
 
 function SarahAvatar({ size = 40, pulse = false }: { size?: number; pulse?: boolean }) {
   return (
@@ -341,84 +467,106 @@ function SarahAvatar({ size = 40, pulse = false }: { size?: number; pulse?: bool
 // ─── Carte d'action ───────────────────────────────────────────────────────────
 
 function ActionCard({ action, onConfirm, onReject, presentation }: {
-  action: ActionProposal; onConfirm: () => void; onReject: () => void; presentation: 'app' | 'legacy'
+  action: ActionProposal
+  onConfirm: () => void
+  onReject: () => void
+  presentation: 'app' | 'legacy'
 }) {
   const executing = action.executionStatus === 'executing'
+  const busy = executing || action.dismissing === true
   const failed = action.executionStatus === 'failed'
   const uncertain = action.executionStatus === 'uncertain'
+  const completed = action.confirmed === true && !failed && !uncertain
+  const statusLabel = failed ? 'Échec de l’action'
+    : uncertain ? 'Résultat à vérifier'
+      : completed ? action.autoExecuted ? 'Action effectuée automatiquement' : 'Action effectuée'
+        : 'Action annulée'
   if (action.confirmed !== undefined || failed || uncertain) {
-    const completed = action.confirmed === true && !failed && !uncertain
-    const label = failed ? 'Échec de l’action'
-      : uncertain ? 'Résultat à vérifier'
-        : completed ? action.autoExecuted ? 'Exécuté automatiquement' : 'Effectué' : 'Annulé'
-    if (presentation === 'app') {
+    if (presentation === 'legacy') {
       return (
-        <div className={styles.actionStatus} role={failed || uncertain ? 'alert' : 'status'}>
-          {completed ? <CheckCircle2 size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
-          <span>{label}</span>
+        <div className="flex items-center gap-1.5 text-xs mt-2 opacity-50" role={failed || uncertain ? 'alert' : 'status'}>
+          {completed ? <CheckCircle2 size={11} /> : <X size={11} />}
+          <span>{statusLabel}</span>
         </div>
       )
     }
     return (
-      <div className="flex items-center gap-1.5 text-xs mt-2 opacity-50" role={failed || uncertain ? 'alert' : 'status'}>
-        {completed ? <CheckCircle2 size={11} /> : <X size={11} />}
-        <span>{label}</span>
+      <div className={styles.actionStatus} data-status={completed ? 'success' : failed || uncertain ? 'error' : 'cancelled'} role={failed || uncertain ? 'alert' : 'status'}>
+        {completed ? <CheckCircle2 size={16} aria-hidden="true" /> : <X size={16} aria-hidden="true" />}
+        <span>{statusLabel}</span>
       </div>
     )
   }
 
-  if (presentation === 'app') {
-    const riskLabel = action.risk === 'low' ? 'Simple' : action.risk === 'medium' ? 'Confirmation' : 'Sensible'
+  const riskLabel = action.risk === 'low' ? 'Simple' : action.risk === 'medium' ? 'À confirmer' : 'Sensible'
+  if (presentation === 'legacy') {
+    const config = {
+      low: { border: 'rgba(16,185,129,0.3)', bg: 'rgba(16,185,129,0.06)', label: 'Simple', color: 'rgb(16,185,129)' },
+      medium: { border: 'rgba(249,115,22,0.3)', bg: 'rgba(249,115,22,0.06)', label: 'Confirmation', color: 'rgb(249,115,22)' },
+      high: { border: 'rgba(239,68,68,0.3)', bg: 'rgba(239,68,68,0.06)', label: 'Sensible', color: 'rgb(239,68,68)' },
+    }[action.risk]
     return (
-      <div className={styles.actionCard}>
-        <div className={styles.actionHeading}>
-          <span className={styles.actionLabel}>{action.label}</span>
-          <StatusPill status={action.risk === 'low' ? 'success' : action.risk === 'medium' ? 'wait' : 'danger'}>{riskLabel}</StatusPill>
+      <div className="mt-3 rounded-xl p-3 flex flex-col gap-3" style={{ border: `1px solid ${config.border}`, background: config.bg }}>
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-xs font-semibold" style={{ color: config.color }}>{action.label}</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0" style={{ background: config.border, color: config.color }}>{config.label}</span>
         </div>
-        <p className={styles.actionDescription}>{action.description}</p>
-        <div className={styles.actionButtons}>
-          <Button variant="text" size="md" className={styles.actionButton} onClick={onReject} disabled={executing}>Annuler</Button>
-          <Button variant="secondary" size="md" className={styles.actionButton} onClick={onConfirm} disabled={executing} aria-busy={executing}>{executing ? 'En cours' : 'Confirmer'}</Button>
+        <p className="text-xs leading-relaxed opacity-65">{action.description}</p>
+        <div className="flex gap-2">
+          <button
+            onClick={onConfirm}
+            disabled={busy}
+            aria-busy={executing}
+            aria-label={`Confirmer : ${action.label}`}
+            title={action.description}
+            className="flex-1 min-h-11 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 disabled:opacity-60"
+            style={{
+              background: 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
+              color: '#050505',
+              border: '1px solid rgba(255,255,255,0.15)',
+              boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), 0 3px 0 0 #b45309, 0 3px 0 1px rgba(120,53,15,0.12), 0 6px 12px rgba(180,83,9,0.2)',
+            }}
+          >
+            {executing ? 'En cours' : 'Confirmer'}
+          </button>
+          <button
+            onClick={onReject}
+            disabled={busy}
+            aria-busy={action.dismissing || undefined}
+            className="flex-1 min-h-11 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 disabled:opacity-60"
+            style={{
+              background: 'var(--sarah-util-btn-bg)',
+              border: '1px solid var(--sarah-util-btn-border)',
+              boxShadow: 'var(--sarah-util-btn-shadow)',
+            }}
+          >
+            {action.dismissing ? 'Annulation' : 'Annuler'}
+          </button>
         </div>
       </div>
     )
   }
-
-  const cfg = {
-    low:    { border: 'rgba(16,185,129,0.3)',  bg: 'rgba(16,185,129,0.06)',  label: 'Simple',       color: 'rgb(16,185,129)' },
-    medium: { border: 'rgba(249,115,22,0.3)',  bg: 'rgba(249,115,22,0.06)',  label: 'Confirmation', color: 'rgb(249,115,22)' },
-    high:   { border: 'rgba(239,68,68,0.3)',   bg: 'rgba(239,68,68,0.06)',   label: 'Sensible',     color: 'rgb(239,68,68)' },
-  }[action.risk]
-
   return (
-    <div className="mt-3 rounded-xl p-3 flex flex-col gap-3"
-      style={{ border: `1px solid ${cfg.border}`, background: cfg.bg }}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold" style={{ color: cfg.color }}>{action.label}</span>
-        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium flex-shrink-0"
-          style={{ background: cfg.border, color: cfg.color }}>{cfg.label}</span>
+    <div className={styles.actionCard}>
+      <div className={styles.actionHeading}>
+        <span className={styles.actionLabel}>{action.label}</span>
+        <StatusPill status={action.risk === 'low' ? 'success' : action.risk === 'medium' ? 'wait' : 'danger'}>{riskLabel}</StatusPill>
       </div>
-      <p className="text-xs leading-relaxed opacity-65">{action.description}</p>
-      <div className="flex gap-2">
-        <button onClick={onConfirm} disabled={executing} aria-busy={executing}
-          className="flex-1 py-2 rounded-xl text-xs font-bold transition-all active:scale-95"
-          style={{
-            background: 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
-            color: '#050505',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), 0 3px 0 0 #b45309, 0 3px 0 1px rgba(120,53,15,0.12), 0 6px 12px rgba(180,83,9,0.2)',
-          }}>
+      <p className={styles.actionDescription}>{action.description}</p>
+      <div className={styles.actionButtons}>
+        <Button variant="text" size="md" className={styles.actionButton} onClick={onReject} disabled={busy} aria-busy={action.dismissing || undefined}>{action.dismissing ? 'Annulation' : 'Annuler'}</Button>
+        <Button
+          variant="primary"
+          size="md"
+          className={styles.actionButton}
+          onClick={onConfirm}
+          disabled={busy}
+          aria-busy={executing}
+          aria-label={`Confirmer : ${action.label}`}
+          title={action.description}
+        >
           {executing ? 'En cours' : 'Confirmer'}
-        </button>
-        <button onClick={onReject} disabled={executing}
-          className="flex-1 py-2 rounded-xl text-xs font-medium transition-all active:scale-95"
-          style={{
-            background: 'var(--sarah-util-btn-bg)',
-            border: '1px solid var(--sarah-util-btn-border)',
-            boxShadow: 'var(--sarah-util-btn-shadow)',
-          }}>
-          Annuler
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -427,16 +575,36 @@ function ActionCard({ action, onConfirm, onReject, presentation }: {
 // ─── Bulle de message ─────────────────────────────────────────────────────────
 
 function Bubble({ msg, onConfirm, onReject, presentation }: {
-  msg: Message; onConfirm: (id: string) => void; onReject: (id: string) => void; presentation: 'app' | 'legacy'
+  msg: Message
+  onConfirm: (id: string) => void
+  onReject: (id: string) => void
+  presentation: 'app' | 'legacy'
 }) {
   const isUser = msg.role === 'user'
-  if (presentation === 'app') {
+  const deliveryLabel = msg.deliveryStatus === 'sending' ? 'Envoi en cours'
+    : msg.deliveryStatus === 'uncertain' ? 'Résultat non confirmé'
+      : msg.deliveryStatus === 'failed' ? 'Refusée'
+        : 'Envoyé'
+  if (presentation === 'legacy') {
     return (
-      <div className={`${styles.messageRow}${isUser ? ` ${styles.userMessageRow}` : ''}`}>
-        {!isUser && <Avatar name="Sarah" size={26} />}
-        <div className={`${styles.messageColumn}${isUser ? ` ${styles.userMessageColumn}` : ''}`}>
-          <div className={`${styles.messageBubble} ${isUser ? styles.userMessageBubble : styles.sarahMessageBubble}`}>
-            <p className={styles.messageText}>{msg.content}</p>
+      <div className={`flex gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`} data-sarah-proposal-id={msg.action?.proposalId}>
+        {!isUser && <SarahAvatar size={26} />}
+        <div className={`max-w-[82%] flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
+          <div className="px-3.5 py-2.5 text-sm leading-relaxed"
+            style={isUser ? {
+              background: 'rgb(var(--accent-primary))',
+              color: '#000',
+              borderRadius: '18px 4px 18px 18px',
+              fontWeight: 500,
+              boxShadow: '0 2px 8px rgba(255,159,28,0.25)',
+            } : {
+              background: 'var(--bubble-sarah-bg)',
+              border: '1px solid var(--bubble-sarah-border)',
+              color: 'var(--bubble-sarah-color)',
+              borderRadius: '4px 18px 18px 18px',
+              boxShadow: 'var(--bubble-sarah-shadow)',
+            }}>
+            <p className="whitespace-pre-wrap">{msg.content}</p>
             {msg.action && (
               <ActionCard
                 action={msg.action}
@@ -446,71 +614,61 @@ function Bubble({ msg, onConfirm, onReject, presentation }: {
               />
             )}
           </div>
-          <span className={styles.messageTime}>
+          <span className="text-[10px] mt-1 opacity-35 px-0.5">
             {msg.timestamp.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            {msg.deliveryStatus && <span className="ml-1.5" role="status">{deliveryLabel}</span>}
           </span>
         </div>
       </div>
     )
   }
-
   return (
-    <div className={`flex gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}>
-      {!isUser && <SarahAvatar size={26} />}
-      <div className={`max-w-[82%] flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
-        <div className="px-3.5 py-2.5 text-sm leading-relaxed"
-          style={isUser ? {
-            background: 'rgb(var(--accent-primary))',
-            color: '#000',
-            borderRadius: '18px 4px 18px 18px',
-            fontWeight: 500,
-            boxShadow: '0 2px 8px rgba(255,159,28,0.25)',
-          } : {
-            background: 'var(--bubble-sarah-bg)',
-            border: '1px solid var(--bubble-sarah-border)',
-            color: 'var(--bubble-sarah-color)',
-            borderRadius: '4px 18px 18px 18px',
-            boxShadow: 'var(--bubble-sarah-shadow)',
-          }}>
-          <p className="whitespace-pre-wrap">{msg.content}</p>
+    <div className={`${styles.messageRow}${isUser ? ` ${styles.userMessageRow}` : ''}`} data-sarah-proposal-id={msg.action?.proposalId}>
+      {!isUser && <SarahOrb size={28} />}
+      <div className={`${styles.messageColumn}${isUser ? ` ${styles.userMessageColumn}` : ''}`}>
+        <div className={`${styles.messageBubble} ${isUser ? styles.userMessageBubble : styles.sarahMessageBubble}`}>
+          {isUser ? <p className={styles.messageText}>{msg.content}</p> : <RevealText id={msg.id} text={msg.content} createdAt={msg.timestamp} className={styles.messageText} />}
           {msg.action && (
-            <ActionCard action={msg.action} presentation={presentation} onConfirm={() => onConfirm(msg.id)} onReject={() => onReject(msg.id)} />
+            <ActionCard
+              action={msg.action}
+              presentation={presentation}
+              onConfirm={() => onConfirm(msg.id)}
+              onReject={() => onReject(msg.id)}
+            />
           )}
         </div>
-        <span className="text-[10px] mt-1 opacity-35 px-0.5">
+        <span className={styles.messageTime}>
           {msg.timestamp.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          {msg.deliveryStatus && (
+            <span className={styles.deliveryStatus} data-status={msg.deliveryStatus} role="status">
+              {deliveryLabel}
+            </span>
+          )}
         </span>
       </div>
     </div>
   )
 }
 
-// ─── Typing dots ──────────────────────────────────────────────────────────────
-
 function TypingDots({ presentation }: { presentation: 'app' | 'legacy' }) {
-  if (presentation === 'app') {
+  if (presentation === 'legacy') {
     return (
-      <div className={styles.messageRow} role="status" aria-label="Sarah rédige une réponse">
-        <Avatar name="Sarah" size={26} />
-        <div className={styles.typingDots}>
-          {[0, 1, 2].map(index => <span key={index} className={styles.typingDot} />)}
+      <div className="flex gap-2.5" role="status" aria-label="Sarah prépare une réponse">
+        <SarahAvatar size={26} />
+        <div className="px-4 py-3 rounded-xl rounded-tl-sm flex items-center gap-1.5"
+          style={{ background: 'var(--bubble-sarah-bg)', border: '1px solid var(--bubble-sarah-border)' }}>
+          <span className="text-[11px] opacity-60">Sarah prépare une réponse</span>
+          {[0, 1, 2].map(index => (
+            <span key={index} className="w-1.5 h-1.5 rounded-full bg-accent block"
+              style={{ animation: `sarahDot 1.2s ease-in-out ${index * 0.18}s infinite` }} />
+          ))}
         </div>
       </div>
     )
   }
-  return (
-    <div className="flex gap-2.5">
-      <SarahAvatar size={26} />
-      <div className="px-4 py-3 rounded-xl rounded-tl-sm flex items-center gap-1.5"
-        style={{ background: 'var(--bubble-sarah-bg)', border: '1px solid var(--bubble-sarah-border)' }}>
-        {[0, 1, 2].map(i => (
-          <span key={i} className="w-1.5 h-1.5 rounded-full bg-accent block"
-            style={{ animation: `sarahDot 1.2s ease-in-out ${i * 0.18}s infinite` }} />
-        ))}
-      </div>
-    </div>
-  )
+  return <ThinkingBlock />
 }
+
 
 // ─── Dictée transcrite ──────────────────────────────────────────────────────────
 // Alternative au vocal live (ElevenLabs, réservé Pro/Expert) : disponible pour tous
@@ -648,14 +806,8 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
     userName,
   })
   const autoStartedRef = useRef(false)
-
   const isActive = voiceState !== 'idle' && voiceState !== 'error'
   const isConnecting = voiceState === 'connecting' || voiceState === 'disconnecting'
-  const isSpeaking = voiceState === 'speaking'
-
-  // Conversation en direct non incluse dans la formule (setup, ou Pro/Expert sans le
-  // module) : au lieu d'un message d'upgrade dans le vide, l'écran vocal bascule sur
-  // la dictée — on parle, Sarah répond en texte au lieu de répondre à voix haute.
   const {
     isRecording: isDictationRecording,
     isTranscribing: isDictationTranscribing,
@@ -666,7 +818,6 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
     onBack()
   }, [send, onBack]))
   const useDictationFallback = error === 'module_disabled'
-
   const errInfo = error && !useDictationFallback ? voiceErrorLabel(error) : null
 
   useEffect(() => {
@@ -675,150 +826,112 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
     startSession()
   }, [startSession])
 
-  if (presentation === 'app') {
-    const status = voiceState === 'connecting' ? 'Connexion en cours...'
-      : voiceState === 'listening' ? (isMuted ? 'Micro coupé' : 'Je t\'écoute')
-        : voiceState === 'speaking' ? 'Je réponds'
-          : voiceState === 'muted' ? 'Micro coupé'
-            : voiceState === 'disconnecting' ? 'Déconnexion...'
-              : voiceState === 'error' ? 'Connexion interrompue'
-                : 'Appuyez pour parler'
-
+  const status = voiceState === 'connecting' ? 'Connexion en cours'
+    : voiceState === 'listening' ? (isMuted ? 'Micro coupé' : 'Je t’écoute')
+      : voiceState === 'speaking' ? 'Je réponds'
+        : voiceState === 'muted' ? 'Micro coupé'
+          : voiceState === 'disconnecting' ? 'Déconnexion en cours'
+            : voiceState === 'error' ? 'Connexion interrompue'
+              : 'Appuyez pour parler'
+  if (presentation === 'legacy') {
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     return (
-      <section className={styles.voiceScreen} aria-label="Conversation vocale">
-        <Avatar name="Sarah" size={88} />
-        <div>
-          <p className={styles.voiceStatus}>
-            {useDictationFallback
-              ? isDictationTranscribing ? 'Transcription en cours...' : isDictationRecording ? 'Je t\'écoute' : 'Appuyez pour parler'
-              : status}
-          </p>
-          <p className={styles.voiceDetail}>
-            {useDictationFallback
-              ? 'Sarah te répond en texte'
-              : isActive && remainingMinutes !== null
-                ? `${formatTimer(elapsedSeconds)} (${remainingMinutes} min restantes)`
-                : isActive
-                  ? formatTimer(elapsedSeconds)
-                  : !error
-                    ? 'Mode conversation en direct'
-                    : ''}
-          </p>
-        </div>
-
-        {!useDictationFallback && (
-          <div className={styles.voiceBars} aria-hidden="true" data-active={isActive && !isMuted}>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
-              <span
-                key={index}
-                className={styles.voiceBar}
-                style={{
-                  height: isActive ? undefined : 3,
-                  opacity: isActive && !isMuted ? 1 : 0.2,
-                  animationDelay: `${index * 0.08}s`,
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {errInfo && (
-          <div className={styles.voiceError} role="alert">
-            <div className="flex items-start gap-2">
-              <AlertCircle size={18} aria-hidden="true" />
-              <div>
-                <p className={styles.errorTitle}>{errInfo.title}</p>
-                <p className={styles.errorBody}>{errInfo.body}</p>
-              </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-5 px-6 py-6 overflow-y-auto">
+        <SarahAvatar size={88} pulse={isActive && !isConnecting && !reducedMotion} />
+        {useDictationFallback ? (
+          <>
+            <div className="text-center">
+              <p className="text-sm font-medium">
+                {isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuyez pour dicter'}
+              </p>
+              <p className="text-xs opacity-50 mt-1">Sarah te répond par écrit.</p>
             </div>
-            {errInfo.upgrade && (
-              <a className={styles.errorLink} href={UPGRADE_URL} target="_blank" rel="noopener noreferrer">
-                Voir les offres <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            )}
-          </div>
-        )}
-
-        <div className={styles.voiceControls}>
-          {useDictationFallback ? (
-            <Button
-              variant={isDictationRecording ? 'destructive' : 'primary'}
-              size="lg"
-              className={styles.voicePrimary}
+            <button
               onClick={isDictationRecording ? stopDictation : startDictation}
               disabled={isDictationTranscribing}
               aria-label={isDictationRecording ? 'Arrêter la dictée' : 'Commencer la dictée'}
+              className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+              style={{
+                background: isDictationRecording ? 'linear-gradient(to bottom, #f87171, #ef4444)' : 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
+                boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.35), 0 4px 0 0 #b45309, 0 6px 16px rgba(0,0,0,0.2)',
+              }}
             >
-              {isDictationRecording ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-            </Button>
-          ) : (
-            <>
+              {isDictationRecording ? <MicOff size={26} color="#fff" aria-hidden="true" /> : <Mic size={26} color="#000" aria-hidden="true" />}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-[3px]" style={{ height: 32 }} aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
+                <span key={index} className="w-[3px] rounded-full"
+                  style={{
+                    background: voiceState === 'speaking' ? 'rgb(var(--accent-primary))' : 'currentColor',
+                    opacity: isActive && !isMuted ? 1 : 0.2,
+                    animation: isActive && !isMuted && !reducedMotion ? `sarahBar 0.65s ease-in-out ${index * 0.08}s infinite alternate` : 'none',
+                    height: isActive ? undefined : 3,
+                  }} />
+              ))}
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-medium">{status}</p>
               {isActive && (
-                <Button
-                  variant={isMuted ? 'destructive' : 'secondary'}
-                  size="md"
-                  className={styles.voiceSecondary}
-                  onClick={toggleMute}
-                  disabled={isConnecting}
-                  aria-label={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
-                >
-                  {isMuted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-                </Button>
+                <p className="text-xs opacity-50 mt-1 tabular-nums">
+                  {formatTimer(elapsedSeconds)}{remainingMinutes !== null && ` - ${remainingMinutes} min restantes`}
+                </p>
               )}
-              <Button
-                variant={isActive ? 'destructive' : 'primary'}
-                size="lg"
-                className={styles.voicePrimary}
-                onClick={isActive ? stopSession : startSession}
-                disabled={isConnecting}
+              {!isActive && !error && <p className="text-xs opacity-50 mt-1">Conversation vocale en direct</p>}
+            </div>
+            {errInfo && (
+              <div className="w-full rounded-2xl p-3 flex flex-col gap-2 border"
+                role="alert"
+                style={{
+                  background: errInfo.upgrade ? 'rgba(255,159,28,0.06)' : 'rgba(239,68,68,0.06)',
+                  borderColor: errInfo.upgrade ? 'rgba(255,159,28,0.25)' : 'rgba(239,68,68,0.2)',
+                }}>
+                <div className="flex items-start gap-2">
+                  {errInfo.upgrade ? <Zap size={13} className="mt-0.5 flex-shrink-0 text-accent" /> : <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-danger" />}
+                  <div>
+                    <p className="text-xs font-semibold mb-0.5" style={{ color: errInfo.upgrade ? 'rgb(var(--accent-primary))' : 'rgb(var(--danger))' }}>{errInfo.title}</p>
+                    <p className="text-xs opacity-70 leading-relaxed">{errInfo.body}</p>
+                  </div>
+                </div>
+                {errInfo.upgrade && (
+                  <a href={UPGRADE_URL} target="_blank" rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-black"
+                    style={{ background: 'rgb(var(--accent-primary))' }}>
+                    Voir les offres <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
+            )}
+            <div className="flex items-center gap-4">
+              {isActive && (
+                <button onClick={toggleMute} disabled={isConnecting}
+                  className="w-12 h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+                  style={{
+                    background: isMuted ? 'rgba(239,68,68,0.12)' : 'var(--sarah-util-btn-bg)',
+                    border: isMuted ? '1px solid rgba(239,68,68,0.3)' : '1px solid var(--sarah-util-btn-border)',
+                    boxShadow: 'var(--sarah-util-btn-shadow)',
+                  }}
+                  aria-label={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
+                  title={isMuted ? 'Réactiver le micro' : 'Couper le micro'}>
+                  {isMuted ? <MicOff size={18} className="text-danger" /> : <Mic size={18} />}
+                </button>
+              )}
+              <button onClick={isActive ? stopSession : startSession} disabled={isConnecting}
+                className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
+                style={{
+                  background: isActive ? 'linear-gradient(to bottom, #f87171, #ef4444)' : 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
+                  boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.35), 0 4px 0 0 #b45309, 0 6px 16px rgba(0,0,0,0.2)',
+                }}
                 aria-label={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}
-              >
-                {isActive ? <PhoneOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-              </Button>
-            </>
-          )}
-        </div>
-        <Button variant="text" size="md" className={styles.voiceBack} onClick={onBack}>
-          Passer en mode texte
-        </Button>
-      </section>
-    )
-  }
-
-  if (useDictationFallback) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-5 px-8 py-6">
-        <div className="relative">
-          <SarahAvatar size={88} pulse={isDictationRecording} />
-        </div>
-
-        <div className="text-center">
-          <p className="text-sm font-medium">
-            {isDictationTranscribing ? 'Transcription en cours...' : isDictationRecording ? 'Je t\'écoute' : 'Appuyez pour parler'}
-          </p>
-          <p className="text-xs opacity-40 mt-1">Sarah te répond en texte</p>
-        </div>
-
-        <button
-          onClick={isDictationRecording ? stopDictation : startDictation}
-          disabled={isDictationTranscribing}
-          className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105 disabled:opacity-60 disabled:cursor-wait"
-          style={isDictationRecording ? {
-            background: 'linear-gradient(to bottom, #f87171, #ef4444)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.3), 0 4px 0 0 #991b1b, 0 4px 0 1px rgba(127,29,29,0.14), 0 0 0 12px rgba(239,68,68,0.1), 0 8px 24px rgba(0,0,0,0.25)',
-          } : {
-            background: 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), 0 4px 0 0 #b45309, 0 4px 0 1px rgba(120,53,15,0.12), 0 0 0 10px rgba(255,159,28,0.1), 0 8px 24px rgba(0,0,0,0.2)',
-          }}>
-          {isDictationRecording
-            ? <MicOff size={26} color="#fff" style={{ filter: 'drop-shadow(0px 1px 0px rgba(127,29,29,0.55))' }} />
-            : <Mic size={26} color="#000" style={{ filter: 'drop-shadow(0px 1px 0px rgba(255,255,255,0.24))' }} />
-          }
-        </button>
-
-        <button onClick={onBack} className="text-xs opacity-35 hover:opacity-60 transition-opacity underline underline-offset-2">
+                title={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}>
+                {isActive ? <PhoneOff size={26} color="#fff" aria-hidden="true" /> : <Mic size={26} color="#000" aria-hidden="true" />}
+              </button>
+            </div>
+          </>
+        )}
+        <button onClick={onBack} className="min-h-11 px-3 text-xs opacity-60 hover:opacity-90 transition-opacity underline underline-offset-2">
           Passer en mode texte
         </button>
       </div>
@@ -826,126 +939,110 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-5 px-8 py-6">
-      <div className="relative">
-        <SarahAvatar size={88} pulse={isActive && !isConnecting} />
-        {isActive && !isConnecting && <>
-          <div className="absolute inset-0 rounded-full animate-ping opacity-10"
-            style={{ background: 'rgb(var(--accent-primary))', animationDuration: '1.5s' }} />
-          <div className="absolute inset-0 rounded-full animate-ping opacity-10"
-            style={{ background: 'rgb(var(--accent-primary))', animationDuration: '2s', animationDelay: '0.4s' }} />
-        </>}
-      </div>
-
-      {/* Ondes audio */}
-      <div className="flex items-center gap-[3px]" style={{ height: 32 }}>
-        {[0,1,2,3,4,5,6,7].map(i => (
-          <div key={i} className="w-[3px] rounded-full transition-all"
-            style={{
-              background: isSpeaking ? 'rgb(var(--accent-primary))' : isActive ? 'currentColor' : 'currentColor',
-              opacity: isActive && !isMuted ? 1 : 0.15,
-              animation: isActive && !isMuted ? `sarahBar 0.65s ease-in-out ${i * 0.08}s infinite alternate` : 'none',
-              height: isActive ? undefined : 3,
-            }} />
-        ))}
-      </div>
-
-      {/* Statut + timer */}
-      <div className="text-center">
-        <p className="text-sm font-medium">
-          {voiceState === 'connecting'    ? 'Connexion en cours...'
-          : voiceState === 'listening'    ? (isMuted ? 'Micro coupé' : 'Je t\'écoute')
-          : voiceState === 'speaking'     ? 'Je réponds'
-          : voiceState === 'muted'        ? 'Micro coupé'
-          : voiceState === 'disconnecting'? 'Déconnexion...'
-          : voiceState === 'error'        ? 'Connexion interrompue'
-          :                                 'Appuyez pour parler'}
+    <section className={styles.voiceScreen} aria-label="Conversation vocale">
+      <SarahOrb size={96} state={useDictationFallback ? (isDictationRecording ? 'listening' : 'idle') : isActive && !isMuted ? 'listening' : 'idle'} />
+      <div>
+        <p className={styles.voiceStatus}>
+          {useDictationFallback
+            ? isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuyez pour dicter'
+            : status}
         </p>
-        {isActive && (
-          <p className="text-xs opacity-40 mt-1 tabular-nums">
-            {formatTimer(elapsedSeconds)}
-            {remainingMinutes !== null && ` (${remainingMinutes} min restantes)`}
-          </p>
-        )}
-        {!isActive && !error && (
-          <p className="text-xs opacity-40 mt-1">Mode conversation en direct</p>
-        )}
+        <p className={styles.voiceDetail}>
+          {useDictationFallback
+            ? 'Sarah te répond par écrit.'
+            : isActive && remainingMinutes !== null
+              ? `${formatTimer(elapsedSeconds)} - ${remainingMinutes} min restantes`
+              : isActive
+                ? formatTimer(elapsedSeconds)
+                : !error
+                  ? 'Conversation vocale en direct'
+                  : ''}
+        </p>
       </div>
 
-      {/* Bannière erreur */}
+      {!useDictationFallback && (
+        <div className={styles.voiceBars} aria-hidden="true" data-active={isActive && !isMuted}>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
+            <span
+              key={index}
+              className={styles.voiceBar}
+              style={{
+                height: isActive ? undefined : 3,
+                opacity: isActive && !isMuted ? 1 : 0.2,
+                animationDelay: `${index * 0.08}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
       {errInfo && (
-        <div className="w-full rounded-2xl p-3 flex flex-col gap-2 border"
-          style={{
-            background: errInfo.upgrade ? 'rgba(255,159,28,0.06)' : 'rgba(239,68,68,0.06)',
-            borderColor: errInfo.upgrade ? 'rgba(255,159,28,0.25)' : 'rgba(239,68,68,0.2)',
-          }}>
+        <div className={styles.voiceError} role="alert">
           <div className="flex items-start gap-2">
-            {errInfo.upgrade
-              ? <Zap size={13} className="mt-0.5 flex-shrink-0 text-accent" />
-              : <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-danger" />}
+            <AlertCircle size={18} aria-hidden="true" />
             <div>
-              <p className="text-xs font-semibold mb-0.5" style={{ color: errInfo.upgrade ? 'rgb(var(--accent-primary))' : 'rgb(var(--danger))' }}>{errInfo.title}</p>
-              <p className="text-xs opacity-70 leading-relaxed">{errInfo.body}</p>
+              <p className={styles.errorTitle}>{errInfo.title}</p>
+              <p className={styles.errorBody}>{errInfo.body}</p>
             </div>
           </div>
           {errInfo.upgrade && (
-            <a href={UPGRADE_URL} target="_blank" rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl text-xs font-bold text-black"
-              style={{ background: 'rgb(var(--accent-primary))' }}>
-              Voir les offres <ExternalLink size={10} />
+            <a className={styles.errorLink} href={UPGRADE_URL} target="_blank" rel="noopener noreferrer">
+              Voir les offres <ExternalLink size={14} aria-hidden="true" />
             </a>
           )}
         </div>
       )}
 
-      {/* Boutons */}
-      <div className="flex items-center gap-4">
-        {/* Couper micro — visible seulement si session active */}
-        {isActive && (
-          <button onClick={toggleMute} disabled={isConnecting}
-            className="w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90"
-            style={{
-              background: isMuted ? 'rgba(239,68,68,0.12)' : 'var(--sarah-util-btn-bg)',
-              border: isMuted ? '1px solid rgba(239,68,68,0.3)' : '1px solid var(--sarah-util-btn-border)',
-              boxShadow: 'var(--sarah-util-btn-shadow)',
-            }}
-            title={isMuted ? 'Réactiver le micro' : 'Couper le micro'}>
-            {isMuted ? <MicOff size={18} className="text-danger" /> : <Mic size={18} />}
-          </button>
+      <div className={styles.voiceControls}>
+        {useDictationFallback ? (
+          <Button
+            variant={isDictationRecording ? 'destructive' : 'primary'}
+            size="lg"
+            className={styles.voicePrimary}
+            onClick={isDictationRecording ? stopDictation : startDictation}
+            disabled={isDictationTranscribing}
+            aria-label={isDictationRecording ? 'Arrêter la dictée' : 'Commencer la dictée'}
+          >
+            {isDictationRecording ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+          </Button>
+        ) : (
+          <>
+            {isActive && (
+              <Button
+                variant={isMuted ? 'destructive' : 'secondary'}
+                size="md"
+                className={styles.voiceSecondary}
+                onClick={toggleMute}
+                disabled={isConnecting}
+                aria-label={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
+              >
+                {isMuted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+              </Button>
+            )}
+            <Button
+              variant={isActive ? 'destructive' : 'primary'}
+              size="lg"
+              className={styles.voicePrimary}
+              onClick={isActive ? stopSession : startSession}
+              disabled={isConnecting}
+              aria-label={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}
+            >
+              {isActive ? <PhoneOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+            </Button>
+          </>
         )}
-
-        {/* Bouton principal démarrer / raccrocher */}
-        <button
-          onClick={isActive ? stopSession : startSession}
-          disabled={isConnecting}
-          className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105 disabled:opacity-60 disabled:cursor-wait"
-          style={isActive ? {
-            background: 'linear-gradient(to bottom, #f87171, #ef4444)',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.3), 0 4px 0 0 #991b1b, 0 4px 0 1px rgba(127,29,29,0.14), 0 0 0 12px rgba(239,68,68,0.1), 0 8px 24px rgba(0,0,0,0.25)',
-          } : {
-            background: 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
-            border: '1px solid rgba(255,255,255,0.15)',
-            boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.45), 0 4px 0 0 #b45309, 0 4px 0 1px rgba(120,53,15,0.12), 0 0 0 10px rgba(255,159,28,0.1), 0 8px 24px rgba(0,0,0,0.2)',
-          }}>
-          {isActive
-            ? <PhoneOff size={26} color="#fff" style={{ filter: 'drop-shadow(0px 1px 0px rgba(127,29,29,0.55))' }} />
-            : <Mic size={26} color="#000" style={{ filter: 'drop-shadow(0px 1px 0px rgba(255,255,255,0.24))' }} />
-          }
-        </button>
       </div>
-
-      <button onClick={onBack} className="text-xs opacity-35 hover:opacity-60 transition-opacity underline underline-offset-2">
-        Passer en mode texte
-      </button>
-    </div>
+      <Button variant="text" size="md" className={styles.voiceBack} onClick={onBack}>
+        Revenir à la conversation écrite
+      </Button>
+    </section>
   )
 }
 
 // ─── Logique d'une conversation Sarah ──────────────────────────────────────────
 
 function useDrawerLogic({
-  pageCtx, pathname, userName, alertCount, alerts, autoBriefOnOpen, highlightedActionId,
+  pageCtx, pathname, userName, alertCount, alerts, permissionKeys, autoBriefOnOpen, highlightedActionId,
   initialText, initialTextRequest,
 }: {
   pageCtx: PageContext
@@ -953,6 +1050,7 @@ function useDrawerLogic({
   userName: string | null
   alertCount: number
   alerts?: SarahAlerts | null
+  permissionKeys: readonly string[]
   autoBriefOnOpen: boolean
   highlightedActionId?: string | null
   initialText?: string
@@ -983,6 +1081,23 @@ function useDrawerLogic({
   const autoBriefRef = useRef(autoBriefOnOpen)
   const alertCountRef = useRef(alertCount)
   const alertSignature = buildAlertSignature(alerts, alertCount)
+  const [failedSubmission, setFailedSubmission] = useState<{ text: string; attachment: PendingAttachment | null; messageId: string; resultUncertain: boolean } | null>(null)
+  const [resendAuthorizedAfterCheck, setResendAuthorizedAfterCheck] = useState(false)
+  const authorizeResendAfterCheck = useCallback(() => setResendAuthorizedAfterCheck(true), [])
+  const updateInput = useCallback((value: string) => {
+    setInput(value)
+    if (failedSubmission && !failedSubmission.resultUncertain && value !== failedSubmission.text) {
+      setFailedSubmission(null)
+      setErrorCode(null)
+    }
+  }, [failedSubmission])
+  const updateAttachment = useCallback((value: PendingAttachment | null) => {
+    setAttachment(value)
+    if (failedSubmission && !failedSubmission.resultUncertain && value !== failedSubmission.attachment) {
+      setFailedSubmission(null)
+      setErrorCode(null)
+    }
+  }, [failedSubmission])
   useEffect(() => { autoBriefRef.current = autoBriefOnOpen }, [autoBriefOnOpen])
   useEffect(() => { alertCountRef.current = alertCount }, [alertCount])
 
@@ -990,15 +1105,30 @@ function useDrawerLogic({
     setMessages(prev => [...prev, { ...msg, id: crypto.randomUUID(), timestamp: new Date() }])
   }, [])
 
-  const sendRaw = useCallback(async (text: string, pendingAttachment?: PendingAttachment | null) => {
-    if (!text || loading) return
-    setInput('')
+  const sendRaw = useCallback(async (
+    text: string,
+    pendingAttachment?: PendingAttachment | null,
+    retryMessageId?: string,
+  ) => {
+    if (!text || loading || (failedSubmission?.resultUncertain && !resendAuthorizedAfterCheck)) return
     setErrorCode(null)
-    setAttachment(null)
+    setResendAuthorizedAfterCheck(false)
     const displayText = pendingAttachment ? `${text}\n\nPièce jointe : ${pendingAttachment.name}` : text
-    push({ role: 'user', content: displayText })
+    const messageId = retryMessageId ?? crypto.randomUUID()
+    if (retryMessageId) {
+      setMessages(prev => prev.map(message => message.id === retryMessageId
+        ? { ...message, content: displayText, timestamp: new Date(), deliveryStatus: 'sending' }
+        : message))
+    } else {
+      setMessages(prev => [...prev, {
+        id: messageId,
+        role: 'user',
+        content: displayText,
+        timestamp: new Date(),
+        deliveryStatus: 'sending',
+      }])
+    }
     const previousHistory = historyRef.current.slice(-10)
-    historyRef.current = [...historyRef.current, { role: 'user', content: displayText }]
     setLoading(true)
     try {
       const res = await fetch('/api/ai/sarah-secretary', {
@@ -1014,39 +1144,70 @@ function useDrawerLogic({
           ...(pendingAttachment ? { attachment: pendingAttachment } : {}),
         }),
       })
-      const data = await res.json()
-      if (!res.ok) { setErrorCode((data.code ?? 'server_error') as SarahErrorCode); return }
+      const data = await res.json().catch(() => null)
+      if (!res.ok || typeof data?.reply !== 'string') {
+        const code = typeof data?.code === 'string' ? data.code : 'server_error'
+        const resultUncertain = code !== 'unauthenticated' && code !== 'permission_denied' && code !== 'empty_message'
+        setFailedSubmission({ text, attachment: pendingAttachment ?? null, messageId, resultUncertain })
+        setInput(text)
+        setAttachment(pendingAttachment ?? null)
+        setMessages(prev => prev.map(message => message.id === messageId
+          ? { ...message, deliveryStatus: resultUncertain ? 'uncertain' : 'failed' }
+          : message))
+        setErrorCode(code as SarahErrorCode)
+        return
+      }
+
+      setMessages(prev => prev.map(message => message.id === messageId ? { ...message, deliveryStatus: 'sent' } : message))
+      setInput('')
+      setAttachment(null)
+      setFailedSubmission(null)
+      setResendAuthorizedAfterCheck(false)
       push({ role: 'sarah', content: data.reply, action: data.action ?? undefined })
-      historyRef.current = [...historyRef.current, { role: 'sarah', content: data.reply }]
+      historyRef.current = [
+        ...historyRef.current,
+        { role: 'user', content: displayText },
+        { role: 'sarah', content: data.reply },
+      ]
       // Action low-risk exécutée seule (autonomie activée) : même navigation
       // douce qu'après un clic Confirmer manuel.
       const autoDeepLink = data.action?.autoExecuted ? data.action?.deepLink : null
-      if (autoDeepLink && typeof autoDeepLink === 'string' && autoDeepLink.startsWith('/')) {
+      if (autoDeepLink && typeof autoDeepLink === 'string' && autoDeepLink.startsWith('/') && !autoDeepLink.startsWith('//')) {
         setTimeout(() => router.push(autoDeepLink), 900)
       }
     } catch {
+      setFailedSubmission({ text, attachment: pendingAttachment ?? null, messageId, resultUncertain: true })
+      setInput(text)
+      setAttachment(pendingAttachment ?? null)
+      setMessages(prev => prev.map(message => message.id === messageId ? { ...message, deliveryStatus: 'uncertain' } : message))
       setErrorCode('network')
     } finally {
       setLoading(false)
     }
-  }, [loading, pathname, pageCtx, push, router])
+  }, [failedSubmission, loading, pathname, pageCtx, push, resendAuthorizedAfterCheck, router])
 
   const send = useCallback((override?: string) => {
     const text = (override ?? input).trim()
+    const failed = failedSubmission
+    if (failed?.resultUncertain && !resendAuthorizedAfterCheck) return
     if (text) {
-      sendRaw(text, attachment)
+      const retryId = failed && failed.text === text && failed.attachment === attachment ? failed.messageId : undefined
+      sendRaw(text, attachment, retryId)
     } else if (attachment) {
-      sendRaw('Voici un document, tu peux l\'analyser ?', attachment)
+      const fallbackText = 'Voici un document, peux-tu l’analyser ?'
+      const retryId = failed && failed.text === fallbackText && failed.attachment === attachment ? failed.messageId : undefined
+      sendRaw(fallbackText, attachment, retryId)
     }
-  }, [input, attachment, sendRaw])
+  }, [input, attachment, failedSubmission, resendAuthorizedAfterCheck, sendRaw])
 
   const onKey = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
   }, [send])
 
+
   const confirmAction = useCallback(async (id: string) => {
     const msg = messages.find(m => m.id === id)
-    if (!msg?.action || msg.action.confirmed !== undefined || msg.action.executionStatus) return
+    if (!msg?.action || msg.action.confirmed !== undefined || msg.action.executionStatus || msg.action.dismissing) return
     setMessages(p => p.map(m => m.id === id && m.action ? { ...m, action: { ...m.action, executionStatus: 'executing' } } : m))
     const { status, message, deepLink } = await executeAction(msg.action)
     setMessages(p => p.map(m => m.id === id && m.action ? {
@@ -1061,14 +1222,25 @@ function useDrawerLogic({
     }
   }, [messages, push, router])
 
-  const rejectAction = useCallback((id: string) => {
+  const rejectAction = useCallback(async (id: string) => {
     const msg = messages.find(m => m.id === id)
-    if (!msg?.action || msg.action.confirmed !== undefined || msg.action.executionStatus) return
-    if (msg?.action?.proposalId) {
-      fetch(`/api/sarah/actions/${msg.action.proposalId}/dismiss`, { method: 'POST' }).catch(() => {})
+    if (!msg?.action || msg.action.confirmed !== undefined || msg.action.executionStatus || msg.action.dismissing) return
+    if (msg.action.proposalId) {
+      setMessages(previous => previous.map(message => message.id === id && message.action ? { ...message, action: { ...message.action, dismissing: true } } : message))
+      let dismissed = false
+      try {
+        dismissed = (await fetch(`/api/sarah/actions/${msg.action.proposalId}/dismiss`, { method: 'POST' })).ok
+      } catch {
+        // Une réponse perdue ne confirme pas l’annulation.
+      }
+      if (!dismissed) {
+        setMessages(previous => previous.map(message => message.id === id && message.action ? { ...message, action: { ...message.action, dismissing: false } } : message))
+        push({ role: 'sarah', content: 'L’annulation n’a pas été confirmée. La proposition reste affichée pour que tu puisses vérifier ou réessayer.' })
+        return
+      }
     }
-    setMessages(p => p.map(m => m.id === id && m.action ? { ...m, action: { ...m.action, confirmed: false } } : m))
-    push({ role: 'sarah', content: 'Compris, action annulée.' })
+    setMessages(p => p.map(m => m.id === id && m.action ? { ...m, action: { ...m.action, confirmed: false, dismissing: false } } : m))
+    push({ role: 'sarah', content: 'Proposition écartée.' })
   }, [messages, push])
 
   const loadPendingActions = useCallback((preferredActionId?: string | null) => {
@@ -1091,8 +1263,8 @@ function useDrawerLogic({
               id: `proposal-${action.id}`,
               role: 'sarah' as const,
               content: action.id === targetId
-                ? "Voici l'action que je te proposais."
-                : 'J’ai une action en attente qui peut t’aider.',
+                ? 'Voici la proposition à valider.'
+                : 'J’ai une proposition à te faire.',
               timestamp: new Date(),
               action: actionFromPersisted(action),
             }))
@@ -1104,10 +1276,10 @@ function useDrawerLogic({
 
   // Greeting + brief auto si alertes
   useEffect(() => {
-    const welcomeContent = buildGreeting(pageCtx, userName, alertCount, alerts)
-    const signature = `${pageCtx.label}::${userName ?? ''}::${alertSignature}`
+    const welcomeContent = buildGreeting(pageCtx, userName, alertCount, alerts, permissionKeys)
+    const signature = `${pageCtx.label}::${userName ?? ''}::${alertSignature}::${permissionKeys.join(',')}`
     const hasUserMessage = historyRef.current.some(entry => entry.role === 'user')
-    if (hasUserMessage || welcomeSignatureRef.current === signature) return
+    if (hasUserMessage || failedSubmission || loading || welcomeSignatureRef.current === signature) return
 
     const welcome: Message = {
       id: 'welcome',
@@ -1133,16 +1305,16 @@ function useDrawerLogic({
       ]
     }
 
-    if (autoBriefRef.current && alertCountRef.current > 0 && !briefSentRef.current) {
+    if (autoBriefRef.current && alertCountRef.current > 0 && !briefSentRef.current && hasSarahUiPermission(permissionKeys, 'dashboard.view')) {
       const timer = setTimeout(() => {
-        if (autoBriefRef.current && !briefSentRef.current && !historyRef.current.some(entry => entry.role === 'user')) {
+        if (autoBriefRef.current && !briefSentRef.current && !historyRef.current.some(entry => entry.role === 'user') && hasSarahUiPermission(permissionKeys, 'dashboard.view')) {
           briefSentRef.current = true
           sendRaw('brief du jour')
         }
       }, 700)
       return () => clearTimeout(timer)
     }
-  }, [alertCount, alertSignature, alerts, pageCtx, sendRaw, userName])
+  }, [alertCount, alertSignature, alerts, failedSubmission, loading, pageCtx, permissionKeys, sendRaw, userName])
 
   useEffect(() => {
     if (pendingActionsLoadedRef.current) return
@@ -1159,25 +1331,44 @@ function useDrawerLogic({
     return () => window.removeEventListener('sarah-actions-updated', onActionsUpdated)
   }, [loadPendingActions])
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, loading])
+  useEffect(() => {
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    const initialMessages = messages.every(message => message.id === 'welcome' || message.id.startsWith('proposal-'))
+    if (initialMessages && !loading) {
+      if (highlightedActionId) {
+        bottomRef.current?.parentElement?.querySelector(`[data-sarah-proposal-id="${CSS.escape(highlightedActionId)}"]`)?.scrollIntoView({ behavior, block: 'start' })
+      }
+      return
+    }
+    bottomRef.current?.scrollIntoView({ behavior })
+  }, [messages, loading, highlightedActionId])
   useEffect(() => { if (!voiceMode) setTimeout(() => inputRef.current?.focus(), 120) }, [voiceMode])
 
   return {
-    messages, input, setInput, loading, voiceMode, setVoiceMode,
+    messages, input, setInput: updateInput, loading, voiceMode, setVoiceMode,
     errorCode, bottomRef, inputRef,
-    send, onKey, confirmAction, rejectAction,
-    attachment, setAttachment,
+    send, authorizeResendAfterCheck, onKey, confirmAction, rejectAction,
+    attachment, setAttachment: updateAttachment,
+    hasFailedSubmission: Boolean(failedSubmission),
+    hasUncertainSubmission: Boolean(failedSubmission?.resultUncertain),
+    resendAuthorizedAfterCheck,
   }
 }
 
 // ─── Contenu du panel ─────────────────────────────────────────────────────────
 
-function PanelContent({ pageCtx, pathname, userName, loading, errorCode, messages, voiceMode,
-  input, setInput, onKey, send, setVoiceMode, onClose, inputRef, bottomRef,
-  confirmAction, rejectAction, attachment, setAttachment, isOwner, presentation }: {
+function PanelContent({
+  pageCtx, pathname, userName, permissionKeys, presentation, onClose, onVoiceModeChange, loading, errorCode, messages, voiceMode,
+  input, setInput, onKey, send, authorizeResendAfterCheck, hasFailedSubmission, hasUncertainSubmission, resendAuthorizedAfterCheck, setVoiceMode, inputRef, bottomRef,
+  confirmAction, rejectAction, attachment, setAttachment,
+}: {
   pageCtx: PageContext
   pathname: string
   userName: string | null
+  permissionKeys: readonly string[]
+  presentation: 'app' | 'legacy'
+  onClose: () => void
+  onVoiceModeChange: (value: boolean) => void
   loading: boolean
   errorCode: SarahErrorCode | null
   messages: Message[]
@@ -1186,19 +1377,25 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
   setInput: (v: string) => void
   onKey: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void
   send: (override?: string) => void
+  authorizeResendAfterCheck: () => void
+  hasFailedSubmission: boolean
+  hasUncertainSubmission: boolean
+  resendAuthorizedAfterCheck: boolean
   setVoiceMode: (v: boolean) => void
-  onClose: () => void
   inputRef: React.RefObject<HTMLTextAreaElement | null>
   bottomRef: React.RefObject<HTMLDivElement | null>
   confirmAction: (id: string) => void
   rejectAction: (id: string) => void
   attachment: PendingAttachment | null
   setAttachment: (a: PendingAttachment | null) => void
-  isOwner?: boolean
-  presentation: 'app' | 'legacy'
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
+  const [composerFocused, setComposerFocused] = useState(false)
+  const changeVoiceMode = useCallback((value: boolean) => {
+    setVoiceMode(value)
+    onVoiceModeChange(value)
+  }, [onVoiceModeChange, setVoiceMode])
 
   // Incitation au mode vocal : visible tant que l'utilisateur ne l'a ni essayé
   // ni masquée explicitement.
@@ -1206,8 +1403,8 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
   const dismissVoiceHint = useCallback((openVoice: boolean) => {
     localStorage.setItem(VOICE_HINT_KEY, 'true')
     setShowVoiceHint(false)
-    if (openVoice) setVoiceMode(true)
-  }, [setVoiceMode])
+    if (openVoice) changeVoiceMode(true)
+  }, [changeVoiceMode])
   useEffect(() => {
     if (voiceMode && showVoiceHint) {
       localStorage.setItem(VOICE_HINT_KEY, 'true')
@@ -1221,7 +1418,7 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
     if (!file) return
     setAttachmentError(null)
     if (!ATTACHMENT_ACCEPT.split(',').includes(file.type)) {
-      setAttachmentError('Format non pris en charge. Envoyez une image (JPG, PNG, WebP) ou un PDF.')
+      setAttachmentError('Format non pris en charge. Envoyez une image JPG, PNG, WebP ou HEIC, ou un PDF.')
       return
     }
     if (file.size > ATTACHMENT_MAX_BYTES) {
@@ -1261,7 +1458,7 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
   useEffect(resizeInput, [input, resizeInput])
 
   useEffect(() => {
-    if (presentation !== 'app' || voiceMode) return
+    if (voiceMode) return
     const el = inputRef.current
     if (!el) return
     if (!el.style.height) resizeInput()
@@ -1279,93 +1476,83 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
       observer?.disconnect()
       if (!observer) window.removeEventListener('resize', resizeForWidth)
     }
-  }, [inputRef, presentation, resizeInput, voiceMode])
+  }, [inputRef, resizeInput, voiceMode])
 
+  const suggestions = getSarahSuggestions(pageCtx, permissionKeys)
+  const sendingBlockedForReview = hasUncertainSubmission && !resendAuthorizedAfterCheck
   if (presentation === 'app') {
     return (
       <div className={styles.appConversation}>
         {voiceMode ? (
-          <VoiceScreen onBack={() => setVoiceMode(false)} pageCtx={pageCtx} pathname={pathname} userName={userName} send={send} presentation="app" />
+          <VoiceScreen onBack={() => changeVoiceMode(false)} pageCtx={pageCtx} pathname={pathname} userName={userName} send={send} presentation="app" />
         ) : (
           <>
             <header className={styles.appHeader}>
-              <Avatar name="Sarah" size={36} />
+              <SarahOrb size={40} state={loading ? 'thinking' : 'idle'} />
               <div className={styles.appHeaderCopy}>
                 <p className={styles.appHeaderName}>Sarah</p>
-                <span className={styles.appHeaderContext}>
-                  {loading ? 'Réponse en cours' : pageCtx.label}
-                </span>
+                <span className={styles.appHeaderContext} data-thinking={loading || undefined}>{loading ? 'Sarah prépare une réponse' : pageCtx.label}</span>
               </div>
               <Button
                 variant="text"
                 size="md"
-                className={styles.iconButton}
-                onClick={() => setVoiceMode(true)}
-                aria-label="Ouvrir le mode vocal"
-                title="Mode vocal"
+                className={styles.voiceButton}
+                onClick={() => changeVoiceMode(true)}
+                disabled={loading || sendingBlockedForReview}
+                aria-label="Ouvrir la conversation vocale avec Sarah"
+                title="Parler en direct avec Sarah"
               >
                 <Mic aria-hidden="true" />
+                <span>Parler</span>
               </Button>
             </header>
 
             <div className={styles.messages} role="log" aria-label="Conversation avec Sarah" aria-live="polite">
+              {messages.length <= 1 && !loading && <SarahIntro context={pageCtx.label} />}
               {messages.map(message => (
                 <Bubble
                   key={message.id}
                   msg={message}
-                  presentation="app"
                   onConfirm={confirmAction}
                   onReject={rejectAction}
+                  presentation="app"
                 />
               ))}
               {loading && <TypingDots presentation="app" />}
-              {errorCode && <ErrorBanner code={errorCode} presentation="app" />}
+              {errorCode && (
+                <ErrorBanner
+                  code={errorCode}
+                  presentation="app"
+                  resultUncertain={hasUncertainSubmission}
+                  hasFailedSubmission={hasFailedSubmission}
+                  resendAuthorizedAfterCheck={resendAuthorizedAfterCheck}
+                  onAuthorizeResend={authorizeResendAfterCheck}
+                />
+              )}
               <div ref={bottomRef} />
             </div>
 
-            {showVoiceHint && (
-              <div className={styles.voiceHint}>
-                <Mic size={16} aria-hidden="true" />
-                <p className={styles.voiceHintText}>
-                  Tu peux aussi me parler : appuie ici pour essayer le mode vocal.
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={styles.voiceHintTry}
-                  onClick={() => dismissVoiceHint(true)}
-                >
-                  Essayer
-                </Button>
-                <Button
-                  variant="text"
-                  size="md"
-                  className={styles.iconButton}
-                  onClick={() => dismissVoiceHint(false)}
-                  aria-label="Masquer le conseil vocal"
-                  title="Masquer"
-                >
-                  <X size={16} aria-hidden="true" />
-                </Button>
+
+            {!input.trim() && !attachment && suggestions.length > 0 && (
+              <div className={styles.quickSuggestions} role="group" aria-label="Questions fréquentes sur cette page">
+                {suggestions.map(suggestion => (
+                  <Button
+                    key={suggestion.label}
+                    variant="secondary"
+                    size="sm"
+                    className={styles.suggestionButton}
+                    onClick={() => send(suggestion.prompt)}
+                    disabled={loading || sendingBlockedForReview}
+                    aria-label={`Demander à Sarah : ${suggestion.label}`}
+                  >
+                    {suggestion.label}
+                  </Button>
+                ))}
               </div>
             )}
 
-            <div className={styles.quickSuggestions} role="group" aria-label="Suggestions rapides">
-              {['Brief du jour', 'Mes factures impayées', 'Planning aujourd’hui', 'Créer un devis'].map(suggestion => (
-                <Button
-                  key={suggestion}
-                  variant="secondary"
-                  size="sm"
-                  className={styles.suggestionButton}
-                  onClick={() => send(suggestion)}
-                  disabled={loading}
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
-
-            <div className={styles.composer}>
+            <div className={styles.composer} data-state={loading ? 'sending' : errorCode ? 'error' : composerFocused ? 'focus' : 'ready'}>
+              <label className={styles.composerLabel} htmlFor="sarah-message">Votre demande</label>
               {attachmentError && <p className={styles.composerError} role="alert">{attachmentError}</p>}
               {dictationError && <p className={styles.composerError} role="alert">{dictationError}</p>}
               {attachment && (
@@ -1387,67 +1574,74 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
                   </Button>
                 </div>
               )}
-              <div className={styles.composerSurface}>
+              <div className={styles.composerSurface} data-state={loading ? 'sending' : errorCode ? 'error' : composerFocused ? 'focus' : 'ready'}>
                 <textarea
+                  id="sarah-message"
                   ref={inputRef}
                   value={input}
                   onChange={event => setInput(event.target.value)}
                   onKeyDown={onKey}
-                  placeholder="Pose ta question ou donne une instruction"
+                  onFocus={() => setComposerFocused(true)}
+                  onBlur={() => setComposerFocused(false)}
+                  placeholder="Ta question ou le travail à préparer"
                   rows={1}
                   disabled={loading}
+                  readOnly={sendingBlockedForReview}
+                  enterKeyHint="send"
                   className={styles.composerInput}
                   aria-label="Votre demande"
                 />
-                <div className={styles.composerActions}>
-                  <input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={onPickFile} />
-                  <Button
-                    variant="text"
-                    size="md"
-                    className={styles.iconButton}
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={loading}
-                    aria-label="Joindre une image ou un PDF"
-                    title="Joindre une image ou un PDF"
-                  >
-                    <Paperclip size={18} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant={isRecordingDictation ? 'destructive' : 'text'}
-                    size="md"
-                    className={styles.iconButton}
-                    onClick={isRecordingDictation ? stopDictation : startDictation}
-                    disabled={loading || isTranscribingDictation}
-                    aria-label={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
-                    title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
-                  >
-                    {isTranscribingDictation ? <Loader2 size={18} aria-hidden="true" /> : <AudioLines size={18} aria-hidden="true" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="md"
-                    className={styles.sendButton}
-                    onClick={() => send()}
-                    disabled={(!input.trim() && !attachment) || loading}
-                    aria-label="Envoyer"
-                  >
-                    <Send size={18} aria-hidden="true" />
-                  </Button>
-                </div>
               </div>
-              <p className={styles.keyboardHint}>Entrée pour envoyer · Maj+Entrée pour un saut de ligne</p>
+              <div className={styles.composerActions}>
+                <input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={onPickFile} />
+                <Button
+                  variant="text"
+                  size="md"
+                  className={styles.composerAction}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={loading || sendingBlockedForReview}
+                  aria-label="Joindre une image ou un PDF"
+                  title="Joindre une image ou un PDF"
+                >
+                  <Paperclip size={18} aria-hidden="true" />
+                  <span>Joindre</span>
+                </Button>
+                <Button
+                  variant={isRecordingDictation ? 'destructive' : 'text'}
+                  size="md"
+                  className={styles.composerAction}
+                  onClick={isRecordingDictation ? stopDictation : startDictation}
+                  disabled={loading || isTranscribingDictation || sendingBlockedForReview}
+                  aria-label={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                  title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                >
+                  {isTranscribingDictation ? <Loader2 size={18} aria-hidden="true" /> : <AudioLines size={18} aria-hidden="true" />}
+                  <span>{isRecordingDictation ? 'Arrêter' : 'Dicter'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  className={styles.sendButton}
+                  onClick={() => send()}
+                  disabled={(!input.trim() && !attachment) || loading || sendingBlockedForReview}
+                  aria-label="Envoyer votre demande à Sarah"
+                >
+                  <Send size={18} aria-hidden="true" />
+                  <span>Envoyer</span>
+                </Button>
+              </div>
+              <p className={styles.keyboardHint}>Entrée pour envoyer - Maj+Entrée pour un saut de ligne</p>
             </div>
           </>
         )}
       </div>
     )
-  }
 
+  }
   return (
     <>
-      {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
+      <header className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
         style={{
           borderBottom: '1px solid var(--sarah-divider)',
           background: 'linear-gradient(to bottom, var(--sarah-header-top), var(--sarah-header-bot))',
@@ -1455,139 +1649,161 @@ function PanelContent({ pageCtx, pathname, userName, loading, errorCode, message
         <SarahAvatar size={38} pulse={loading} />
         <div className="flex-1 min-w-0">
           <p className="font-bold text-sm leading-tight" style={{ color: 'var(--sarah-header-title, rgb(var(--accent-primary)))' }}>Sarah</p>
-          <p className="text-[11px] leading-tight opacity-40 truncate">
-            {loading ? 'En train de répondre...' : pageCtx.label}
+          <p className="text-[11px] leading-tight opacity-50 truncate">
+            {loading ? 'Sarah prépare une réponse' : pageCtx.label}
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setVoiceMode(!voiceMode)} className="p-2 rounded-xl transition-all"
-            style={voiceMode
-              ? { background: 'rgb(var(--accent-primary) / 0.12)', color: 'rgb(var(--accent-primary))' }
-              : { opacity: 0.45 }}
-            title="Mode vocal">
-            <Mic size={15} style={{ filter: 'var(--sarah-icon-filter)' }} />
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <button
+            onClick={() => changeVoiceMode(true)}
+            className="min-h-11 px-2 rounded-xl flex items-center gap-1.5 transition-opacity hover:opacity-100"
+            style={{ opacity: 0.7 }}
+            aria-label="Ouvrir la conversation vocale avec Sarah"
+            title="Ouvrir le mode vocal"
+          >
+            <Mic size={15} aria-hidden="true" />
+            <span className="text-xs">Mode vocal</span>
           </button>
-          <button onClick={onClose} className="p-2 rounded-xl opacity-45 hover:opacity-80 transition-opacity">
-            <ChevronDown size={16} style={{ filter: 'var(--sarah-icon-filter)' }} />
+          <button onClick={onClose} className="min-h-11 min-w-11 rounded-xl opacity-60 hover:opacity-90 transition-opacity" aria-label="Fermer Sarah">
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </header>
 
       {voiceMode ? (
-        <VoiceScreen onBack={() => setVoiceMode(false)} pageCtx={pageCtx} pathname={pathname} userName={userName} send={send} presentation="legacy" />
+        <VoiceScreen
+          onBack={() => changeVoiceMode(false)}
+          pageCtx={pageCtx}
+          pathname={pathname}
+          userName={userName}
+          send={send}
+          presentation="legacy"
+        />
       ) : (
         <>
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto py-4 space-y-4 min-h-0" style={{ paddingLeft: 16, paddingRight: 16 }}>
-            {messages.map(m => (
-              <Bubble key={m.id} msg={m} onConfirm={confirmAction} onReject={rejectAction} presentation="legacy" />
+          <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-4 px-4" role="log" aria-label="Conversation avec Sarah" aria-live="polite">
+            {messages.map(message => (
+              <Bubble
+                key={message.id}
+                msg={message}
+                onConfirm={confirmAction}
+                onReject={rejectAction}
+                presentation="legacy"
+              />
             ))}
             {loading && <TypingDots presentation="legacy" />}
-            {errorCode && <ErrorBanner code={errorCode} />}
+            {errorCode && (
+              <ErrorBanner
+                code={errorCode}
+                presentation="legacy"
+                resultUncertain={hasUncertainSubmission}
+                hasFailedSubmission={hasFailedSubmission}
+                resendAuthorizedAfterCheck={resendAuthorizedAfterCheck}
+                onAuthorizeResend={authorizeResendAfterCheck}
+              />
+            )}
             <div ref={bottomRef} />
           </div>
 
-          {/* Incitation au mode vocal */}
           {showVoiceHint && (
             <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2 flex-shrink-0"
               style={{ background: 'rgba(255,159,28,0.07)', border: '1px solid rgba(255,159,28,0.22)' }}>
-              <Mic size={13} className="text-accent flex-shrink-0" />
+              <Mic size={13} className="text-accent flex-shrink-0" aria-hidden="true" />
               <button onClick={() => dismissVoiceHint(true)}
-                className="flex-1 text-left text-[11px] leading-snug opacity-75 hover:opacity-100 transition-opacity">
-                Tu peux aussi me parler : appuie ici pour essayer le mode vocal.
+                className="min-h-11 flex-1 text-left text-[11px] leading-snug opacity-75 hover:opacity-100 transition-opacity">
+                Vous pouvez aussi parler à Sarah : ouvrir le mode vocal.
               </button>
               <button onClick={() => dismissVoiceHint(false)}
-                className="p-1 rounded-lg opacity-40 hover:opacity-70 transition-opacity" title="Masquer">
-                <X size={11} style={{ filter: 'var(--sarah-icon-filter)' }} />
+                className="min-h-11 min-w-11 rounded-lg opacity-50 hover:opacity-80 transition-opacity"
+                title="Masquer" aria-label="Masquer le conseil vocal">
+                <X size={11} aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* Suggestions rapides */}
-          <div className="flex gap-1.5 px-3 pb-1 overflow-x-auto flex-shrink-0 scrollbar-none">
-            {['Brief du jour', 'Mes factures impayées', 'Planning aujourd\'hui', 'Créer un devis'].map(s => (
-              <button key={s} onClick={() => send(s)}
-                className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-full border transition-all hover:bg-accent/10 hover:border-accent/30 active:scale-95 whitespace-nowrap"
-                style={{ borderColor: 'var(--sarah-divider)', color: 'inherit', opacity: 0.6 }}>
-                {s}
-              </button>
-            ))}
-          </div>
+          {!input.trim() && !attachment && suggestions.length > 0 && (
+            <div className="flex gap-1.5 px-3 pb-1 overflow-x-auto flex-shrink-0 scrollbar-none" role="group" aria-label="Questions fréquentes sur cette page">
+              {suggestions.map(suggestion => (
+                <button
+                  key={suggestion.label}
+                  onClick={() => send(suggestion.prompt)}
+                  disabled={loading || sendingBlockedForReview}
+                  aria-label={`Demander à Sarah : ${suggestion.label}`}
+                  className="flex-shrink-0 min-h-11 text-[11px] px-2.5 py-1 rounded-full border transition-all whitespace-nowrap disabled:opacity-40"
+                  style={{ borderColor: 'var(--sarah-divider)', color: 'inherit', opacity: 0.75 }}
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Zone saisie */}
           <div className="flex-shrink-0 px-3 pb-3 pt-1.5" style={{ borderTop: '1px solid var(--sarah-divider)' }}>
-            {attachmentError && (
-              <p className="text-[11px] px-1 pb-1.5" style={{ color: 'rgb(var(--danger))' }}>{attachmentError}</p>
-            )}
-            {dictationError && (
-              <p className="text-[11px] px-1 pb-1.5" style={{ color: 'rgb(var(--danger))' }}>{dictationError}</p>
-            )}
+            <label htmlFor="sarah-legacy-message" className="block text-[11px] font-semibold mb-1 opacity-70">Votre demande</label>
+            {attachmentError && <p className="text-[11px] px-1 pb-1.5 text-danger" role="alert">{attachmentError}</p>}
+            {dictationError && <p className="text-[11px] px-1 pb-1.5 text-danger" role="alert">{dictationError}</p>}
             {attachment && (
               <div className="flex items-center gap-2 mb-1.5 px-2.5 py-1.5 rounded-xl"
-                style={{
-                  background: 'rgba(255,159,28,0.08)',
-                  border: '1px solid rgba(255,159,28,0.25)',
-                }}>
+                style={{ background: 'rgba(255,159,28,0.08)', border: '1px solid rgba(255,159,28,0.25)' }}>
                 {attachment.mimeType === 'application/pdf'
-                  ? <FileText size={13} className="flex-shrink-0 text-accent" />
+                  ? <FileText size={13} className="flex-shrink-0 text-accent" aria-hidden="true" />
                   : attachment.dataUrl.startsWith('data:image')
                     ? <img src={attachment.dataUrl} alt="" className="w-6 h-6 rounded-md object-cover flex-shrink-0" />
-                    : <ImageIcon size={13} className="flex-shrink-0 text-accent" />}
+                    : <ImageIcon size={13} className="flex-shrink-0 text-accent" aria-hidden="true" />}
                 <span className="flex-1 text-[11px] truncate opacity-75">{attachment.name}</span>
-                <button onClick={() => setAttachment(null)}
-                  className="p-1 rounded-lg opacity-45 hover:opacity-80 transition-opacity flex-shrink-0"
-                  title="Retirer la pièce jointe">
-                  <X size={11} style={{ filter: 'var(--sarah-icon-filter)' }} />
+                <button onClick={() => setAttachment(null)} className="min-h-11 min-w-11 rounded-lg opacity-60 hover:opacity-90" title="Retirer la pièce jointe" aria-label="Retirer la pièce jointe">
+                  <X size={12} aria-hidden="true" />
                 </button>
               </div>
             )}
-            <div className="flex items-center gap-2 rounded-2xl px-3.5 py-2.5"
-              style={{
-                background: 'var(--sarah-input-bg)',
-                border: '1px solid var(--sarah-input-border)',
-                boxShadow: 'var(--sarah-input-shadow)',
-              }}>
+            <div className="flex flex-col gap-2 rounded-2xl px-3 py-2.5"
+              style={{ background: 'var(--sarah-input-bg)', border: '1px solid var(--sarah-input-border)', boxShadow: 'var(--sarah-input-shadow)' }}>
               <textarea
+                id="sarah-legacy-message"
                 ref={inputRef}
                 value={input}
-                onChange={e => setInput(e.target.value)}
+                onChange={event => setInput(event.target.value)}
                 onKeyDown={onKey}
-                placeholder="Pose ta question ou donne une instruction..."
+                placeholder="Pose une question ou décris le travail à faire"
                 rows={1}
                 disabled={loading}
-                className="flex-1 bg-transparent resize-none outline-none text-sm leading-relaxed placeholder:opacity-40 self-center overflow-y-auto"
-                style={{ minHeight: 24, maxHeight: 160, caretColor: 'rgb(var(--accent-primary))', color: 'inherit' }}
+                readOnly={sendingBlockedForReview}
+                className="w-full bg-transparent resize-none outline-none text-base leading-relaxed placeholder:opacity-50 self-center overflow-y-auto"
+                style={{ minHeight: 44, maxHeight: 160, caretColor: 'rgb(var(--accent-primary))', color: 'inherit' }}
+                aria-label="Votre demande"
               />
-              <div className="flex items-center gap-1 flex-shrink-0">
+              <div className="flex items-center justify-between gap-1">
                 <input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={onPickFile} />
-                <button onClick={() => fileInputRef.current?.click()} disabled={loading}
-                  className="p-1.5 rounded-lg opacity-35 hover:opacity-70 transition-opacity"
-                  title="Joindre une image ou un PDF">
-                  <Paperclip size={14} style={{ filter: 'var(--sarah-icon-filter)' }} />
-                </button>
-                <button
-                  onClick={isRecordingDictation ? stopDictation : startDictation}
-                  disabled={loading || isTranscribingDictation}
-                  className="p-1.5 rounded-lg transition-opacity disabled:opacity-20"
-                  style={isRecordingDictation ? { color: 'rgb(var(--danger))', opacity: 1 } : { opacity: 0.35 }}
-                  title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
-                >
-                  {isTranscribingDictation
-                    ? <Loader2 size={14} className="animate-spin" style={{ filter: 'var(--sarah-icon-filter)' }} />
-                    : <AudioLines size={14} style={{ filter: 'var(--sarah-icon-filter)' }} />}
-                </button>
-                <button onClick={() => setVoiceMode(true)} className="p-1.5 rounded-lg opacity-35 hover:opacity-70 transition-opacity" title="Vocal en direct">
-                  <Mic size={14} style={{ filter: 'var(--sarah-icon-filter)' }} />
-                </button>
-                <button onClick={() => send()} disabled={(!input.trim() && !attachment) || loading}
-                  className="p-1.5 rounded-lg transition-all disabled:opacity-20 text-accent hover:bg-accent/10 active:scale-90">
-                  <Send size={14} style={{ filter: 'drop-shadow(0px 1px 0px rgba(255,255,255,0.24))' }} />
+                <div className="flex items-center gap-1">
+                  <button onClick={() => fileInputRef.current?.click()} disabled={loading || sendingBlockedForReview}
+                    className="min-h-11 min-w-11 rounded-lg opacity-60 hover:opacity-100 transition-opacity disabled:opacity-30"
+                    aria-label="Joindre une image ou un PDF" title="Joindre une image ou un PDF">
+                    <Paperclip size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    onClick={isRecordingDictation ? stopDictation : startDictation}
+                    disabled={loading || isTranscribingDictation || sendingBlockedForReview}
+                    className="min-h-11 min-w-11 rounded-lg transition-opacity disabled:opacity-30"
+                    style={isRecordingDictation ? { color: 'rgb(var(--danger))', opacity: 1 } : { opacity: 0.65 }}
+                    aria-label={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                    title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                  >
+                    {isTranscribingDictation ? <Loader2 size={16} aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" />}
+                  </button>
+                  <button onClick={() => changeVoiceMode(true)} disabled={loading || sendingBlockedForReview}
+                    className="min-h-11 min-w-11 rounded-lg opacity-60 hover:opacity-100 transition-opacity disabled:opacity-30"
+                    aria-label="Ouvrir la conversation vocale avec Sarah" title="Mode vocal">
+                    <Mic size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                <button onClick={() => send()} disabled={(!input.trim() && !attachment) || loading || sendingBlockedForReview}
+                  className="min-h-11 min-w-11 px-3 rounded-xl text-accent hover:bg-accent/10 active:scale-95 transition-transform disabled:opacity-30"
+                  aria-label="Envoyer votre demande à Sarah" title="Envoyer">
+                  <Send size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>
-            <p className="text-[10px] text-center mt-1.5 opacity-25 hidden sm:block select-none">
-              Entrée pour envoyer · Maj+Entrée pour saut de ligne
-            </p>
+            <p className="text-[10px] text-center mt-1.5 opacity-35 hidden sm:block select-none">Entrée pour envoyer - Maj+Entrée pour saut de ligne</p>
           </div>
         </>
       )}
@@ -1602,14 +1818,14 @@ type SarahConversationProps = {
   userName: string | null
   alertCount: number
   alerts?: SarahAlerts | null
+  permissionKeys: readonly string[]
   autoBriefOnOpen: boolean
   highlightedActionId?: string | null
   initialText?: string
   initialTextRequest: number
-  isOwner: boolean
   presentation: 'app' | 'legacy'
   onClose: () => void
-  onVoiceModeChange?: (voiceMode: boolean) => void
+  onVoiceModeChange: (value: boolean) => void
 }
 
 function SarahConversation({
@@ -1618,11 +1834,11 @@ function SarahConversation({
   userName,
   alertCount,
   alerts,
+  permissionKeys,
   autoBriefOnOpen,
   highlightedActionId,
   initialText,
   initialTextRequest,
-  isOwner,
   presentation,
   onClose,
   onVoiceModeChange,
@@ -1633,38 +1849,34 @@ function SarahConversation({
     userName,
     alertCount,
     alerts,
+    permissionKeys,
     autoBriefOnOpen,
     highlightedActionId,
     initialText,
     initialTextRequest,
   })
 
-  useEffect(() => {
-    if (presentation === 'legacy') onVoiceModeChange?.(logic.voiceMode)
-  }, [logic.voiceMode, onVoiceModeChange, presentation])
-
-  const panel = (
+  return (
     <PanelContent
       pageCtx={pageCtx}
       pathname={pathname}
       userName={userName}
-      onClose={onClose}
-      isOwner={isOwner}
+      permissionKeys={permissionKeys}
       presentation={presentation}
+      onClose={onClose}
+      onVoiceModeChange={onVoiceModeChange}
       {...logic}
     />
   )
-
-  return panel
 }
 
 // ─── Widget principal ─────────────────────────────────────────────────────────
 
-export function SarahWidget({ userName, alertCount = 0, alerts = null, isOwner = false }: {
+export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts = null }: {
   userName: string | null
+  permissionKeys: readonly string[]
   alertCount?: number
   alerts?: SarahAlerts | null
-  isOwner?: boolean
 }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -1714,7 +1926,7 @@ export function SarahWidget({ userName, alertCount = 0, alerts = null, isOwner =
   const ctxValue: SarahCtxValue = { open: openNormal, close, isOpen }
 
   useEffect(() => {
-    if (isLegacy) setViewedAlertSignature(localStorage.getItem(ALERTS_SEEN_KEY))
+    setViewedAlertSignature(localStorage.getItem(ALERTS_SEEN_KEY))
   }, [isLegacy])
 
   useEffect(() => {
@@ -1752,7 +1964,7 @@ export function SarahWidget({ userName, alertCount = 0, alerts = null, isOwner =
     return () => window.removeEventListener('sarah-open', onSarahOpen)
   }, [isLegacy, markAlertsViewed])
 
-  const showBadge = alertCount > 0 && !isOpen && viewedAlertSignature !== alertSignature
+  const showBadge = (isLegacy || hasSarahUiPermission(permissionKeys, 'dashboard.view')) && alertCount > 0 && !isOpen && viewedAlertSignature !== alertSignature
 
   return (
     <SarahCtx.Provider value={ctxValue}>
@@ -1775,11 +1987,11 @@ export function SarahWidget({ userName, alertCount = 0, alerts = null, isOwner =
               userName={userName}
               alertCount={alertCount}
               alerts={alerts}
+              permissionKeys={permissionKeys}
               autoBriefOnOpen={autoBrief}
               highlightedActionId={highlightedActionId}
               initialText={openRequest.initialText}
               initialTextRequest={openRequest.id}
-              isOwner={isOwner}
               presentation="legacy"
               onClose={close}
               onVoiceModeChange={setLegacyVoiceMode}
@@ -1795,13 +2007,14 @@ export function SarahWidget({ userName, alertCount = 0, alerts = null, isOwner =
               userName={userName}
               alertCount={alertCount}
               alerts={alerts}
+              permissionKeys={permissionKeys}
               autoBriefOnOpen={autoBrief}
               highlightedActionId={highlightedActionId}
               initialText={openRequest.initialText}
               initialTextRequest={openRequest.id}
-              isOwner={isOwner}
               presentation="app"
               onClose={close}
+              onVoiceModeChange={setLegacyVoiceMode}
             />
           ) : null}
         </SarahSheet>

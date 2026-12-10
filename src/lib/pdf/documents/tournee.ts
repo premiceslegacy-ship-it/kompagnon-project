@@ -79,8 +79,8 @@ export async function renderTourneePdfWithFonts(data: TourneePdfData, fontBytes:
   const heading = { title: 'Feuille de route', number: pdfText(routeLabel) }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
   installFooter(doc, [
-    pdfText([organization.name, orgAddress, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' · ')),
-    pdfText([organization.phone, organization.email].filter(Boolean).join(' · ')),
+    pdfText([organization.name, orgAddress, organization.siret ? `SIRET ${organization.siret}` : null].filter(Boolean).join(' - ')),
+    pdfText([organization.phone, organization.email].filter(Boolean).join(' - ')),
   ].filter(l => l.length > 0))
   doc.addPage()
 
@@ -135,7 +135,7 @@ export async function renderTourneePdfWithFonts(data: TourneePdfData, fontBytes:
   if (slotsWithNotes.length > 0) {
     drawSectionHeading(doc, 'Notes terrain', 18)
     slotsWithNotes.forEach((slot, index) => {
-      drawClause(doc, `Passage ${slot.route_order ?? index + 1} · ${pdfText(slot.chantier_title)}`, slot.notes ?? '')
+      drawClause(doc, `Passage ${slot.route_order ?? index + 1} - ${pdfText(slot.chantier_title)}`, slot.notes ?? '')
     })
   }
 

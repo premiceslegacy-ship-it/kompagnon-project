@@ -9,9 +9,9 @@ export const memberName = (m: Pick<TeamMember, 'full_name' | 'email'>) => m.full
 /** Le propriétaire s'affiche « Propriétaire », quel que soit le nom stocké pour son rôle. */
 export const roleDisplayName = (m: Pick<TeamMember, 'role_slug' | 'role_name'>) => (m.role_slug === 'owner' ? 'Propriétaire' : m.role_name)
 
-/** « Chef d'équipe · alice@x.fr » : le poste quand il existe, puis l'email. */
+/** « Chef d'équipe - alice@x.fr » : le poste quand il existe, puis l'email. */
 export function memberDescription(m: Pick<TeamMember, 'job_title' | 'email' | 'full_name'>): string {
-  return [m.job_title?.trim(), m.full_name ? m.email : null].filter(Boolean).join(' · ')
+  return [m.job_title?.trim(), m.full_name ? m.email : null].filter(Boolean).join(' - ')
 }
 
 export type TeamAccess = { canEditRoles: boolean; canRemoveMembers: boolean }

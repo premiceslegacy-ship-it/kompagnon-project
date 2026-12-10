@@ -112,7 +112,7 @@ export const closureNameMatches = (typed: string, orgName: string | null | undef
 export function memoryTypeLabel(type: string, aiName: string, metadata?: { chantier_id?: string | null } | null): string {
   if (type === 'chloe_price_correction') return `Prix corrigé par ${aiName}`
   if (type === 'sarah_memory') return `Retenu par ${aiName}`
-  if (type === 'marco_memory') return metadata?.chantier_id ? `Retenu par ${aiName} · ce chantier` : `Retenu par ${aiName} · tous les chantiers`
+  if (type === 'marco_memory') return metadata?.chantier_id ? `Retenu par ${aiName} - ce chantier` : `Retenu par ${aiName} - tous les chantiers`
   if (type === 'quote' || type === 'invoice') return 'Résumé document'
   return type
 }

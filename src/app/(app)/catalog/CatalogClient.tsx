@@ -137,7 +137,7 @@ export default function CatalogClient(props: CatalogProps) {
                 <ListRow
                   key={m.id}
                   title={m.name}
-                  description={[m.reference, m.category, m.supplier, m.dimension_pricing_mode !== 'none' ? 'tarif par dimensions' : null].filter(Boolean).join(' · ') || undefined}
+                  description={[m.reference, m.category, m.supplier, m.dimension_pricing_mode !== 'none' ? 'tarif par dimensions' : null].filter(Boolean).join(' - ') || undefined}
                   trailing={<span className={styles.trailStack}><span className={styles.amount}>{fmtMoney(m.sale_price)}</span><span className={local.sub}>par {m.unit ?? 'u'}</span></span>}
                   onClick={() => q.setMaterialSheet({ material: m, kind: m.item_kind === 'service' ? 'service' : 'article' })}
                 />
@@ -149,7 +149,7 @@ export default function CatalogClient(props: CatalogProps) {
                   <ListRow
                     key={l.id}
                     title={l.designation}
-                    description={[l.reference, typeLabels.get(l.type ?? 'human') ?? ctx.laborRateUi.typeHumanLabel, l.category, amort].filter(Boolean).join(' · ')}
+                    description={[l.reference, typeLabels.get(l.type ?? 'human') ?? ctx.laborRateUi.typeHumanLabel, l.category, amort].filter(Boolean).join(' - ')}
                     trailing={
                       <span className={styles.trailStack}>
                         <span className={styles.amount}>{fmtMoney(l.cost_rate)}</span>
@@ -167,7 +167,7 @@ export default function CatalogClient(props: CatalogProps) {
                   <ListRow
                     key={p.id}
                     title={p.name}
-                    description={[p.category, `${n}${NB}ligne${n > 1 ? 's' : ''}`, p.description].filter(Boolean).join(' · ')}
+                    description={[p.category, `${n}${NB}ligne${n > 1 ? 's' : ''}`, p.description].filter(Boolean).join(' - ')}
                     trailing={<span className={styles.trailStack}><span className={styles.amount}>{fmtMoney(p.base_price_ht, 0)}</span>{p.is_active ? <StatusPill status="success">{p.base_margin_pct ?? 0}{NB}%</StatusPill> : <StatusPill status="neutral">Inactif</StatusPill>}</span>}
                     onClick={() => q.setEditor({ editing: p })}
                   />
@@ -178,7 +178,7 @@ export default function CatalogClient(props: CatalogProps) {
                   key={s.id}
                   leading={<Avatar name={s.name} />}
                   title={s.name}
-                  description={[s.contact_name ?? 'Sans contact', s.phone].filter(Boolean).join(' · ')}
+                  description={[s.contact_name ?? 'Sans contact', s.phone].filter(Boolean).join(' - ')}
                   trailing={s.payment_terms ? <span className={local.sub}>{s.payment_terms}</span> : undefined}
                   onClick={() => q.setSupplierSheet({ supplier: s })}
                 />

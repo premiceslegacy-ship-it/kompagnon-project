@@ -100,7 +100,7 @@ function buildExistingCatalogHint(snapshot: ExistingCatalogSnapshot, ctx: Return
   if (snapshot.materials.length > 0) {
     const lines = snapshot.materials.map(m => {
       const price = m.sale_price != null ? `vente ${m.sale_price} €/${m.unit ?? 'u'}` : m.purchase_price != null ? `achat ${m.purchase_price} €/${m.unit ?? 'u'}` : null
-      return `  - ${m.name}${m.category ? ` (${m.category})` : ''}${price ? ` — ${price}` : ''}`
+      return `  - ${m.name}${m.category ? ` (${m.category})` : ''}${price ? ` - ${price}` : ''}`
     })
     parts.push(`${ctx.materialLabel}s déjà dans le catalogue :\n${lines.join('\n')}`)
   }
@@ -110,14 +110,14 @@ function buildExistingCatalogHint(snapshot: ExistingCatalogSnapshot, ctx: Return
       const cost = lr.cost_rate != null ? `coût ${lr.cost_rate} €/${lr.unit ?? 'h'}` : null
       const rate = lr.rate != null ? `facturable ${lr.rate} €/${lr.unit ?? 'h'}` : null
       const pricing = [cost, rate].filter(Boolean).join(', ')
-      return `  - ${lr.designation}${lr.category ? ` (${lr.category})` : ''}${pricing ? ` — ${pricing}` : ''}`
+      return `  - ${lr.designation}${lr.category ? ` (${lr.category})` : ''}${pricing ? ` - ${pricing}` : ''}`
     })
     parts.push(`${ctx.laborRateLabel}s déjà dans le catalogue :\n${lines.join('\n')}`)
   }
 
   if (snapshot.prestationTypes.length > 0) {
     const lines = snapshot.prestationTypes.map(pt => {
-      const price = pt.base_price_ht > 0 ? ` — prix de base ${pt.base_price_ht} €/${pt.unit}` : ''
+      const price = pt.base_price_ht > 0 ? ` - prix de base ${pt.base_price_ht} €/${pt.unit}` : ''
       return `  - ${pt.name}${pt.category ? ` (${pt.category})` : ''}${price}`
     })
     parts.push(`${ctx.bundleTemplateLabel}s déjà dans le catalogue :\n${lines.join('\n')}`)
@@ -240,7 +240,7 @@ function buildMarketPriceHints(ctx: ReturnType<typeof getCatalogAIPromptContext>
   //           Tolery.io, 247TailorSteel, Jactio, Fert Metal, soudeurs.com (2024-2025)
   switch (ctx.businessProfile) {
     case 'cleaning':
-      return `Références de prix marché France métropolitaine HT (sources : Travaux.com, France-clean.fr, Galognese, Neatikai, Vitrissimo — 2025-2026) :
+      return `Références de prix marché France métropolitaine HT (sources : Travaux.com, France-clean.fr, Galognese, Neatikai, Vitrissimo - 2025-2026) :
 Tarifs de vente :
 - Entretien courant bureaux : 1,50–3,00 €/m²/passage (hebdo) ou 2,00–5,00 €/m² (mensuel/ponctuel)
 - Nettoyage approfondi haute exigence : 4,00–12,00 €/m²
@@ -253,7 +253,7 @@ Coûts internes :
 - Consommables : coefficient de revente x1,5 à x2,5 sur prix d'achat (marge brute 30–50 %)`
 
     case 'btp':
-      return `Références de prix marché France métropolitaine HT (sources : CAPEB grille 2024, Obat.fr, Helloartisan, Batiprix 2025, Habitatpresto — 2025-2026) :
+      return `Références de prix marché France métropolitaine HT (sources : CAPEB grille 2024, Obat.fr, Helloartisan, Batiprix 2025, Habitatpresto - 2025-2026) :
 Taux horaires de vente (fournitures exclues) :
 - Électricien : 40–65 €/h (province), 60–100 €/h (IDF)
 - Plombier : 40–70 €/h (province), 70–140 €/h (IDF)
@@ -275,7 +275,7 @@ Prix d'achat artisan (marge de revente habituelle 20–40 %) :
 - Tableau électrique équipé (disjoncteurs + diffs) : 200–600 €`
 
     case 'industry':
-      return `Références de prix marché France métropolitaine HT (sources : Tolery.io, 247TailorSteel, Jactio, Fert Metal, soudeurs.com, usinages.com — 2024-2025) :
+      return `Références de prix marché France métropolitaine HT (sources : Tolery.io, 247TailorSteel, Jactio, Fert Metal, soudeurs.com, usinages.com - 2024-2025) :
 Prix matière (achat négoce PME, +15–30 % sur cours grande série) :
 - Acier S235/S355 laminé à chaud : 0,60–1,00 €/kg (620–700 €/tonne)
 - Acier galvanisé : 0,80–1,30 €/kg
@@ -302,7 +302,7 @@ Note : majoration 10–25 % pour pièces unitaires/prototypes vs série.`
 
 function buildSystemPrompt(ctx: ReturnType<typeof getCatalogAIPromptContext>, snapshot?: ExistingCatalogSnapshot): string {
   const activityLine = ctx.activityDescription
-    ? `Secteur : "${ctx.activityLabel}" — ${ctx.activityDescription}`
+    ? `Secteur : "${ctx.activityLabel}" - ${ctx.activityDescription}`
     : `Secteur : "${ctx.activityLabel}"`
 
   const catalogHint = snapshot ? buildExistingCatalogHint(snapshot, ctx) : ''
@@ -353,7 +353,7 @@ Règles de classification :
 - Un ${ctx.bundleTemplateLabel.toLowerCase()} avec plusieurs lignes → prestation_type
 - Une entreprise fournisseur → supplier
 
-RÈGLE CRITIQUE pour labor_rate — deux champs distincts, ne pas les confondre :
+RÈGLE CRITIQUE pour labor_rate - deux champs distincts, ne pas les confondre :
 - "cost_rate" = ce que la ressource COÛTE à l'entreprise (salaire chargé, amortissement machine…). Si l'utilisateur dit "ça me coûte X€" ou "coût interne X€" → cost_rate = X.
 - "rate" = ce que l'entreprise FACTURE au client pour cette ressource (toujours > cost_rate car inclut la marge). Si seul le coût est mentionné et pas le prix de vente, laisse "rate" à null ou estime-le en appliquant ~30% de marge minimum.
 - Exemple : "mon maçon me coûte 28€/h" → cost_rate=28, rate=null. "je facture 45€/h, coût interne 28€/h" → cost_rate=28, rate=45.
@@ -411,7 +411,7 @@ function buildUserPrompt(text: string, ctx: ReturnType<typeof getCatalogAIPrompt
 
 function buildPresetsSystemPrompt(ctx: ReturnType<typeof getCatalogAIPromptContext>, snapshot?: ExistingCatalogSnapshot): string {
   const activityLine = ctx.activityDescription
-    ? `Secteur : "${ctx.activityLabel}" — ${ctx.activityDescription}`
+    ? `Secteur : "${ctx.activityLabel}" - ${ctx.activityDescription}`
     : `Secteur : "${ctx.activityLabel}"`
 
   const catalogHint = snapshot ? buildExistingCatalogHint(snapshot, ctx) : ''

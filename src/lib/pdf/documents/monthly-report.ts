@@ -68,7 +68,7 @@ function fmt(amount: number, currency = 'EUR'): string {
 }
 
 function fmtDate(d: string | null): string {
-  if (!d) return '—'
+  if (!d) return '-'
   return pdfText(new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))
 }
 
@@ -134,7 +134,7 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
   const brand = { logo: logoImg, name: organization.name }
   const heading = { title: 'Rapport mensuel', number: fmtMonth(month) }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
-  installFooter(doc, [[organization.name, organization.siret ? `SIRET ${organization.siret}` : null, organization.email].filter(Boolean).join(' · ')].map(pdfText))
+  installFooter(doc, [[organization.name, organization.siret ? `SIRET ${organization.siret}` : null, organization.email].filter(Boolean).join(' - ')].map(pdfText))
   doc.addPage()
 
   drawMeta(doc, [
@@ -152,7 +152,7 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
     { label: 'Devis émis', value: String(qEmis) },
     { label: 'Devis acceptés', value: String(qAccepted), note: `${fmt(qAcceptedHt, currency)} HT` },
     { label: 'Taux de conversion', value: `${qConvRate} %` },
-    ...(hasMargin ? [{ label: 'Bénéfice prévu', value: `${margePct} %`, note: `${fmt(margeHt, currency)} HT · coûts lignes` }] : []),
+    ...(hasMargin ? [{ label: 'Bénéfice prévu', value: `${margePct} %`, note: `${fmt(margeHt, currency)} HT - coûts lignes` }] : []),
   ])
 
   // ── Factures ──
@@ -171,8 +171,8 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
     ]
     const rows: KitRow[] = invoices.map(inv => ({
       cells: [
-        { value: inv.number ?? '—' },
-        { value: pdfText(inv.client_name ?? '—') },
+        { value: inv.number ?? '-' },
+        { value: pdfText(inv.client_name ?? '-') },
         { value: fmtDate(inv.issue_date ?? inv.created_at) },
         { value: fmt(inv.total_ht, inv.currency), bold: true },
         { value: fmt(inv.total_tva, inv.currency) },
@@ -199,9 +199,9 @@ export async function renderMonthlyReportPdfWithFonts(data: MonthlyReportData, f
     ]
     const rows: KitRow[] = quotes.map(q => ({
       cells: [
-        { value: q.number ?? '—' },
+        { value: q.number ?? '-' },
         { value: pdfText(q.title ?? 'Sans titre') },
-        { value: pdfText(q.client_name ?? '—') },
+        { value: pdfText(q.client_name ?? '-') },
         { value: fmtDate(q.created_at) },
         { value: fmt(q.total_ht, q.currency), bold: true },
         { value: QUOTE_STATUS_LABELS[q.status] ?? q.status, pill: q.status === 'accepted' || q.status === 'fully_invoiced' || q.status === 'converted' ? 'green' : q.status === 'refused' || q.status === 'expired' ? 'red' : q.status === 'draft' ? 'neutral' : 'amber' },

@@ -8,8 +8,8 @@ import {
   type OrganizationFieldErrors,
 } from '@/lib/validations/organization'
 
-// Étapes dirigeant : 0 bienvenue · 1 entreprise · 2 coordonnées · 'launch' premier devis
-// · 3 factures électroniques · 4 équipe. Étape collaborateur : 'join'.
+// Étapes dirigeant : 0 bienvenue - 1 entreprise - 2 coordonnées - 'launch' premier devis
+// - 3 factures électroniques - 4 équipe. Étape collaborateur : 'join'.
 // Téléphone, forme juridique, capital, RCS, IBAN/BIC, délais de paiement et tribunal
 // sont différés dans les Réglages : aucun n'est bloquant (colonnes nullables), seul le
 // SIRET reste requis pour démarrer l'essai self-service.

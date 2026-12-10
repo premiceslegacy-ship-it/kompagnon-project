@@ -201,7 +201,7 @@ export default function PrivacyPage() {
           <div className="rounded-groupe-liste bg-carte p-espace-16">
             <p className="text-sous-titre font-atelier-medium text-encre">Éditeur de la solution</p>
             <p className="mt-espace-4 text-sous-titre text-encre-2">
-              {LEGAL_EDITOR.publisherName} · {LEGAL_EDITOR.companyName}
+              {LEGAL_EDITOR.publisherName} - {LEGAL_EDITOR.companyName}
               <br />
               {LEGAL_EDITOR.address}
               <br />

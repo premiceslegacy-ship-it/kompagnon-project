@@ -143,3 +143,184 @@
   font: 400 13px/18px var(--font-inter);
   text-align: center;
 }
+.bubble {
+  animation: assistant-message-in 180ms ease-out both;
+}
+
+.deliveryStatus {
+  display: block;
+  margin-top: 5px;
+  color: var(--at-encre-aide);
+  font: 500 11px/16px var(--font-inter);
+}
+
+.user .deliveryStatus {
+  color: var(--at-sur-accent);
+  opacity: 0.88;
+}
+
+.composerLabel {
+  color: var(--at-encre);
+  font: 600 13px/18px var(--font-inter);
+}
+
+.composerHelp {
+  margin: -8px 0 0;
+  color: var(--at-encre-2);
+  font: 400 12px/18px var(--font-inter);
+}
+
+.composer {
+  border: 1px solid var(--at-trait);
+  box-shadow: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.composer:focus-within {
+  border-color: var(--at-accent-texte);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--at-accent) 20%, transparent);
+}
+
+.composer[data-state='sending'] {
+  background: var(--at-fond);
+}
+
+.composer[data-state='error'],
+.composer[data-state='uncertain'] {
+  border-color: var(--at-danger-texte);
+}
+
+.composer textarea:disabled {
+  cursor: wait;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--at-baisse) 35%, var(--at-trait));
+  border-radius: var(--at-rayon-carte);
+  background: color-mix(in srgb, var(--at-baisse) 7%, var(--at-carte));
+}
+
+.error p {
+  margin: 0;
+}
+
+.verify {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--at-trait);
+  border-radius: var(--at-rayon-pilule);
+  background: var(--at-carte);
+  color: var(--at-accent-texte);
+  font: 600 13px/18px var(--font-inter);
+  cursor: pointer;
+}
+
+.verify:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+.chip:hover:not(:disabled),
+.send:hover:not(:disabled),
+.verify:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+
+@keyframes assistant-message-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .chat {
+    gap: 10px;
+  }
+
+  .bubble {
+    max-width: 92%;
+    padding: 9px 12px;
+  }
+
+  .composer {
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .composer textarea {
+    font-size: 16px;
+  }
+
+  .chip {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+  }
+
+  .composer {
+    transition: none;
+  }
+}
+
+/* Cockpit : avatar de Sarah à côté de ses réponses, saisie à halo. */
+.assistantRow {
+  display: flex;
+  align-items: flex-end;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.userRow {
+  display: flex;
+  align-self: flex-end;
+  max-width: 100%;
+}
+
+.composer {
+  position: relative;
+}
+
+.composer::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--sarah-angle, 0deg), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+  -webkit-mask: linear-gradient(var(--at-masque) 0 0) content-box, linear-gradient(var(--at-masque) 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.composer:focus-within::before {
+  opacity: 0.9;
+}
+
+.composer[data-state='sending']::before {
+  opacity: 1;
+  animation: chantier-sarah-spin 1.8s linear infinite;
+}
+
+@keyframes chantier-sarah-spin {
+  to { --sarah-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer[data-state='sending']::before {
+    animation: none;
+  }
+}

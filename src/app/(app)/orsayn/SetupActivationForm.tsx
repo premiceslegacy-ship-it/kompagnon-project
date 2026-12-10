@@ -24,7 +24,7 @@ export default function SetupActivationForm({ row }: { row: ClientRow }) {
   return (
     <section className="cockpit-panel space-y-4 p-5 sm:p-6">
       <div>
-        <h2 className="text-lg font-semibold text-primary">Achat setup · 3 000 € HT</h2>
+        <h2 className="text-lg font-semibold text-primary">Achat setup - 3 000 € HT</h2>
         {row.billingModel === 'setup' ? (
           <div className="mt-2 space-y-1 text-sm text-secondary">
             <p>Achat setup activé. Accès Atelier hors abonnement récurrent.</p>

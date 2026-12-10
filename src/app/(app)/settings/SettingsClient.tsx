@@ -114,7 +114,7 @@ export default function SettingsClient(props: SettingsProps) {
           <>
             <header className={screen.header}>
               <div>
-                <p className={screen.kicker}>{[who, props.organization?.name].filter(Boolean).join(' · ')}</p>
+                <p className={screen.kicker}>{[who, props.organization?.name].filter(Boolean).join(' - ')}</p>
                 <h1 className={screen.title}>Réglages</h1>
               </div>
             </header>

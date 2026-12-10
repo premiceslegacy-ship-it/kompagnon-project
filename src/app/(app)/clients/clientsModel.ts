@@ -50,7 +50,7 @@ export function followupState(client: Client, now = Date.now()): FollowupState {
       return { kind: 'idle_lead', label: client.last_activity_at ? `Sans échange depuis ${idleDays} j` : `Jamais contacté (${idleDays} j)` }
     }
   }
-  return { kind: 'ok', label: '—' }
+  return { kind: 'ok', label: '-' }
 }
 
 export function needsFollowup(client: Client, now = Date.now()): boolean {

@@ -34,7 +34,7 @@ export default function ContractsClient(props: ContractsProps) {
     stats.draft > 0 ? `${stats.draft}${NB}brouillon${stats.draft > 1 ? 's' : ''}` : null,
     stats.signed > 0 ? `${stats.signed}${NB}signé${stats.signed > 1 ? 's' : ''}` : null,
     stats.generated > 0 ? `${stats.generated}${NB}PDF généré${stats.generated > 1 ? 's' : ''}` : null,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join(' - ')
 
   return (
     <main className={screen.root}>
@@ -107,7 +107,7 @@ export default function ContractsClient(props: ContractsProps) {
                       CONTRACT_TYPE_LABELS[contract.contract_type],
                       contract.chantier ? `chantier ${contract.chantier.title}` : null,
                       contract.pdf_reference ?? null,
-                    ].filter(Boolean).join(' · ')}
+                    ].filter(Boolean).join(' - ')}
                     trailing={<StatusPill status={status.status}>{status.label}</StatusPill>}
                     onClick={() => setActionsId(contract.id)}
                   />

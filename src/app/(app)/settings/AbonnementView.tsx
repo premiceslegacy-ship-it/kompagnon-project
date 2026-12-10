@@ -80,7 +80,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
         {upgradeTiers(tier).map(t => {
           const link = stripeLinks[t.stripeEnvKey]
           return (
-            <ListGroup key={t.tier} title={`${t.label} · ${t.price} € HT / mois`} description={`${t.description} Changement immédiat, au prorata de la période en cours.`}>
+            <ListGroup key={t.tier} title={`${t.label} - ${t.price} € HT / mois`} description={`${t.description} Changement immédiat, au prorata de la période en cours.`}>
               {t.features.map(f => <ListRow key={f} title={f} />)}
               {t.highlight && <ListRow title={t.highlight} />}
               {q.selfService

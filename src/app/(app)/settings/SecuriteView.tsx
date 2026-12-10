@@ -33,7 +33,7 @@ export default function SecuriteView({ q }: { q: SettingsState }) {
           <ListRow
             key={s.id}
             title={s.user_agent ?? 'Appareil inconnu'}
-            description={[s.ip ? `IP ${s.ip}` : null, s.created_at ? new Date(s.created_at).toLocaleString('fr-FR') : null].filter(Boolean).join(' · ')}
+            description={[s.ip ? `IP ${s.ip}` : null, s.created_at ? new Date(s.created_at).toLocaleString('fr-FR') : null].filter(Boolean).join(' - ')}
           />
         ))}
         <ListRow title={busy ? 'Déconnexion…' : 'Déconnecter les autres appareils'} className={styles.accentRow} disabled={busy} onClick={() => void signOutOthers()} />

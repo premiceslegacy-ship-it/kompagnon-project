@@ -1,4 +1,5 @@
 import type { ChantierExpenseCategory } from '@/lib/chantier-expense-categories'
+import { getCachedUser } from './session-cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from './clients'
@@ -157,7 +158,7 @@ export async function getChantierProfitability(chantierId: string): Promise<Chan
   if (!orgId) return null
 
   // Si l'utilisateur peut créer des dépenses mais pas les voir toutes, on filtre sur ses propres dépenses
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getCachedUser()
   const ownExpensesOnly = !canView && canCreate
 
   // 1. Budget + devis lié

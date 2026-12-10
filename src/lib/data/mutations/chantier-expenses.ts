@@ -110,8 +110,8 @@ export async function createChantierExpense(data: ChantierExpenseInput): Promise
 
   const chantierTitle = (chantier as any).title ?? 'Chantier'
   sendPushToOrg(orgId, {
-    title: `Dépense — ${chantierTitle}`,
-    body: `${data.label} · ${amountHt.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € HT`,
+    title: `Dépense - ${chantierTitle}`,
+    body: `${data.label} - ${amountHt.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} € HT`,
     url: `/chantiers/${data.chantierId}`,
   }, user.id).catch(() => {})
 

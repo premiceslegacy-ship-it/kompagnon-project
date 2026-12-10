@@ -22,7 +22,7 @@ export type VoiceLiveError =
   | 'permission_denied'
   | 'server_error'
 
-const MAX_SESSION_MS = 10 * 60 * 1000  // 10 min — coupure auto
+const MAX_SESSION_MS = 10 * 60 * 1000  // 10 min - coupure auto
 const INACTIVITY_MS  = 3 * 60 * 1000  // 3 min sans parole → alerte, pas coupure forcée
 
 type SarahVoiceOptions = {

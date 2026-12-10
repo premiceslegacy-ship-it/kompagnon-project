@@ -95,7 +95,7 @@ export async function requestNewQuoteSignatureLink(rawToken: string): Promise<Si
   }
 
   sendPushToOrgPermission(quote.organization_id, 'quotes.send', {
-    title: `Nouveau lien demandé${quote.number ? ` · devis ${quote.number}` : ''}`,
+    title: `Nouveau lien demandé${quote.number ? ` - devis ${quote.number}` : ''}`,
     body: `${clientName} souhaite signer : renvoyez le devis pour lui envoyer un lien neuf.`,
     url: quoteEditorPath,
   }).catch(() => {})

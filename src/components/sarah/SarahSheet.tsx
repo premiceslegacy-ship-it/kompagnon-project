@@ -13,7 +13,7 @@ type SarahSheetProps = {
 
 export function SarahSheet({ open, onOpenChange, children }: SarahSheetProps) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Assistante" className={styles.sheet}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Sarah" description="Assistante de l’Atelier" cancelLabel="Fermer" className={styles.sheet}>
       {children}
     </Sheet>
   )

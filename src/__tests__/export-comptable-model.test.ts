@@ -68,7 +68,7 @@ describe('sauvegardes et fermeture', () => {
 
   it('nomme l’origine d’un souvenir avec l’assistante officielle', () => {
     expect(memoryTypeLabel('sarah_memory', 'Sarah')).toBe('Retenu par Sarah')
-    expect(memoryTypeLabel('marco_memory', 'Sarah', { chantier_id: 'c1' })).toBe('Retenu par Sarah · ce chantier')
+    expect(memoryTypeLabel('marco_memory', 'Sarah', { chantier_id: 'c1' })).toBe('Retenu par Sarah - ce chantier')
     expect(memoryTypeLabel('invoice', 'Sarah')).toBe('Résumé document')
     expect(memoryTypeLabel('autre', 'Sarah')).toBe('autre')
   })

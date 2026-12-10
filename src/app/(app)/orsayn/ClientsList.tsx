@@ -77,7 +77,7 @@ export default function ClientsList({ data, initialFilter = 'active' }: { data: 
       </header>
 
       <section className="cockpit-panel p-5 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-lg font-semibold text-primary">Base clients</p><p className="mt-1 text-sm text-secondary">{data.clientRows.filter((row) => row.isActive && !row.isArchived).length} fiches actives · {data.clientRows.filter((row) => row.isArchived).length} archivées</p></div><button type="button" onClick={() => setShowAdd((value) => !value)} className="cockpit-button cockpit-button-dark"><Plus className="h-4 w-4" /> {showAdd ? 'Fermer' : 'Nouvelle fiche'}</button></div>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-lg font-semibold text-primary">Base clients</p><p className="mt-1 text-sm text-secondary">{data.clientRows.filter((row) => row.isActive && !row.isArchived).length} fiches actives - {data.clientRows.filter((row) => row.isArchived).length} archivées</p></div><button type="button" onClick={() => setShowAdd((value) => !value)} className="cockpit-button cockpit-button-dark"><Plus className="h-4 w-4" /> {showAdd ? 'Fermer' : 'Nouvelle fiche'}</button></div>
         {showAdd && <div className="mt-5 border-t border-[var(--cockpit-line)] pt-5"><AddClientForm /></div>}
       </section>
 

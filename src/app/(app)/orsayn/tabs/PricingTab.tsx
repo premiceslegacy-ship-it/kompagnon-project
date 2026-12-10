@@ -54,7 +54,7 @@ export default function PricingTab({ featureUsageRows, modelUsageRows, pricingSi
                         <span className="text-secondary tabular-nums">{formatMoney(row.usageCostEur)}</span>
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-secondary">
-                        <span>{row.events} appel(s) · {formatCompactNumber(row.tokens)} tokens</span>
+                        <span>{row.events} appel(s) - {formatCompactNumber(row.tokens)} tokens</span>
                         <span>porté {formatMoney(row.orsaynCostEur)}</span>
                       </div>
                     </div>
@@ -94,7 +94,7 @@ export default function PricingTab({ featureUsageRows, modelUsageRows, pricingSi
                         <span className="text-secondary tabular-nums">{formatMoney(row.monthUsageCostEur)}</span>
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-3 text-xs text-secondary">
-                        <span>{formatCommercialStatus(row)} · {formatAIBillingMode(row.aiBillingMode)}</span>
+                        <span>{formatCommercialStatus(row)} - {formatAIBillingMode(row.aiBillingMode)}</span>
                         <span>{row.monthEventCount} event(s)</span>
                       </div>
                       {row.aiBillingMode === 'client_owned' && (

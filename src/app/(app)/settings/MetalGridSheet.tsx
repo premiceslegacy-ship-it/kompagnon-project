@@ -118,7 +118,7 @@ export default function MetalGridSheet({ open, grid, materials, suppliers, onClo
             <div className={styles.fields}>
               <Field type="select" label="Matière catalogue" value={catalogItemId} onChange={e => changeCatalogItem(e.target.value)}>
                 <option value="">Aucune</option>
-                {articles.map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` · ${m.reference}` : ''}</option>)}
+                {articles.map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` - ${m.reference}` : ''}</option>)}
               </Field>
               <Field type="select" label="Fournisseur" value={supplierId} onChange={e => setSupplierId(e.target.value)}>
                 <option value="">Aucun</option>

@@ -13,7 +13,7 @@ describe('équipe : membres', () => {
   })
 
   it('décrit un membre par son poste et son email', () => {
-    expect(memberDescription({ job_title: 'Chef', email: 'a@x.fr', full_name: 'Ana' })).toBe('Chef · a@x.fr')
+    expect(memberDescription({ job_title: 'Chef', email: 'a@x.fr', full_name: 'Ana' })).toBe('Chef - a@x.fr')
     expect(memberDescription({ job_title: null, email: 'a@x.fr', full_name: 'Ana' })).toBe('a@x.fr')
     expect(memberDescription({ job_title: null, email: 'a@x.fr', full_name: null })).toBe('')
   })

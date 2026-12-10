@@ -125,7 +125,7 @@ export function ContractFormSheet({ contract, clients, chantiers, templates, quo
         <ListGroup description="Choisissez le modèle de base ou un modèle personnalisé.">
           <li className={styles.fieldItem}>
             <Field type="select" label="Modèle" value={form.templateKey} onChange={e => f.changeTemplate(e.target.value)}>
-              {f.availableTemplates.map(t => <option key={t.key} value={t.key}>{t.title}{t.isCustom ? ' · personnalisé' : ''}</option>)}
+              {f.availableTemplates.map(t => <option key={t.key} value={t.key}>{t.title}{t.isCustom ? ' - personnalisé' : ''}</option>)}
             </Field>
           </li>
           <li className={styles.fieldItem}>
@@ -154,7 +154,7 @@ export function ContractFormSheet({ contract, clients, chantiers, templates, quo
               hint="Facultatif : le client pourra valider ce devis en signant le contrat.">
               <option value="">Aucun devis lié</option>
               {f.availableQuotes.map(q => (
-                <option key={q.id} value={q.id}>{q.number} - {q.title ?? 'Sans titre'}{q.total_ttc != null ? ` · ${money(q.total_ttc)}` : ''}</option>
+                <option key={q.id} value={q.id}>{q.number} - {q.title ?? 'Sans titre'}{q.total_ttc != null ? ` - ${money(q.total_ttc)}` : ''}</option>
               ))}
             </Field>
           </li>
@@ -206,7 +206,7 @@ export function TemplatesSheet({ templates, canCreate, canDelete, onClose, onSav
                 <ListRow
                   key={template.key}
                   title={template.title}
-                  description={`${CONTRACT_TYPE_LABELS[template.type]} · toucher pour supprimer`}
+                  description={`${CONTRACT_TYPE_LABELS[template.type]} - toucher pour supprimer`}
                   disabled={t.deletingKey === template.key}
                   onClick={() => setConfirmKey(template.key)}
                 />
@@ -266,7 +266,7 @@ export function ContractActionsSheet({ q, contract, canCreate, canEdit, canDelet
   const status = STATUS_LABELS[contract.status]
   return (
     <>
-      <Sheet open onOpenChange={open => { if (!open) onClose() }} title={contract.title} description={`${contract.counterparty_name} · ${status.label}`} cancelLabel="Fermer">
+      <Sheet open onOpenChange={open => { if (!open) onClose() }} title={contract.title} description={`${contract.counterparty_name} - ${status.label}`} cancelLabel="Fermer">
         <div className={styles.pickList}>
           <ListGroup>
             {canEdit && contract.status !== 'archived' && <ListRow title="Modifier" disabled={busy} onClick={run(() => q.setEditingContract(contract))} />}

@@ -201,7 +201,7 @@ export async function acceptQuoteByToken(input: AcceptQuoteInput): Promise<Accep
   ].filter(Boolean)
   sendPushToOrg(quote.organization_id, {
     title: `Devis ${quote.number} signé`,
-    body: bodyParts.join(' · '),
+    body: bodyParts.join(' - '),
     url: `/finances/quote-editor?id=${quote.id}`,
   }).catch(() => {})
 

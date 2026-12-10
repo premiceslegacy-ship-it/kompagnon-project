@@ -32,7 +32,7 @@ export type AccountingPlan = {
 const ACCOUNT_LIBS: Record<string, string> = {
   '401': 'Fournisseurs',
   '411': 'Clients',
-  '4191': 'Clients — avances et acomptes reçus',
+  '4191': 'Clients - avances et acomptes reçus',
   '44566': 'TVA déductible sur autres biens et services',
   '4458': 'TVA à régulariser ou en attente',
   '4457': 'TVA collectée',

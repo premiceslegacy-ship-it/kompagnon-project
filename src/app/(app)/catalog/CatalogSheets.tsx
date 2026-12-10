@@ -183,9 +183,19 @@ export function MaterialSheet({ kind, material, categories, ctx, suppliers, meta
           <div className={local.sheetSection}>
             <h3 className={local.sheetHeading}>{kind === 'service' ? 'Coût et prix' : 'Prix'}</h3>
             <div className={styles.fields}>
-              <Field type="text" label={kind === 'service' ? 'Coût HT (€)' : 'Achat HT (€)'} inputMode="decimal" placeholder="0,00" value={form.purchasePrice} onChange={e => setForm(f => withPricing(f, 'purchasePrice', e.target.value))} />
+              <Field
+                type="text"
+                label={kind === 'service' ? 'Coût HT (€)' : 'Achat HT (€)'}
+                inputMode="decimal"
+                placeholder="0,00"
+                value={form.purchasePrice}
+                onChange={e => setForm(f => withPricing(f, 'purchasePrice', e.target.value))}
+                hint={kind === 'service'
+                  ? 'Coût HT de référence pour calculer le prix de vente avec la marge.'
+                  : 'Prix d’achat HT de référence utilisé pour calculer le prix de vente des devis.'}
+              />
               <Field type="text" label="Marge (%)" inputMode="decimal" placeholder="30" value={form.marginRate} onChange={e => setForm(f => withPricing(f, 'marginRate', e.target.value))} />
-              <Field type="text" label="Vente HT (€)" inputMode="decimal" placeholder="Calculé" hint="Le prix de vente se calcule à partir du prix d’achat et de la marge." value={form.salePrice} onChange={e => setForm(f => withPricing(f, 'salePrice', e.target.value))} />
+              <Field type="text" label="Vente HT (€)" inputMode="decimal" placeholder="Calculé" hint="Calculé à partir du coût et de la marge." value={form.salePrice} onChange={e => setForm(f => withPricing(f, 'salePrice', e.target.value))} />
             </div>
             {metalGrid && <MetalGridHint grid={metalGrid} />}
           </div>

@@ -49,7 +49,7 @@ export function NewChantierSheet({ clients, linkableQuotes, onClose, onCreated }
       open
       onOpenChange={o => { if (!o) onClose() }}
       title="Nouveau chantier"
-      description="Renseignez les informations du chantier."
+      description="Choisissez un devis pour reprendre son budget et ses coordonnées, ou saisissez ces informations. Après création, vous pourrez ajouter tâches, heures et achats."
       confirmLabel="Créer le chantier"
       confirmLoading={f.loading}
       confirmDisabled={!form.title.trim()}
@@ -60,14 +60,14 @@ export function NewChantierSheet({ clients, linkableQuotes, onClose, onCreated }
           <Field
             type="select"
             label="Issu d'un devis"
-            hint="Optionnel : pré-remplit les informations."
+            hint="Préremplit le titre, le client, l’adresse, le contact et le budget. Ce choix remplace les valeurs déjà saisies."
             value={form.quoteId}
             onChange={e => f.handleQuoteChange(e.target.value)}
           >
             <option value="">Nouveau chantier sans devis</option>
             {linkableQuotes.map(q => (
               <option key={q.id} value={q.id}>
-                {q.number ? `${q.number} · ` : ''}{q.title ?? 'Sans titre'}{q.client_name ? ` (${q.client_name})` : ''}
+                {q.number ? `${q.number} - ` : ''}{q.title ?? 'Sans titre'}{q.client_name ? ` (${q.client_name})` : ''}
               </option>
             ))}
           </Field>

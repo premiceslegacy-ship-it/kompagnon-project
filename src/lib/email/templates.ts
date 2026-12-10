@@ -108,7 +108,7 @@ export function buildPasswordResetOtpEmail({
   orgName: string
   logoUrl?: string | null
 }): { subject: string; html: string } {
-  const subject = `Réinitialisation de votre mot de passe · ${orgName}`
+  const subject = `Réinitialisation de votre mot de passe - ${orgName}`
 
   const body = `
 <h1 style="${H1}">
@@ -236,7 +236,7 @@ export function buildQuoteAcceptedClientEmail({
   signedAt: Date
 }): { subject: string; html: string } {
   const numText = quoteNumber ? ` N° ${quoteNumber}` : ''
-  const subject = `Votre devis${numText} a bien été accepté · ${orgName}`
+  const subject = `Votre devis${numText} a bien été accepté - ${orgName}`
   const numHtml = quoteNumber ? ` N° ${escHtml(quoteNumber)}` : ''
 
   const fmtAmt = totalTtc != null
@@ -408,7 +408,7 @@ export function buildQuoteAcceptedProfessionalEmail({
 
   const infoRows = [
     { label: 'Client', value: `${escHtml(clientName)} &lt;${escHtml(clientEmail)}&gt;` },
-    { label: 'Devis', value: `${escHtml(quoteNumber ?? '-')}${quoteTitle ? ' · ' + escHtml(quoteTitle) : ''}` },
+    { label: 'Devis', value: `${escHtml(quoteNumber ?? '-')}${quoteTitle ? ' - ' + escHtml(quoteTitle) : ''}` },
     ...(fmtAmt ? [{ label: 'Montant TTC', value: fmtAmt, large: true }] : []),
     { label: 'Signé le', value: fmtDateTime },
   ]
@@ -460,7 +460,7 @@ export function buildInvoicePaidEmail({
   paymentDate: Date
   emailSignature?: string | null
 }): { subject: string; html: string } {
-  const subject = `Merci ${clientName ? clientName + ', votre ' : 'pour votre '}règlement a bien été reçu · ${orgName}`
+  const subject = `Merci ${clientName ? clientName + ', votre ' : 'pour votre '}règlement a bien été reçu - ${orgName}`
   const numHtml = invoiceNumber ? ` N° ${escHtml(invoiceNumber)}` : ''
 
   const fmtAmt = new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(amountRecorded)
@@ -535,7 +535,7 @@ export function buildDepositInvoiceEmail({
   emailSignature?: string | null
 }): { subject: string; html: string } {
   const numText = invoiceNumber ? ` N° ${invoiceNumber}` : ''
-  const subject = `Facture d'acompte${numText} · ${orgName}`
+  const subject = `Facture d'acompte${numText} - ${orgName}`
   const numHtml = invoiceNumber ? ` N° ${escHtml(invoiceNumber)}` : ''
 
   const fmtAmt = totalTtc != null
@@ -806,7 +806,7 @@ export function buildSignatureLinkRequestedEmail({
 
   const infoRows = [
     { label: 'Client', value: escHtml(clientName) },
-    { label: 'Devis', value: `${escHtml(quoteNumber ?? '-')}${quoteTitle ? ' · ' + escHtml(quoteTitle) : ''}` },
+    { label: 'Devis', value: `${escHtml(quoteNumber ?? '-')}${quoteTitle ? ' - ' + escHtml(quoteTitle) : ''}` },
   ]
 
   const body = `

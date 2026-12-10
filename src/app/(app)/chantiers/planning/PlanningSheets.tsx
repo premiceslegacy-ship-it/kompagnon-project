@@ -24,11 +24,11 @@ const dayLabel = (ymd: string) => new Date(ymd + 'T12:00:00').toLocaleDateString
 export function SlotSheet({ q, slot, onClose, onDelete }: { q: PlanningState; slot: GlobalPlanning; onClose: () => void; onDelete: (p: GlobalPlanning) => void }) {
   const who = slot.member_name || slot.equipe_name
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose() }} title={slot.label} description={`${dayLabel(slot.planned_date)} · ${slotHours(slot)}`} cancelLabel="Fermer">
+    <Sheet open onOpenChange={o => { if (!o) onClose() }} title={slot.label} description={`${dayLabel(slot.planned_date)} - ${slotHours(slot)}`} cancelLabel="Fermer">
       <div className={styles.stack}>
         <ListGroup>
           <ListRow title={slot.source === 'maintenance' ? 'Entretien' : slot.chantier_id ? 'Chantier' : 'Type'} description={slotWhere(slot)} />
-          {who && <ListRow title="Qui" description={`${who}${slot.team_size > 1 ? ` · ${slot.team_size}${NB}pers.` : ''}`} />}
+          {who && <ListRow title="Qui" description={`${who}${slot.team_size > 1 ? ` - ${slot.team_size}${NB}pers.` : ''}`} />}
           {slot.notes && <ListRow title="Notes" description={slot.notes} />}
           {slot.source === 'maintenance'
             ? <ListRow title="Ouvrir l’entretien" href="/chantiers/entretien" />
@@ -72,7 +72,7 @@ export function NewSlotSheet({ q }: { q: PlanningState }) {
             <Field type="text" label="Titre" placeholder="Visite chez M. Roux" value={q.newSlotTitle} onChange={e => q.setNewSlotTitle(e.target.value)} />
           ) : (
             <Field type="select" label="Chantier" value={q.newSlotChantierId} onChange={e => q.setNewSlotChantierId(e.target.value)}>
-              {q.chantiers.map(c => <option key={c.id} value={c.id}>{c.title}{c.city ? ` · ${c.city}` : ''}</option>)}
+              {q.chantiers.map(c => <option key={c.id} value={c.id}>{c.title}{c.city ? ` - ${c.city}` : ''}</option>)}
             </Field>
           )}
         </div>
@@ -117,7 +117,7 @@ export function DuplicateSheet({ q }: { q: PlanningState }) {
       open
       onOpenChange={o => { if (!o) q.setDuplicateModalOpen(false) }}
       title={slot ? 'Dupliquer le créneau' : 'Dupliquer la semaine'}
-      description={slot ? `${slot.label} · ${dayLabel(slot.planned_date)}` : `Semaine du ${fmtWeekLabel(q.weekStart)}`}
+      description={slot ? `${slot.label} - ${dayLabel(slot.planned_date)}` : `Semaine du ${fmtWeekLabel(q.weekStart)}`}
       confirmLabel="Dupliquer"
       confirmLoading={q.duplicateLoading}
       confirmDisabled={!q.duplicateTargetDate}
@@ -187,7 +187,7 @@ export function AbsenceSheet({ q }: { q: PlanningState }) {
                   <ListRow
                     key={slot.id}
                     title={slot.chantier_title}
-                    description={`${new Date(slot.planned_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${slot.start_time ? ` · ${fmtTime(slot.start_time)}${slot.end_time ? ` – ${fmtTime(slot.end_time)}` : ''}` : ''}`}
+                    description={`${new Date(slot.planned_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${slot.start_time ? ` - ${fmtTime(slot.start_time)}${slot.end_time ? ` – ${fmtTime(slot.end_time)}` : ''}` : ''}`}
                   />
                 ))}
               </ListGroup>
@@ -262,7 +262,7 @@ export function AiSheet({ q }: { q: PlanningState }) {
               onChange={e => q.setAiPrompt(e.target.value)}
               hint={`${AI_NAME} vous montre d’abord sa proposition : rien n’est enregistré sans votre validation.`}
             />
-            <p className={screen.note}>Exemples : « Dupont toute la journée mardi et mercredi, moi seul » · « Visite Excella jeudi après-midi » · « Supprime le créneau Dupont mardi matin ».</p>
+            <p className={screen.note}>Exemples : « Dupont toute la journée mardi et mercredi, moi seul » - « Visite Excella jeudi après-midi » - « Supprime le créneau Dupont mardi matin ».</p>
             {s === 'error' && <p className={screen.error} role="alert">{q.aiError}</p>}
           </>
         )}
@@ -291,7 +291,7 @@ export function AiSheet({ q }: { q: PlanningState }) {
             {q.aiDeletions.length > 0 && (
               <ListGroup title="À supprimer">
                 {q.aiDeletions.map((d, i) => (
-                  <ListRow key={`${d.id}-${i}`} title={d.chantierTitle} description={`${dayLabel(d.plannedDate)}${d.startTime ? ` · ${d.startTime}${d.endTime ? `–${d.endTime}` : ''}` : ''}${d.label ? ` · ${d.label}` : ''}`} />
+                  <ListRow key={`${d.id}-${i}`} title={d.chantierTitle} description={`${dayLabel(d.plannedDate)}${d.startTime ? ` - ${d.startTime}${d.endTime ? `–${d.endTime}` : ''}` : ''}${d.label ? ` - ${d.label}` : ''}`} />
                 ))}
               </ListGroup>
             )}
@@ -300,7 +300,7 @@ export function AiSheet({ q }: { q: PlanningState }) {
                 <ListRow
                   key={i}
                   title={slot.chantierTitle}
-                  description={`${dayLabel(slot.plannedDate)}${slot.startTime ? ` · ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}` : ''} · ${slot.teamSize ?? 1}${NB}pers.${q.aiTours.some(t => t.slotIndices.includes(i)) ? ' · tournée' : ''}${slot.label && slot.label !== 'Equipe' ? ` · ${slot.label}` : ''}`}
+                  description={`${dayLabel(slot.plannedDate)}${slot.startTime ? ` - ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}` : ''} - ${slot.teamSize ?? 1}${NB}pers.${q.aiTours.some(t => t.slotIndices.includes(i)) ? ' - tournée' : ''}${slot.label && slot.label !== 'Equipe' ? ` - ${slot.label}` : ''}`}
                 />
               ))}
             </ListGroup>

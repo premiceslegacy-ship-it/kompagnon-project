@@ -119,8 +119,8 @@ function MemberHoursSheet({ q, group, onClose, onDelete }: { q: ChantierDetailSt
         {sorted.map(p => (
           <ListRow
             key={p.id}
-            title={`${new Date(p.date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })}${p.start_time ? ` · ${p.start_time.slice(0, 5)}` : ''}`}
-            description={[p.tache_title, p.description].filter(Boolean).join(' · ') || undefined}
+            title={`${new Date(p.date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' })}${p.start_time ? ` - ${p.start_time.slice(0, 5)}` : ''}`}
+            description={[p.tache_title, p.description].filter(Boolean).join(' - ') || undefined}
             trailing={
               <span className={styles.trailStack}>
                 <span className={styles.amount}>{fmtHours(p.hours)}</span>
@@ -213,7 +213,7 @@ export default function HoursSection({ q }: { q: ChantierDetailState }) {
   return (
     <>
       <ListGroup
-        title={`Heures pointées${q.totalHours ? ` · ${fmtHours(q.totalHours)}` : ''}`}
+        title={`Heures pointées${q.totalHours ? ` - ${fmtHours(q.totalHours)}` : ''}`}
         description={groups.length === 0 ? 'Aucun pointage. Les heures de l’équipe apparaîtront ici.' : undefined}
       >
         {groups.map(g => (

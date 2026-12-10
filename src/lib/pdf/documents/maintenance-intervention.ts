@@ -83,7 +83,7 @@ function formatTimes(intervention: Intervention): string {
   if (intervention.start_time) parts.push(intervention.start_time.slice(0, 5))
   if (intervention.end_time) parts.push(intervention.end_time.slice(0, 5))
   const range = parts.length ? parts.join(' - ') : '-'
-  return intervention.duration_hours ? `${range} · ${intervention.duration_hours}h` : range
+  return intervention.duration_hours ? `${range} - ${intervention.duration_hours}h` : range
 }
 
 export async function renderMaintenanceInterventionPdf(data: MaintenanceInterventionPdfData, origin: string): Promise<Buffer> {
@@ -110,8 +110,8 @@ export async function renderMaintenanceInterventionPdfWithFonts(data: Maintenanc
   const heading = { title: "Rapport d'intervention", number: contract?.title ? pdfText(contract.title) : null }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, { title: "Rapport d'intervention", number: null })
   installFooter(doc, [
-    [organization.name, [organization.address_line1, organization.postal_code, organization.city].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
-    [organization.email, organization.phone].filter(Boolean).join(' · '),
+    [organization.name, [organization.address_line1, organization.postal_code, organization.city].filter(Boolean).join(' ')].filter(Boolean).join(' - '),
+    [organization.email, organization.phone].filter(Boolean).join(' - '),
   ].filter(l => l.length > 0).map(pdfText))
   doc.addPage()
 
@@ -126,13 +126,13 @@ export async function renderMaintenanceInterventionPdfWithFonts(data: Maintenanc
     contract?.site_address_line1 ?? chantier?.address_line1 ?? client?.address_line1,
     [contract?.site_postal_code ?? chantier?.postal_code ?? client?.postal_code, contract?.site_city ?? chantier?.city ?? client?.city].filter(Boolean).join(' '),
   ].filter(Boolean).join(', ')
-  const siteContact = [contract?.site_contact_name, contract?.site_contact_phone].filter(Boolean).join(' · ')
+  const siteContact = [contract?.site_contact_name, contract?.site_contact_phone].filter(Boolean).join(' - ')
   drawParties(
     doc,
     { label: 'Client', name: pdfText(clientName), lines: [clientAddress].filter(Boolean).map(pdfText) },
     {
       label: 'Site',
-      name: pdfText(contract?.site_name ?? chantier?.title ?? contract?.title ?? '—'),
+      name: pdfText(contract?.site_name ?? chantier?.title ?? contract?.title ?? '-'),
       lines: [siteAddress, siteContact, contract?.site_contact_email ?? null].filter((l): l is string => !!l).map(pdfText),
     },
   )

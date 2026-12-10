@@ -161,7 +161,7 @@ export async function declareMyAbsenceFromSpace(input: {
     .maybeSingle()
   const memberName = member ? [member.prenom, member.name].filter(Boolean).join(' ') : 'Un membre'
   sendPushToOrgPermission(session.organizationId, 'chantiers.edit', {
-    title: `Absence déclarée — ${memberName}`,
+    title: `Absence déclarée - ${memberName}`,
     body: `Du ${input.startDate} au ${input.endDate}${conflictingSlots.length > 0 ? ` (${conflictingSlots.length} créneau${conflictingSlots.length > 1 ? 'x' : ''} en conflit)` : ''}`,
     url: '/chantiers/planning',
   }).catch(() => {})

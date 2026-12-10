@@ -233,13 +233,13 @@ export default function SetupIntakeDossier({ row, initialResult }: Props) {
           <div>
             <h2 id="setup-intake-title" className="text-lg font-semibold text-primary">Dossier de mise en place</h2>
             <p className="mt-1 text-sm leading-6 text-secondary">Préparez le premier résultat, son critère d’acceptation et les éléments nécessaires au démarrage du setup.</p>
-            <p className="mt-2 text-xs text-secondary">Cible du dossier : <code className="break-all text-primary">{row.sourceInstance} · {row.organizationId ?? 'organisation non résolue'}</code></p>
+            <p className="mt-2 text-xs text-secondary">Cible du dossier : <code className="break-all text-primary">{row.sourceInstance} - {row.organizationId ?? 'organisation non résolue'}</code></p>
           </div>
           <span className="cockpit-tag">Suivi interne</span>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="border border-[var(--cockpit-line)] p-3"><p className="cockpit-eyebrow">Offre</p><p className="mt-2 text-sm font-medium text-primary">{row.billingModel === 'setup' ? 'Achat setup activé dans le cockpit' : 'Achat setup non activé'}</p><p className="mt-1 text-xs leading-5 text-secondary">L’attestation du règlement reste dans « Offre ». Le dossier n’enregistre aucune preuve de paiement.</p></div>
-          <div className="border border-[var(--cockpit-line)] p-3"><p className="cockpit-eyebrow">Accès actuel</p><p className="mt-2 text-sm font-medium text-primary">{accessLabel}{row.accessStatus ? ` · ${row.accessStatus}` : ''}</p><p className="mt-1 text-xs leading-5 text-secondary">État lu depuis la fiche client du cockpit.</p></div>
+          <div className="border border-[var(--cockpit-line)] p-3"><p className="cockpit-eyebrow">Accès actuel</p><p className="mt-2 text-sm font-medium text-primary">{accessLabel}{row.accessStatus ? ` - ${row.accessStatus}` : ''}</p><p className="mt-1 text-xs leading-5 text-secondary">État lu depuis la fiche client du cockpit.</p></div>
           <div className="border border-[var(--cockpit-line)] p-3"><p className="cockpit-eyebrow">Synchronisation de configuration</p><p className="mt-2 text-sm font-medium text-primary">{formatSyncStatus(row.configSyncStatus)}</p>{row.configSyncError && <p className="mt-1 text-xs leading-5 text-danger">{row.configSyncError}</p>}</div>
         </div>
       </div>

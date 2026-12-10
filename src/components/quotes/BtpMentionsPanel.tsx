@@ -53,7 +53,7 @@ export default function BtpMentionsPanel({ quote, org }: Props) {
     <div className={styles.stack}>
       <p className={styles.note}>
         {summary.bloquant > 0 && <>{summary.bloquant} bloquante{summary.bloquant > 1 ? 's' : ''}</>}
-        {summary.bloquant > 0 && summary.important > 0 && ' · '}
+        {summary.bloquant > 0 && summary.important > 0 && ' - '}
         {summary.important > 0 && <>{summary.important} importante{summary.important > 1 ? 's' : ''}</>}
         {summary.bloquant === 0 && summary.important === 0 && 'Quelques mentions facultatives à compléter.'}
       </p>

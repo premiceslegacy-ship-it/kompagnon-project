@@ -131,7 +131,7 @@ export default function MaintenanceDepensesSection({
         ) : undefined}
       >
         {filtered.map(exp => {
-          const description = [catLabel(exp.category), exp.supplier_name, new Date(exp.expense_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')
+          const description = [catLabel(exp.category), exp.supplier_name, new Date(exp.expense_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })].filter(Boolean).join(' - ')
           return (
             <ListRow
               key={exp.id}

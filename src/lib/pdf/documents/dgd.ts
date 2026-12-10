@@ -112,7 +112,7 @@ export async function renderDgdPdfWithFonts(data: DgdPdfData, fontBytes: FontByt
       lines: [organization.address_line1, [organization.postal_code, organization.city].filter(Boolean).join(' ') || null, organization.phone, organization.siret ? `SIRET ${organization.siret}` : null]
         .filter((l): l is string => !!l).map(pdfText),
     },
-    { label: "Maître d'ouvrage", name: clientName ?? '—', lines: chantierAddress ? [pdfText(chantierAddress)] : [] },
+    { label: "Maître d'ouvrage", name: clientName ?? '-', lines: chantierAddress ? [pdfText(chantierAddress)] : [] },
   )
   drawNote(doc, 'Marché privé de travaux', `${chantierTitle}${chantierAddress ? `, ${chantierAddress}` : ''}. Décompte établi selon la norme NF P 03-001.`, 12)
 
@@ -129,7 +129,7 @@ export async function renderDgdPdfWithFonts(data: DgdPdfData, fontBytes: FontByt
     const isTotal = line.type === 'total'
     const details = [line.reference, line.date ? fmtDate(line.date) : null].filter((v): v is string => !!v).map(pdfText)
     const cells: KitCell[] = [
-      { value: isTotal ? 'Total facturé HT' : pdfText(line.label).toLowerCase().startsWith(TYPE_LABELS[line.type].toLowerCase()) ? pdfText(line.label) : `${TYPE_LABELS[line.type]} · ${pdfText(line.label)}`, details: isTotal ? [] : details, bold: isTotal },
+      { value: isTotal ? 'Total facturé HT' : pdfText(line.label).toLowerCase().startsWith(TYPE_LABELS[line.type].toLowerCase()) ? pdfText(line.label) : `${TYPE_LABELS[line.type]} - ${pdfText(line.label)}`, details: isTotal ? [] : details, bold: isTotal },
       { value: line.cumulative_pct != null ? `${line.cumulative_pct} %` : '' },
       { value: fmt(line.amount_ht), bold: isTotal },
       { value: line.retention_amount ? `−${fmt(line.retention_amount)}` : '' },

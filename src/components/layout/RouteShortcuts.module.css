@@ -76,6 +76,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.separator {
+  flex: none;
+  padding-inline: 2px;
+  color: var(--at-encre-3);
+  font-size: 15px;
+  line-height: 20px;
+}
+
 @media (max-width: 599px) {
   .shortcuts {
     padding-inline: 12px;

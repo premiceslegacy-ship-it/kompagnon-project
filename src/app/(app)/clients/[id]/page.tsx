@@ -92,7 +92,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
             <section className={fiche.card} aria-label="Chiffre d'affaires">
               <p className={fiche.label}>Chiffre d&apos;affaires</p>
               <p className={fiche.big}>{formatCurrency(client.total_revenue ?? 0)}</p>
-              <p className={fiche.sub}>Client depuis {since} · paiement à {client.payment_terms_days ?? 30} jours</p>
+              <p className={fiche.sub}>Client depuis {since} - paiement à {client.payment_terms_days ?? 30} jours</p>
             </section>
 
             {client.internal_notes && (

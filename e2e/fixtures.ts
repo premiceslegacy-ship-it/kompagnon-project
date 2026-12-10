@@ -140,10 +140,26 @@ async function deleteQualificationTenant(partial: PartialTenant): Promise<void> 
       const { error: pointageError } = await admin.from('chantier_pointages').delete().in('chantier_id', chantierIds)
       if (pointageError) throw new Error(`Qualification pointage cleanup failed (${pointageError.code}).`)
     }
-    const { error } = await admin.from('organizations').delete().eq('id', orgId)
-    if (error) {
-      failed = true
-      deleteUser = false
+    const { data: issued, error: issuedError } = await admin.from('invoices')
+      .select('id').eq('organization_id', orgId).neq('status', 'draft').limit(1)
+    if (issuedError) throw new Error('Qualification fixture could not check its own issued documents.')
+    if (issued.length > 0) {
+      // Issued invoices and schedules cannot be physically deleted. Retain their
+      // legal authorities through the official, tenant-scoped erasure path.
+      const { error: scheduleError } = await admin.from('organizations')
+        .update({ deletion_scheduled_at: new Date(Date.now() - 1000).toISOString() }).eq('id', orgId)
+      if (scheduleError) throw new Error('Qualification fixture could not schedule its own erasure.')
+      const { error: erasureError } = await admin.rpc('anonymize_organization_for_deletion', { p_org_id: orgId })
+      if (erasureError) throw new Error(`Qualification fixture erasure failed (${erasureError.code}).`)
+      const { data: erased, error: verifyError } = await admin.from('organizations')
+        .select('anonymized_at').eq('id', orgId).single()
+      if (verifyError || !erased.anonymized_at) throw new Error('Qualification fixture erasure was not confirmed.')
+    } else {
+      const { error } = await admin.from('organizations').delete().eq('id', orgId)
+      if (error) {
+        failed = true
+        deleteUser = false
+      }
     }
   }
   if (userId && deleteUser) {

@@ -322,6 +322,12 @@
     --at-ombre-menu: 0 0 0 0.5px var(--at-trait), 0 18px 44px -12px rgb(0 0 0 / 0.3);
     --at-ombre-hud: 0 0 0 0.5px var(--at-trait), 0 12px 36px -10px rgb(0 0 0 / 0.35);
     --at-ombre-alerte: 0 24px 60px -12px rgb(0 0 0 / 0.4);
+    --at-ia-rose: #ff5e7e;
+    --at-ia-violet: #8f6cff;
+    --at-ia-bleu: #3aa0ff;
+    --at-sarah-fond: #ffe9d2;
+    --at-reflet: rgb(255 255 255 / 0.7);
+    --at-masque: #000;
     --at-document-fond: #fff;
     --at-document-encre: #0a0a0a;
     --at-document-encre-2: #6b6b70;

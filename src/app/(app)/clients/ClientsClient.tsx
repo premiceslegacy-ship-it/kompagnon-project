@@ -37,7 +37,7 @@ export default function ClientsClient(props: ClientsProps) {
     { label: 'Exporter en CSV', onSelect: q.handleExportCSV },
   ]
 
-  const summary = `${stats.active}${NB}client${stats.active > 1 ? 's' : ''} · ${stats.pipeline}${NB}en prospection${stats.revenue > 0 ? ` · ${formatCurrency(stats.revenue)}${NB}de chiffre d’affaires` : ''}`
+  const summary = `${stats.active}${NB}client${stats.active > 1 ? 's' : ''} - ${stats.pipeline}${NB}en prospection${stats.revenue > 0 ? ` - ${formatCurrency(stats.revenue)}${NB}de chiffre d’affaires` : ''}`
 
   return (
     <main className={screen.root}>
@@ -122,7 +122,7 @@ export default function ClientsClient(props: ClientsProps) {
                     title={clientDisplayName(client)}
                     description={followup.kind !== 'ok'
                       ? followup.label
-                      : [client.type === 'company' ? 'Professionnel' : 'Particulier', client.email].filter(Boolean).join(' · ')}
+                      : [client.type === 'company' ? 'Professionnel' : 'Particulier', client.email].filter(Boolean).join(' - ')}
                     trailing={
                       <span className={styles.trailStack}>
                         {!lead && <span className={styles.amount}>{formatCurrency(client.total_revenue ?? 0)}</span>}
