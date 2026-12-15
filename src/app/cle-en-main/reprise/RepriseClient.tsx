@@ -31,8 +31,8 @@ type EditField = { path: string; label: string; type?: 'text' | 'number' | 'emai
 const KIND_CHOICES: Array<{ value: Exclude<RepriseSourceKind, 'auto'>; label: string }> = [
   { value: 'clients', label: 'Clients' },
   { value: 'quotes', label: 'Devis historiques' },
-  { value: 'catalog_material', label: 'Catalogue · articles et services' },
-  { value: 'catalog_labor', label: 'Catalogue · main-d’œuvre' },
+  { value: 'catalog_material', label: 'Articles et services' },
+  { value: 'catalog_labor', label: 'Main-d’œuvre' },
 ]
 
 const CLIENT_STATUS_OPTIONS: Array<[string, string]> = [
@@ -117,16 +117,16 @@ function recordTitle(record: RepriseStoredRecord): string {
 
 function recordSubtitle(record: RepriseStoredRecord): string | null {
   if (record.kind === 'client') return record.data.email || record.data.phone || record.data.city || null
-  if (record.kind === 'quote') return [record.data.client.name, record.data.issue_date].filter(Boolean).join(' · ') || null
-  if (record.kind === 'catalog_material') return [record.data.reference, record.data.category].filter(Boolean).join(' · ') || null
-  return [record.data.reference, record.data.category].filter(Boolean).join(' · ') || null
+  if (record.kind === 'quote') return [record.data.client.name, record.data.issue_date].filter(Boolean).join(', ') || null
+  if (record.kind === 'catalog_material') return [record.data.reference, record.data.category].filter(Boolean).join(', ') || null
+  return [record.data.reference, record.data.category].filter(Boolean).join(', ') || null
 }
 
 function provenance(record: RepriseStoredRecord): string {
   const location = record.source.location
-  if (location.page) return `${record.source.sourceName} · page ${location.page}`
-  const sheet = location.sheet ? ` · ${location.sheet}` : ''
-  return `${record.source.sourceName}${sheet} · ligne ${location.row ?? '—'}`
+  if (location.page) return `${record.source.sourceName}, page ${location.page}`
+  const sheet = location.sheet ? `, ${location.sheet}` : ''
+  return `${record.source.sourceName}${sheet}, ligne ${location.row ?? '—'}`
 }
 
 function failureMessage(code: string | null): string {
@@ -169,11 +169,11 @@ function fieldsFor(record: RepriseStoredRecord): EditField[] {
     { path: 'client.siret', label: 'SIRET du client' },
     { path: 'client.address_line1', label: 'Adresse du client' },
     ...record.data.items.flatMap((_, index): EditField[] => [
-      { path: `items.${index}.description`, label: `Ligne ${index + 1} · désignation`, type: 'textarea' },
-      { path: `items.${index}.quantity`, label: `Ligne ${index + 1} · quantité`, type: 'number' },
-      { path: `items.${index}.unit`, label: `Ligne ${index + 1} · unité` },
-      { path: `items.${index}.unit_price`, label: `Ligne ${index + 1} · prix HT`, type: 'number' },
-      { path: `items.${index}.vat_rate`, label: `Ligne ${index + 1} · TVA (%)`, type: 'number' },
+      { path: `items.${index}.description`, label: `Ligne ${index + 1} : désignation`, type: 'textarea' },
+      { path: `items.${index}.quantity`, label: `Ligne ${index + 1} : quantité`, type: 'number' },
+      { path: `items.${index}.unit`, label: `Ligne ${index + 1} : unité` },
+      { path: `items.${index}.unit_price`, label: `Ligne ${index + 1} : prix HT`, type: 'number' },
+      { path: `items.${index}.vat_rate`, label: `Ligne ${index + 1} : TVA (%)`, type: 'number' },
     ]),
     { path: 'notes', label: 'Notes', type: 'textarea' },
   ]
@@ -314,7 +314,7 @@ function RecordEditor({
         const question = activeDraft.questions.find((item) => item.id === id)
         return question ? valueIsBlank(getAtPath(activeDraft.data, question.fieldPath)) : false
       }), acknowledgedIds)}
-      title={`Modifier · ${recordKindLabel(activeDraft.kind)}`}
+      title={`Modifier : ${recordKindLabel(activeDraft.kind)}`}
       description="Relisez les valeurs et leur provenance avant de les enregistrer dans la proposition."
       confirmLabel="Enregistrer les modifications"
       confirmLoading={busy}
@@ -609,10 +609,10 @@ export default function RepriseClient({ initialSnapshot }: Props) {
   const canRetry = job?.status === 'dispatch_failed' || (job?.status === 'processing' && pollAttempts >= 30)
   const canReview = job?.status === 'ready'
   const shouldShowUploader = !job || ['deferred', 'expired', 'confirmed'].includes(job.status)
-  const pageSubtitle = 'Clients, devis ou tarifs. Vous vérifiez tout avant l’ajout.'
+  const pageSubtitle = 'Vous vérifiez vos données avant l’ajout.'
 
   return (
-    <AuthLayout title="Reprendre vos données" subtitle={pageSubtitle} size="wide" backHref="/cle-en-main/demarrer" backLabel="Retour">
+    <AuthLayout title="Importer vos fichiers" subtitle={pageSubtitle} size="wide" backHref="/cle-en-main/demarrer" backLabel="Retour">
       <div className={styles.pageContent}>
         {pageError && <p className={styles.alert} role="alert"><AlertCircle size={18} aria-hidden="true" />{pageError}</p>}
 
@@ -692,7 +692,7 @@ export default function RepriseClient({ initialSnapshot }: Props) {
               {snapshot.sources.map((source) => (
                 <li key={source.id}>
                   <FileText size={18} aria-hidden="true" />
-                  <span><strong>{source.filename}</strong><small>{source.mimeType === 'application/pdf' ? 'PDF · lecture externe' : `${sourceKindLabel(source.kindHint)} · lu par Atelier`}</small></span>
+                  <span><strong>{source.filename}</strong><small>{source.mimeType === 'application/pdf' ? 'PDF lu en externe' : `${sourceKindLabel(source.kindHint)}, lu par Atelier`}</small></span>
                   <span className={styles.fileSize}>{formatSize(source.sizeBytes)}</span>
                 </li>
               ))}
@@ -721,7 +721,7 @@ export default function RepriseClient({ initialSnapshot }: Props) {
                 return (
                   <li key={source.id}>
                     <FileText size={18} aria-hidden="true" />
-                    <span><strong>{source.filename}</strong><small>{failed ? failureMessage(source.failureCode) : `${sourceKindLabel(source.kindHint)} · ${formatSize(source.sizeBytes)}`}</small></span>
+                    <span><strong>{source.filename}</strong><small>{failed ? failureMessage(source.failureCode) : `${sourceKindLabel(source.kindHint)}, ${formatSize(source.sizeBytes)}`}</small></span>
                     {failed && !source.excluded && (
                       <Button variant="secondary" size="sm" loading={busy === 'exclude'} onClick={() => excludeSource(source.id)}>Exclure ce fichier</Button>
                     )}
@@ -819,7 +819,7 @@ function UploadForm({
       <div className={styles.panelHeading}>
         <div>
           <h2>Ajouter des fichiers</h2>
-          <p>Excel (.xlsx), CSV{snapshot.readerEnabled ? ' ou PDF' : ''} · 5 fichiers, 10 Mo au total.</p>
+          <p>Excel (.xlsx), CSV{snapshot.readerEnabled ? ' ou PDF' : ''}. 5 fichiers, 10 Mo au total.</p>
         </div>
         <Button type="button" variant={files.length ? 'secondary' : 'primary'} disabled={busy} onClick={() => fileInput.current?.click()}>
           <FileText size={17} aria-hidden="true" /> Choisir des fichiers
@@ -834,7 +834,7 @@ function UploadForm({
               <FileText size={19} aria-hidden="true" />
               <div className={styles.uploadInfo}>
                 <strong>{file.name}</strong>
-                <small>{isPdf(file) ? 'PDF · lecture externe avec votre accord' : file.name.toLowerCase().endsWith('.xlsx') ? 'Excel' : 'CSV'}</small>
+                <small>{isPdf(file) ? 'PDF lu en externe avec votre accord' : file.name.toLowerCase().endsWith('.xlsx') ? 'Excel' : 'CSV'}</small>
               </div>
               {!isPdf(file) && (
                 <label className={styles.kindSelect}>
@@ -914,7 +914,7 @@ function ReviewPanel({
       <div className={styles.reviewHeading}>
         <div>
           <h2>Vérifiez avant de reprendre</h2>
-          <p>{counts.included} à reprendre · {counts.excluded} exclus · {counts.questions} questions</p>
+          <p>{counts.included} à reprendre, {counts.excluded} exclus, {counts.questions} questions</p>
         </div>
         <StatusPill status={counts.questions ? 'wait' : 'success'}>{counts.questions ? 'À vérifier' : 'Prêt'}</StatusPill>
       </div>
@@ -926,7 +926,7 @@ function ReviewPanel({
             {snapshot.sources.map((source) => (
               <li key={source.id}>
                 <FileText size={18} aria-hidden="true" />
-                <span><strong>{source.filename}</strong><small>{sourceKindLabel(source.kindHint)} · {formatSize(source.sizeBytes)}</small></span>
+                <span><strong>{source.filename}</strong><small>{sourceKindLabel(source.kindHint)}, {formatSize(source.sizeBytes)}</small></span>
                 {source.excluded ? <StatusPill status="neutral">Exclu</StatusPill> : <StatusPill status="success">Relu</StatusPill>}
                 {source.failureCode && !source.excluded && (
                   <Button variant="secondary" size="sm" loading={busy === 'exclude'} onClick={() => onExcludeSource(source.id)}>Exclure le fichier</Button>
@@ -970,7 +970,7 @@ function ReviewPanel({
                       </div>
                       <StatusPill status={status.status}>{status.text}</StatusPill>
                     </div>
-                    <p className={styles.provenanceLine}><FileText size={15} aria-hidden="true" /> {record.edited ? `Modifié par vous · d’après ${provenance(record)}` : provenance(record)}</p>
+                    <p className={styles.provenanceLine}><FileText size={15} aria-hidden="true" /> {record.edited ? `Modifié par vous, d’après ${provenance(record)}` : provenance(record)}</p>
                     <blockquote className={styles.excerpt}>{record.source.excerpt}</blockquote>
                     {!record.excluded && record.questions.some((question) => !question.resolved) && (
                       <div className={styles.cardQuestions}>

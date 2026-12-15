@@ -12,7 +12,7 @@ export function cleanMarkdown(text: string): string {
     .replace(/\*\*(.+?)\*\*/g, '$1')    // **gras**
     .replace(/\*(.+?)\*/g, '$1')        // *italique*
     .replace(/`(.+?)`/g, '$1')          // `code`
-    .replace(/^[-*+]\s+/gm, '• ')       // listes → bullet propre
+    .replace(/^[-*+•][ \t]+/gm, '')
     .replace(/^\d+\.\s+/gm, '')         // listes numérotées
     .replace(/\[(.+?)\]\(.+?\)/g, '$1') // [liens](url)
     .replace(/_{1,2}(.+?)_{1,2}/g, '$1')// _italique_ __gras__

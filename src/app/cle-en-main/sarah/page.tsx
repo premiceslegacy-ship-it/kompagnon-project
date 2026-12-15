@@ -41,10 +41,9 @@ export default async function SarahGuidePage() {
             className={`${styles.logo} ${styles.logoDark}`}
             priority
           />
-          <p className={screen.kicker}>Guide pas à pas · OpenRouter</p>
           <h1 className={screen.title}>Activer Sarah</h1>
           <p className={styles.lead}>
-            Sarah utilise votre compte OpenRouter. Ses dépenses passent par votre solde OpenRouter, pas par les crédits partagés d’Atelier.
+            OpenRouter facture l’IA à l’usage. Reliez votre compte pour utiliser Sarah.
           </p>
         </header>
 
@@ -55,24 +54,24 @@ export default async function SarahGuidePage() {
               <OpenRouterKeyGroup initialState={credentials} showGuideLink={false} />
             ) : (
               <p className={settings.note}>
-                La connexion OpenRouter est réservée à l’espace qui utilise son propre compte OpenRouter.
+                Votre formule n’utilise pas de compte OpenRouter personnel.
               </p>
             )}
             <p className={settings.notice}>
-              Vous serez redirigé vers le site OpenRouter. Votre mot de passe reste sur OpenRouter, pas dans Atelier.
+              Votre mot de passe reste chez OpenRouter.
             </p>
             <ol className={styles.steps}>
               <li>
                 <span className={settings.tile} aria-hidden="true">1</span>
-                <p className={styles.stepCopy}>Choisissez « Connecter OpenRouter », puis connectez-vous sur OpenRouter si la page le demande.</p>
+                <p className={styles.stepCopy}>Choisissez « Connecter OpenRouter », puis identifiez-vous.</p>
               </li>
               <li>
                 <span className={settings.tile} aria-hidden="true">2</span>
-                <p className={styles.stepCopy}>Vérifiez que l’adresse affichée correspond bien à celle de votre Atelier, puis choisissez un plafond de dépense qui vous convient.</p>
+                <p className={styles.stepCopy}>Vérifiez l’adresse de votre espace Atelier et fixez votre plafond de dépenses.</p>
               </li>
               <li>
                 <span className={settings.tile} aria-hidden="true">3</span>
-                <p className={styles.stepCopy}>Autorisez seulement si tout correspond. De retour dans Atelier, le statut « Clé OpenRouter active » confirme la connexion.</p>
+                <p className={styles.stepCopy}>Si tout est correct, autorisez la connexion. Dans Atelier, vérifiez que « Clé OpenRouter active » s’affiche.</p>
               </li>
             </ol>
           </section>
@@ -88,7 +87,7 @@ export default async function SarahGuidePage() {
           </section>
 
           <section aria-labelledby="sarah-manual-heading">
-            <h2 id="sarah-manual-heading" className={settings.sectionHeading}>Autre option : saisir une clé manuellement</h2>
+            <h2 id="sarah-manual-heading" className={settings.sectionHeading}>Saisir une clé à la main</h2>
             <p className={styles.stepCopy}>
               Ouvrez la page de vos clés OpenRouter et connectez-vous. Choisissez « Create API Key », fixez un plafond pour cette clé, puis copiez aussitôt la clé complète.
             </p>
@@ -106,7 +105,7 @@ export default async function SarahGuidePage() {
           <section aria-labelledby="sarah-chatgpt-heading">
             <h2 id="sarah-chatgpt-heading" className={settings.sectionHeading}>Et ChatGPT ?</h2>
             <p className={settings.note}>
-              Cette clé relie OpenRouter à Atelier. Elle n’est liée ni à l’application ChatGPT ni à votre forfait ChatGPT. OpenAI décrit un parcours distinct pour connecter un forfait ChatGPT à une application, qui n’est pas proposé sur cette page.{' '}
+              Votre abonnement ChatGPT ne couvre pas les dépenses OpenRouter.{' '}
               <a href="https://developers.openai.com/siwc/token-sharing-open-source" target="_blank" rel="noreferrer">Documentation OpenAI : connexion avec ChatGPT</a>
             </p>
           </section>

@@ -6,7 +6,7 @@ import { AuthSubmit } from '@/components/auth/AuthParts'
 export function SetupClaimForm({ autoSubmit, attempt = 0 }: { autoSubmit: boolean; attempt?: number }) {
   const formRef = useRef<HTMLFormElement>(null)
   const submittedRef = useRef(false)
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState(autoSubmit)
 
   useEffect(() => {
     if (!autoSubmit || submittedRef.current) return
@@ -17,7 +17,7 @@ export function SetupClaimForm({ autoSubmit, attempt = 0 }: { autoSubmit: boolea
 
   return (
     <form ref={formRef} method="post" action={`/api/stripe/setup-claim?attempt=${attempt}`} onSubmit={() => setPending(true)}>
-      <AuthSubmit pending={pending} pendingLabel="Vérification en cours…">Vérifier mon achat</AuthSubmit>
+      <AuthSubmit pending={pending} pendingLabel="Vérification en cours">Vérifier mon achat</AuthSubmit>
     </form>
   )
 }

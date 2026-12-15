@@ -5,7 +5,7 @@ export default function OpenRouterEvidence() {
   return (
     <div className={styles.evidence}>
       <figure>
-        <p className={styles.captureSource}>OpenRouter · site public</p>
+        <p className={styles.captureSource}>Site d’OpenRouter</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameSignIn}`}>
           <Image
             src="/guide/sarah/openrouter-signin.png"
@@ -36,7 +36,7 @@ export default function OpenRouterEvidence() {
       </figure>
 
       <figure>
-        <p className={styles.captureSource}>Documentation OpenRouter · exemple</p>
+        <p className={styles.captureSource}>Documentation OpenRouter : exemple</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameConsent}`}>
           <Image
             src="/guide/sarah/openrouter-authorize-example.png"
@@ -72,7 +72,7 @@ export default function OpenRouterEvidence() {
       </figure>
 
       <figure>
-        <p className={styles.captureSource}>Documentation OpenRouter · limites</p>
+        <p className={styles.captureSource}>Documentation OpenRouter : limites</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameWarning}`}>
           <Image
             src="/guide/sarah/openrouter-key-limits-warning.png"
@@ -98,7 +98,7 @@ export default function OpenRouterEvidence() {
       </figure>
 
       <figure>
-        <p className={styles.captureSource}>Atelier · compte de test</p>
+        <p className={styles.captureSource}>Compte de test Atelier</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameAtelier}`}>
           <Image
             src="/guide/sarah/atelier-openrouter-paste.png"

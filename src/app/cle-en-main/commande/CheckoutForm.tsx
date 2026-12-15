@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AuthError, AuthSubmit } from '@/components/auth/AuthParts'
+import { AuthError } from '@/components/auth/AuthParts'
+import { Button } from '@/components/ui/Button'
+import styles from './Checkout.module.css'
 
-export function CheckoutForm() {
+export function CheckoutForm({ price }: { price: string }) {
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -32,10 +34,10 @@ export function CheckoutForm() {
 
   return (
     <>
-      {failed && <AuthError>Impossible d’ouvrir le paiement. Vérifiez votre connexion et réessayez.</AuthError>}
-      <AuthSubmit onClick={openCheckout} pending={pending} pendingLabel="Ouverture du paiement…">
-        Continuer vers le paiement
-      </AuthSubmit>
+      {failed && <AuthError>Impossible d’ouvrir Stripe. Réessayez.</AuthError>}
+      <Button className={styles.pay} size="lg" onClick={openCheckout} loading={pending} loadingText="Ouverture de Stripe">
+        {failed ? 'Réessayer' : `Payer ${price}`}
+      </Button>
     </>
   )
 }

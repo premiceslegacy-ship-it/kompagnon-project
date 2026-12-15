@@ -4,9 +4,6 @@
   flex: none;
   align-items: center;
   height: 22px;
-  padding-inline: 9px;
-  border-radius: var(--at-rayon-pilule);
-  background: color-mix(in srgb, var(--status-color) 16%, transparent);
   color: color-mix(in srgb, var(--status-color) var(--at-sens-texte-badge), var(--at-encre));
   font-family: var(--font-inter);
   font-size: var(--at-taille-legende-1);

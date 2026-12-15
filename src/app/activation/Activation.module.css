@@ -133,18 +133,10 @@
 }
 
 .benefits li {
-  display: flex;
-  gap: 10px;
   padding: 4px 0;
   color: var(--at-encre);
   font: 400 15px/20px var(--font-inter);
   letter-spacing: -0.014em;
-}
-
-.benefits svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--at-hausse);
 }
 
 .quotas {
@@ -292,14 +284,6 @@
   margin: 12px 0 0;
   color: var(--at-encre-2);
   font: 400 13px/18px var(--font-inter);
-}
-
-.perk {
-  margin: 20px 0 0;
-  color: var(--at-encre);
-  font: 600 15px/20px var(--font-inter);
-  letter-spacing: -0.014em;
-  text-wrap: balance;
 }
 
 .setup .benefits {

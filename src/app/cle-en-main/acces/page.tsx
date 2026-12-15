@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { AuthLayout } from '@/components/auth/AuthLayout'
-import { AuthFine, AuthLink, AuthNotice, AuthSubmit } from '@/components/auth/AuthParts'
+import { AuthLink, AuthNotice, AuthSubmit } from '@/components/auth/AuthParts'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
@@ -8,14 +8,14 @@ import { SetupClaimForm } from './SetupClaimForm'
 import { signOutForSetupPurchase } from './actions'
 
 const ACCESS_STATES: Record<string, { title: string; message: string; tone: 'neutral' | 'warning' | 'error'; retry: boolean }> = {
-  pending: { title: 'Paiement en cours de traitement', message: 'Votre paiement n’est pas encore confirmé. Votre accès s’ouvrira dès sa confirmation.', tone: 'warning', retry: true },
-  activating: { title: 'Activation de votre accès', message: 'Votre paiement est confirmé. Nous vérifions l’activation de votre accès.', tone: 'neutral', retry: true },
-  expired: { title: 'Session de paiement expirée', message: 'La session de paiement a expiré. Vous pouvez reprendre votre commande.', tone: 'warning', retry: false },
-  'payment-failed': { title: 'Paiement non confirmé', message: 'Votre paiement n’a pas abouti. Vous pouvez reprendre votre commande.', tone: 'warning', retry: false },
-  'not-found': { title: 'Aucun achat trouvé', message: 'Aucun achat Atelier clé en main n’est associé au compte connecté.', tone: 'warning', retry: false },
-  'temporary-error': { title: 'Statut momentanément indisponible', message: 'Nous ne pouvons pas vérifier votre commande pour le moment. Veuillez réessayer dans quelques instants.', tone: 'warning', retry: true },
-  review: { title: 'Vérification nécessaire', message: 'Nous ne pouvons pas confirmer automatiquement l’activation de votre accès.', tone: 'warning', retry: false },
-  'rate-limited': { title: 'Veuillez patienter', message: 'Trop de tentatives ont été effectuées. Réessayez dans quelques minutes.', tone: 'warning', retry: true },
+  pending: { title: 'Paiement en attente', message: 'Vous pouvez fermer cette page. Votre espace s’ouvrira dès confirmation.', tone: 'neutral', retry: true },
+  activating: { title: 'Paiement reçu', message: 'Votre espace se prépare.', tone: 'neutral', retry: true },
+  expired: { title: 'Lien expiré', message: 'Reprenez votre commande pour ouvrir un nouveau lien.', tone: 'warning', retry: false },
+  'payment-failed': { title: 'Paiement non abouti', message: 'Réessayez avec un autre moyen de paiement.', tone: 'warning', retry: false },
+  'not-found': { title: 'Aucun achat trouvé', message: 'Connectez-vous avec l’email utilisé pour la commande.', tone: 'warning', retry: false },
+  'temporary-error': { title: 'Vérification indisponible', message: 'Réessayez dans un instant.', tone: 'warning', retry: true },
+  review: { title: 'Commande à vérifier', message: 'Contactez-nous avant de payer à nouveau.', tone: 'warning', retry: false },
+  'rate-limited': { title: 'Un instant', message: 'Réessayez dans quelques minutes.', tone: 'warning', retry: true },
 }
 
 export default async function SetupAccessPage({
@@ -31,8 +31,7 @@ export default async function SetupAccessPage({
   const next = '/cle-en-main/acces'
   if (!user.email || !user.email_confirmed_at) {
     return (
-      <AuthLayout title="Vérifiez votre adresse email" subtitle="Reconnectez-vous avec le compte utilisé pour la commande afin de consulter son statut.">
-        <AuthNotice tone="warning">Vous devez vérifier votre adresse email avant de retrouver votre achat.</AuthNotice>
+      <AuthLayout title="Confirmez votre email" subtitle="Ouvrez le lien reçu pour retrouver votre achat.">
         <AuthLink href={`/verify-email?email=${encodeURIComponent(user.email ?? '')}&next=${encodeURIComponent(next)}`}>
           Renvoyer l’email de vérification
         </AuthLink>
@@ -47,10 +46,10 @@ export default async function SetupAccessPage({
   const owner = await lookupSingleVerifiedSetupOwner(user.id)
   if (owner.error) {
     const message = owner.error === 'unavailable'
-      ? 'Nous ne pouvons pas vérifier l’organisation associée à ce compte pour le moment.'
+      ? 'Impossible de vérifier votre espace. Réessayez plus tard.'
       : owner.error === 'ambiguous'
-        ? 'Plusieurs organisations propriétaires sont associées à ce compte. La commande ne peut pas choisir un espace automatiquement.'
-        : 'Seul le propriétaire de l’organisation peut finaliser l’accès Atelier clé en main.'
+        ? 'Ce compte gère plusieurs espaces. Contactez-nous pour choisir le bon.'
+        : 'Connectez-vous avec le compte propriétaire de cet espace.'
     return (
       <AuthLayout title={owner.error === 'ambiguous' ? 'Vérification nécessaire' : 'Accès réservé au propriétaire'}>
         <AuthNotice tone="warning">{message}</AuthNotice>
@@ -73,18 +72,16 @@ export default async function SetupAccessPage({
   }
 
   const stateKey = params.state ?? ''
-  const state = ACCESS_STATES[stateKey]
+  const state = Object.hasOwn(ACCESS_STATES, stateKey) ? ACCESS_STATES[stateKey] : undefined
   const parsedAttempt = params.attempt && /^[0-2]$/.test(params.attempt) ? Number(params.attempt) : 0
   const attempt = stateKey === 'activating' && params.attempt !== undefined && !/^[0-2]$/.test(params.attempt) ? 2 : parsedAttempt
   const autoSubmit = !state || (stateKey === 'activating' && attempt < 2)
   const retryMessage = entitlementError
-    ? 'Nous ne pouvons pas lire l’état de votre accès pour le moment. Réessayez dans quelques instants.'
+    ? 'Impossible de vérifier votre accès. Réessayez dans un instant.'
     : state?.message
   return (
-    <AuthLayout title={state?.title ?? 'Vérification de votre paiement'} subtitle={state ? undefined : 'Nous activons votre accès. Cela prend quelques instants.'}>
+    <AuthLayout title={entitlementError ? 'Accès à vérifier' : state?.title ?? 'Vérification du paiement'}>
       {(state || entitlementError) && <AuthNotice tone={entitlementError ? 'warning' : state?.tone ?? 'neutral'}>{retryMessage}</AuthNotice>}
-      {stateKey === 'not-found' && <AuthFine>Si vous avez commandé avec un autre compte Atelier, connectez-vous avec celui-ci.</AuthFine>}
-      {stateKey === 'pending' && <AuthFine>Vous pouvez quitter cette page et revenir plus tard en vous connectant à votre compte.</AuthFine>}
       {state?.retry || entitlementError ? (
         <SetupClaimForm autoSubmit={autoSubmit} attempt={attempt} />
       ) : stateKey === 'not-found' ? (

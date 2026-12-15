@@ -291,7 +291,7 @@ export function CompanyForm({ name, activityId, organizationId, company, save }:
           >
             <ListRow
               title={logo ? logo.name : 'Ajouter un logo'}
-              description={logo ? `${formatSize(logo.size)} · Changer` : undefined}
+              description={logo ? `Changer le logo (${formatSize(logo.size)})` : undefined}
               onClick={() => logoInput.current?.click()}
               disabled={pending}
               trailing={

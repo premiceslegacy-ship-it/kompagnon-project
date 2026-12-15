@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation'
 import { CheckoutForm } from './CheckoutForm'
 import { AuthLayout } from '@/components/auth/AuthLayout'
-import { AuthFine, AuthLink, AuthNotice, AuthSection, AuthSubmit } from '@/components/auth/AuthParts'
+import { ChevronDown } from 'lucide-react'
+import { AuthLink, AuthNotice, AuthSubmit } from '@/components/auth/AuthParts'
+import styles from './Checkout.module.css'
 import { createClient } from '@/lib/supabase/server'
 import { ATELIER_PRICING } from '@/lib/pricing'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -9,16 +11,16 @@ import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
 import { hasSetupOperatorRelay } from '@/lib/operator-setup-relay'
 import { signOutForSetupPurchase } from '../acces/actions'
 
-const COMMAND_STATES: Record<string, { title: string; message: string; tone: 'neutral' | 'warning' | 'error' }> = {
-  cancelled: { title: 'Commande non finalisée', message: 'Vous pouvez reprendre le paiement lorsque vous le souhaitez.', tone: 'warning' },
-  unavailable: { title: 'Paiement momentanément indisponible', message: 'Le paiement n’a pas pu être ouvert. Veuillez réessayer plus tard.', tone: 'warning' },
-  'temporary-error': { title: 'Le paiement n’a pas pu être ouvert', message: 'Une erreur est survenue avant l’ouverture du paiement. Réessayez.', tone: 'warning' },
-  'account-mismatch': { title: 'Commande indisponible pour ce compte', message: 'Connectez-vous avec le compte Atelier utilisé pour cette commande.', tone: 'warning' },
-  incompatible: { title: 'Commande indisponible', message: 'Une formule Atelier existe déjà sur cet espace. Cette commande n’a pas été lancée.', tone: 'warning' },
-  review: { title: 'Vérification nécessaire', message: 'Nous ne pouvons pas ouvrir une nouvelle commande pour cet espace pour le moment.', tone: 'warning' },
-  'owner-required': { title: 'Commande indisponible pour ce compte', message: 'Seul le propriétaire de l’organisation peut commander Atelier clé en main.', tone: 'warning' },
-  'owner-ambiguous': { title: 'Vérification nécessaire', message: 'Plusieurs organisations propriétaires sont associées à ce compte. La commande ne peut pas choisir un espace automatiquement.', tone: 'warning' },
-  'rate-limited': { title: 'Veuillez patienter', message: 'Trop de tentatives ont été effectuées. Réessayez dans quelques minutes.', tone: 'warning' },
+const COMMAND_STATES: Record<string, string> = {
+  cancelled: 'Paiement interrompu. Vous pouvez reprendre ici.',
+  unavailable: 'Paiement indisponible. Réessayez un peu plus tard.',
+  'temporary-error': 'Impossible d’ouvrir le paiement. Réessayez dans un instant.',
+  'account-mismatch': 'Utilisez le compte qui a commencé la commande.',
+  incompatible: 'Cet espace a déjà une formule Atelier.',
+  review: 'Votre commande doit être vérifiée. Contactez-nous avant de payer.',
+  'owner-required': 'Seul le propriétaire de l’espace peut commander.',
+  'owner-ambiguous': 'Ce compte gère plusieurs espaces. Contactez-nous pour choisir le bon.',
+  'rate-limited': 'Patientez quelques minutes avant de réessayer.',
 }
 
 export default async function SetupOrderPage({
@@ -34,8 +36,7 @@ export default async function SetupOrderPage({
   const next = '/cle-en-main/commande'
   if (!user.email || !user.email_confirmed_at) {
     return (
-      <AuthLayout title="Vérifiez votre adresse email" subtitle="Vous devez vérifier votre adresse email avant de passer commande.">
-        <AuthNotice tone="warning">Une commande Atelier clé en main est rattachée à votre compte Atelier.</AuthNotice>
+      <AuthLayout title="Confirmez votre email" subtitle="Ouvrez le lien reçu pour continuer.">
         <AuthLink href={`/verify-email?email=${encodeURIComponent(user.email ?? '')}&next=${encodeURIComponent(next)}`}>
           Renvoyer l’email de vérification
         </AuthLink>
@@ -50,12 +51,12 @@ export default async function SetupOrderPage({
   const owner = await lookupSingleVerifiedSetupOwner(user.id)
   if (owner.error) {
     const message = owner.error === 'unavailable'
-      ? 'Nous ne pouvons pas vérifier l’organisation associée à ce compte pour le moment.'
+      ? 'Impossible de vérifier votre espace. Réessayez plus tard.'
       : owner.error === 'ambiguous'
-        ? COMMAND_STATES['owner-ambiguous'].message
-        : COMMAND_STATES['owner-required'].message
+        ? COMMAND_STATES['owner-ambiguous']
+        : COMMAND_STATES['owner-required']
     return (
-      <AuthLayout title="Commande indisponible pour ce compte">
+      <AuthLayout title="Vérifiez votre compte">
         <AuthNotice tone="warning">{message}</AuthNotice>
         <form action={signOutForSetupPurchase}>
           <input type="hidden" name="next" value={next} />
@@ -77,27 +78,31 @@ export default async function SetupOrderPage({
   }
   if (entitlementError || !hasSetupOperatorRelay()) {
     return (
-      <AuthLayout title="Paiement momentanément indisponible">
-        <AuthNotice tone="warning">Le paiement n’est pas disponible pour le moment. Veuillez réessayer plus tard.</AuthNotice>
+      <AuthLayout title="Paiement indisponible" subtitle="Réessayez un peu plus tard.">
         <AuthLink href="/">Revenir à l’accueil</AuthLink>
       </AuthLayout>
     )
   }
 
   const stateKey = params.checkout === 'cancelled' ? 'cancelled' : params.state ?? ''
-  const state = COMMAND_STATES[stateKey]
+  const message = Object.hasOwn(COMMAND_STATES, stateKey) ? COMMAND_STATES[stateKey] : null
+  const price = ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR') + ' €'
   return (
-    <AuthLayout title="Finaliser votre commande" subtitle="Vérifiez avant de payer.">
-      {state && <AuthNotice tone={state.tone}><strong>{state.title}</strong><br />{state.message}</AuthNotice>}
-      <AuthSection title="Atelier clé en main">
-        <p><strong>{ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € à payer</strong></p>
-        <AuthFine>Une seule fois, sans abonnement Atelier. TVA non applicable (art. 293 B du CGI).</AuthFine>
-        <AuthFine>Vous réglez votre consommation d’IA séparément auprès d’OpenRouter.</AuthFine>
-      </AuthSection>
-      <AuthNotice>Commande associée au compte : {user.email}</AuthNotice>
-      <AuthFine>Après le paiement, vous pourrez importer vos fichiers ou commencer sans.</AuthFine>
-      <CheckoutForm />
-      <AuthLink href="/">Revenir à l’accueil</AuthLink>
+    <AuthLayout title={<span className={styles.title}>Atelier clé en main</span>}>
+      <section className={styles.order} aria-label="Votre commande">
+        {message && <div className={styles.feedback}><AuthNotice tone="warning">{message}</AuthNotice></div>}
+        <p className={styles.amount}>{price}</p>
+        <p className={styles.once}>Une seule fois, sans abonnement</p>
+        <details className={styles.details}>
+          <summary>Reprise de vos données incluse <ChevronDown size={18} aria-hidden="true" /></summary>
+          <p>Importez vos clients, devis et tarifs après le paiement. Vous vérifiez tout avant l’ajout.</p>
+          <p>On vous accompagne 30 jours, dont 14 en priorité.</p>
+        </details>
+        <p className={styles.account}><span>Compte</span> <b>{user.email}</b></p>
+        <CheckoutForm price={price} />
+        <p className={styles.note}>IA facturée à part par OpenRouter<br />TVA non applicable, art. 293 B du CGI</p>
+      </section>
+      <div className={styles.home}><AuthLink quiet href="/">Retour à l’accueil</AuthLink></div>
     </AuthLayout>
   )
 }

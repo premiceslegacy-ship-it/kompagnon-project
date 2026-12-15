@@ -464,7 +464,7 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 16px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -475,15 +475,12 @@
   align-items: center;
   gap: 4px;
   height: 26px;
-  padding: 0 10px;
-  border-radius: var(--at-rayon-pilule);
-  background: var(--at-remplissage);
   color: var(--at-encre);
   font: 500 13px/18px var(--font-inter);
 }
 
 .chips li[data-done='true'] {
-  background: color-mix(in srgb, var(--at-hausse) 18%, transparent);
+  color: color-mix(in srgb, var(--at-hausse) 55%, var(--at-encre));
 }
 
 .setupText {

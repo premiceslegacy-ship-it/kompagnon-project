@@ -96,16 +96,14 @@ export const PLAN_COPY: Record<Tier, {
 }
 
 export const SETUP_COPY = {
-  name: 'Mise en place accompagnée',
-  headline: 'Zéro abonnement. Un seul paiement.',
-  perk: 'Ensuite, votre IA ne vous coûte que ce que vous utilisez : pas de forfait, pas de plafond.',
+  name: 'Atelier clé en main',
+  headline: 'Un seul paiement, sans abonnement.',
   benefits: [
-    'Catalogue, prix, devis et clients repris pour vous',
-    'Prise en main guidée, sans formation longue',
-    '14 jours de support prioritaire',
+    'Reprise de vos clients, devis et tarifs',
+    '30 jours d’aide, dont 14 en priorité',
   ],
-  footnote: 'La consommation IA se règle directement auprès du fournisseur d’IA, selon votre usage, en plus de la mise en place.',
-  cta: 'Voir le récapitulatif',
+  footnote: 'OpenRouter facture l’IA à part, selon votre usage.',
+  cta: 'Voir ma commande',
 } as const
 
 export const SETUP_COMPARISON_MONTHS = 36
