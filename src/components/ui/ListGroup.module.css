@@ -138,9 +138,18 @@ button.rowAction {
   outline: none;
 }
 
-.rowAction:disabled {
+.rowAction:disabled:not([aria-busy='true']) {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+button.rowAction[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* La ligne touchée reste marquée tant que l'action ou la page demandée n'a pas répondu. */
+.item:has(> button.rowAction[aria-busy='true'], > a.rowAction [data-link-pending]) {
+  background: var(--at-remplissage);
 }
 
 .copy {

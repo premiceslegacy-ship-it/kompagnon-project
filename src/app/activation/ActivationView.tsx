@@ -1,9 +1,11 @@
 // @atelier-migrated
 // Activation : essai, formules et mise en place (voir page.tsx pour les droits d'accès).
 
-import { Check, CheckCircle2 } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
+import Link from 'next/link'
+import { LinkPending } from '@/components/ui/Pending'
 import { AuthLayout } from '@/components/auth/AuthLayout'
-import { AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
+import { AuthCenter, AuthLink, AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
 import {
   PLAN_COPY, PLAN_ORDER, SETUP_COPY, formatEuros, setupComparison, planAction, planBadge, planCtaLabel, planFootnote,
   type ActivationMood, type Tier,
@@ -113,7 +115,6 @@ function PlanCard({ tier, props }: { tier: Tier; props: ActivationViewProps }) {
       <ul className={styles.benefits}>
         {plan.benefits.map((benefit) => (
           <li key={benefit}>
-            <Check size={16} aria-hidden="true" />
             <span>{benefit}</span>
           </li>
         ))}
@@ -169,18 +170,22 @@ function SetupCard({ amount, whatsappUrl }: { amount: number; whatsappUrl: strin
         </p>
       </div>
 
-      <p className={styles.perk}>{SETUP_COPY.perk}</p>
       <ul className={styles.benefits}>
         {SETUP_COPY.benefits.map((benefit) => (
           <li key={benefit}>
-            <Check size={16} aria-hidden="true" />
             <span>{benefit}</span>
           </li>
         ))}
       </ul>
-      <a href={whatsappUrl ?? 'mailto:contact@orsayn.fr'} target={whatsappUrl ? '_blank' : undefined} rel={whatsappUrl ? 'noreferrer' : undefined} className={styles.whatsapp}>
+      <Link className={styles.checkout} href="/cle-en-main/commande">
         {SETUP_COPY.cta}
-      </a>
+        <LinkPending />
+      </Link>
+      <AuthCenter>
+        <AuthLink href={whatsappUrl ?? 'mailto:contact@orsayn.fr'} quiet>
+          {whatsappUrl ? 'Une question ? Écrire sur WhatsApp' : 'Une question ? Écrire par e-mail'}
+        </AuthLink>
+      </AuthCenter>
       <p className={styles.planFoot}>{SETUP_COPY.footnote}</p>
     </section>
   )

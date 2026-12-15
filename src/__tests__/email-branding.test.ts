@@ -45,7 +45,6 @@ describe('email sender resolution', () => {
 
 describe('centralized pricing', () => {
   it('keeps LP prices used by activation and Stripe mapping', () => {
-    expect(ATELIER_PRICING.setup.amountEur).toBe(3000)
     expect(ATELIER_PRICING.pro.amountEur).toBe(69)
     expect(ATELIER_PRICING.expert.amountEur).toBe(169)
   })

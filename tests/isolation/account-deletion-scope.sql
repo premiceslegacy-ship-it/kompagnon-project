@@ -38,6 +38,9 @@ BEGIN
      'target-' || v_target_org::TEXT || '@example.invalid', 'construction', v_logo_url),
     (v_other_org, 'Deletion scope active organization', 'delete-scope-other-' || v_other_org::TEXT,
      'other-' || v_other_org::TEXT || '@example.invalid', 'construction', v_logo_url);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_target_org, v_other_org);
   INSERT INTO public.roles (id, organization_id, name, slug)
   VALUES
     (v_target_role, v_target_org, 'Deletion scope', 'deletion-scope'),

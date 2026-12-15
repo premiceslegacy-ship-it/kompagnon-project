@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { safeAuthReturnPath } from '@/lib/auth-return'
 
 export type VerifyEmailState = { error: string | null }
 
@@ -16,6 +17,7 @@ export async function verifyEmailOtp(
   formData: FormData
 ): Promise<VerifyEmailState> {
   const email = (formData.get('email') as string)?.trim().toLowerCase()
+  const next = safeAuthReturnPath(formData.get('next'))
   const token = (formData.get('token') as string)?.trim()
 
   if (!email || !token) {
@@ -36,5 +38,5 @@ export async function verifyEmailOtp(
   }
 
   revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  redirect(next ?? '/dashboard')
 }

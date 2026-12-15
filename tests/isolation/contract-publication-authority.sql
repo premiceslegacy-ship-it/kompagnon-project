@@ -47,6 +47,9 @@ BEGIN
   INSERT INTO public.organizations (id, name, slug, email, sector, is_vat_subject, public_form_enabled, capital_social)
   VALUES (v_org, 'Published original issuer', 'contract-authority-' || v_org::TEXT,
           'contract-issuer@example.invalid', 'construction', true, true, 1000.00);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org);
   INSERT INTO public.clients (id, organization_id, type, company_name, email)
   VALUES (v_client, v_org, 'company', 'Published original buyer', 'contract-buyer@example.invalid');
   INSERT INTO auth.users (id, aud, role, email, email_confirmed_at)

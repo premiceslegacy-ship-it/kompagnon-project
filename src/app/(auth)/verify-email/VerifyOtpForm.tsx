@@ -10,7 +10,8 @@ import { verifyEmailOtp } from './actions'
 
 const initialState = { error: null as string | null }
 
-export default function VerifyOtpForm({ email }: { email: string; mode?: 'signup' | 'recovery' }) {
+export default function VerifyOtpForm({ email, next = '' }: { email: string; next?: string; mode?: 'signup' | 'recovery' }) {
+  const loginHref = `/login?mode=signup${next ? `&next=${encodeURIComponent(next)}` : ''}`
   const [state, formAction] = useFormState(verifyEmailOtp, initialState)
   const [code, setCode] = useState('')
 
@@ -21,7 +22,7 @@ export default function VerifyOtpForm({ email }: { email: string; mode?: 'signup
 
   return (
     <AuthLayout
-      backHref="/login?mode=signup"
+      backHref={loginHref}
       title="Confirmez votre email"
       subtitle={
         <>
@@ -33,11 +34,12 @@ export default function VerifyOtpForm({ email }: { email: string; mode?: 'signup
     >
       <form action={formAction} className={styles.form}>
         <input type="hidden" name="email" value={email} />
+        <input type="hidden" name="next" value={next} />
         <OtpInput value={code} onChange={setCode} />
         <AuthError>{state.error}</AuthError>
       </form>
       <AuthCenter>
-        <AuthLink href="/login?mode=signup" quiet>
+        <AuthLink href={loginHref} quiet>
           Pas reçu le code ? Recommencer l&apos;inscription
         </AuthLink>
       </AuthCenter>

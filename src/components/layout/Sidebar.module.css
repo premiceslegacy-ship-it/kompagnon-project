@@ -109,6 +109,25 @@
   background: var(--at-remplissage);
 }
 
+/* Appui et attente : l'endroit touché se marque tout de suite. */
+.navLink:active::before,
+.navLink:has([data-link-pending])::before {
+  background: var(--at-remplissage);
+}
+
+/* La sélection quitte l'ancienne page dès l'appui, sans attendre la réponse du serveur. */
+.navigation:has([data-link-pending]) .navLink.active:not(:has([data-link-pending]))::before {
+  background: transparent;
+}
+
+.navLink:has([data-link-pending]) {
+  cursor: progress;
+}
+
+.navLink > .pending {
+  margin-inline-start: auto;
+}
+
 .navLink:focus-visible {
   outline: 2px solid var(--at-accent-texte);
   outline-offset: 1px;

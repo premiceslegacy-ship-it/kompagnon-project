@@ -68,30 +68,20 @@
   display: block;
 }
 
-.dots {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin: -14px 0 22px;
-}
-
-.dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
+.progress {
+  width: min(160px, 60%);
+  height: 3px;
+  margin: -14px auto 22px;
   background: var(--at-trait);
-  transition:
-    width var(--at-duree-pose, 0.4s) cubic-bezier(0.32, 1.4, 0.5, 1),
-    background-color 0.3s;
+  overflow: hidden;
 }
 
-.dots i[data-state='past'] {
-  background: var(--at-encre-3);
-}
-
-.dots i[data-state='on'] {
-  width: 20px;
-  background: var(--at-encre);
+.progress span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--at-accent-texte);
+  transition: transform var(--at-duree-deplacement) var(--at-courbe-deplacement);
 }
 
 .title {
@@ -276,7 +266,32 @@
   cursor: default;
 }
 
+/* Appui immédiat, et lien qui reste atténué tant que la page demandée n'est pas là. */
+.back,
+.link,
+.show {
+  transition: opacity var(--at-duree-appui) var(--at-courbe-appui);
+}
+
+.back:active,
+.link:active:not(:disabled),
+.show:active,
+.back:has([data-link-pending]),
+.link:has([data-link-pending]) {
+  opacity: 0.55;
+}
+
+.back:has([data-link-pending]),
+.link:has([data-link-pending]),
+.link[aria-busy='true'] {
+  cursor: progress;
+}
+
 .legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 16px;
   margin: 28px 0 0;
   color: var(--at-encre-3);
   font: 400 13px/18px var(--font-inter);
@@ -284,6 +299,9 @@
 }
 
 .legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--at-encre-2);
   text-decoration: none;
 }
@@ -391,7 +409,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dots i,
+  .progress span,
   .cell {
     transition: none;
   }

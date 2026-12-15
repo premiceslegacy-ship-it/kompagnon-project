@@ -18,6 +18,9 @@ BEGIN
   INSERT INTO public.organizations (id, name, slug, email, sector, address_line1, is_vat_subject, public_form_enabled)
   VALUES (v_org, 'Original quote issuer', 'quote-authority-' || v_org::TEXT,
           'quote-issuer@example.invalid', 'construction', '10 Original Issuer Street', true, true);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org);
   INSERT INTO public.clients (id, organization_id, type, company_name, email, address_line1)
   VALUES (v_client, v_org, 'company', 'Original quote buyer', 'quote-buyer@example.invalid', '20 Original Buyer Street');
 

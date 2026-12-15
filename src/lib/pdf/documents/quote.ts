@@ -69,7 +69,7 @@ export async function renderQuotePdfWithFonts(data: QuotePdfData, fontBytes: Fon
   const signatureImg = quote.client_signature_image ? await embedImage(doc.doc, quote.client_signature_image) : null
 
   const brand = { logo: logoImg, name: organization.name }
-  const heading = { title: 'Devis', number: quote.number }
+  const heading = { title: quote.draft ? 'Devis - Brouillon' : 'Devis', number: quote.number }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
   installFooter(doc, legalFooterLines(organization, isVatSubject))
   doc.addPage()

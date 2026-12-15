@@ -70,6 +70,7 @@ async function main(argv) {
     ['refresh schema', 'assert_super_pdp_refresh_schema'],
     ['operator table security', 'assert_operator_table_security'],
     ['setup billing', 'assert_setup_billing_schema'],
+    ['Stripe setup checkout', 'assert_stripe_setup_orders_schema'],
   ]) {
     const { data, error } = await client.rpc(rpc)
     if (error) {

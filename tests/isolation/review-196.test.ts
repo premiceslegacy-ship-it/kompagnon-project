@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminClient, signInAsTenant, type TenantSession } from './helpers/tenant'
-import { TENANTS } from './fixtures'
+import { DOCUMENT_ISSUER, TENANTS } from './fixtures'
 
 let tenantA: TenantSession
 let tenantB: TenantSession
@@ -52,6 +52,11 @@ async function createLifecycleEditor(): Promise<TenantSession> {
   }
   const organizationId = membership.organization_id
   lifecycleEditorOrgId = organizationId
+
+  const { error: issuerError } = await admin.from('organizations')
+    .update(DOCUMENT_ISSUER)
+    .eq('id', organizationId)
+  if (issuerError) throw new Error(`Lifecycle issuer setup failed: ${issuerError.message}`)
 
   const { data: role, error: roleError } = await admin.from('roles')
     .select('id')

@@ -1,15 +1,20 @@
+import styles from './Skeleton.module.css'
+
+/** Squelette d'écran Atelier : un titre, puis une liste groupée, à la place du contenu qui arrive. */
 export function PageSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="flex-1 p-8 max-w-[1400px] mx-auto w-full space-y-8 animate-pulse">
-      <div className="h-9 w-48 rounded-2xl bg-[var(--skeleton-block)]" />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="h-28 rounded-3xl bg-[var(--skeleton-block)]" />
-        ))}
-      </div>
-      <div className="rounded-3xl bg-[var(--skeleton-block)] p-6 space-y-4">
-        {[...Array(rows)].map((_, i) => (
-          <div key={i} className="h-12 rounded-xl bg-[var(--skeleton-line)]" style={{ width: `${85 - i * 5}%` }} />
+    <div className={styles.page} role="status" aria-busy="true">
+      <span className={styles.srOnly}>Chargement…</span>
+      <span className={`${styles.line} ${styles.pageTitle}`} aria-hidden="true" />
+      <div className={styles.root} aria-hidden="true">
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className={styles.row}>
+            <span className={styles.avatar} />
+            <span className={styles.lines}>
+              <span className={styles.line} />
+              <span className={styles.secondaryLine} />
+            </span>
+          </div>
         ))}
       </div>
     </div>

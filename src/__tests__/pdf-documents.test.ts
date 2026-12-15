@@ -70,6 +70,7 @@ describe('PDF : facture', () => {
   })
 
   it('annonce le statut en bas de facture', () => {
+    expect(invoiceStatus('draft', null)).toEqual({ label: 'Brouillon', detail: 'Ne pas régler' })
     expect(invoiceStatus('paid', null).label).toBe('Payée')
     expect(invoiceStatus('overdue', '2026-08-31').label).toBe('En retard')
     expect(invoiceStatus('partial', null).label).toBe('Partiellement payée')

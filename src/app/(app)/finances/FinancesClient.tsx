@@ -1,7 +1,7 @@
 'use client'
 // @atelier-migrated
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { Quote } from '@/lib/data/queries/quotes'
 import type { Invoice } from '@/lib/data/queries/invoices'
@@ -169,8 +169,10 @@ export default function FinancesClient({
   const [statusFilter, setStatusFilter] = useState('all')
   const [quotes, setQuotes] = useState(initialQuotes)
   const [invoices, setInvoices] = useState(initialInvoices)
-  const [isNavigating, setIsNavigating] = useState(false)
-  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isNavigating, startNavigation] = useTransition()
+  const [savingAction, setSavingAction] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [isRefreshing, startRefresh] = useTransition()
   const [loadingScheduleId, setLoadingScheduleId] = useState<string | null>(null)
   const [depositModal, setDepositModal] = useState<{ quoteId: string; quoteTitle: string | null; quoteTtc: number | null } | null>(null)
   const [balanceLoadingId, setBalanceLoadingId] = useState<string | null>(null)
@@ -219,7 +221,6 @@ export default function FinancesClient({
   const [paymentRef, setPaymentRef] = useState('')
   const [paymentLoading, setPaymentLoading] = useState(false)
   const [paymentError, setPaymentError] = useState<string | null>(null)
-  const [markPaidLoadingId, setMarkPaidLoadingId] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const PAGE_SIZE = 10
   const returnTo = activeTab === 'quotes'
@@ -345,32 +346,20 @@ export default function FinancesClient({
   // ── Handlers ────────────────────────────────────────────────────────────────
 
   const handleArchiveQuote = async (id: string) => {
-    await archiveQuote(id)
+    const { error } = await archiveQuote(id)
+    if (error) return error
     setQuotes(prev => prev.filter(q => q.id !== id))
   }
 
   const handleArchiveInvoice = async (id: string) => {
-    await archiveInvoice(id)
+    const { error } = await archiveInvoice(id)
+    if (error) return error
     setInvoices(prev => prev.filter(inv => inv.id !== id))
   }
 
   const handleMarkPaid = async (id: string) => {
-    if (markPaidLoadingId) return
-    const previousInvoices = invoices
-    const optimisticPaidAt = new Date().toISOString()
-    setMarkPaidLoadingId(id)
-    setInvoices(prev => prev.map(inv =>
-      inv.id === id
-        ? { ...inv, status: 'paid' as const, total_paid: inv.total_ttc ?? inv.total_paid, paid_at: optimisticPaidAt }
-        : inv
-    ))
     const res = await markInvoicePaid(id)
-    setMarkPaidLoadingId(null)
-    if (res.error) {
-      setInvoices(previousInvoices)
-      setNotice({ message: res.error, error: true })
-      return
-    }
+    if (res.error) return res.error
     setInvoices(prev => prev.map(inv =>
       inv.id === id
         ? { ...inv, status: 'paid' as const, total_paid: res.total_paid ?? inv.total_ttc, paid_at: res.paid_at ?? inv.paid_at }
@@ -432,27 +421,28 @@ export default function FinancesClient({
     setQuotes(initialQuotes)
     setInvoices(initialInvoices)
     setReceivedInvoices(initialReceivedInvoices)
-    setIsRefreshing(false)
   }, [initialQuotes, initialInvoices, initialReceivedInvoices])
 
   const handleRefresh = () => {
-    setIsRefreshing(true)
-    router.refresh()
+    startRefresh(() => router.refresh())
   }
 
   const handleMarkQuoteAccepted = async (id: string) => {
-    await markQuoteAccepted(id)
+    const { error } = await markQuoteAccepted(id)
+    if (error) return error
     setQuotes(prev => prev.map(q => q.id === id ? { ...q, status: 'accepted' as const } : q))
   }
 
   const handleDuplicateQuote = async (id: string) => {
     const { quoteId, error } = await duplicateQuote(id)
-    if (!error && quoteId) { setIsNavigating(true); router.push(quoteEditorHref(quoteId)) }
+    if (error || !quoteId) return error || 'Duplication impossible.'
+    go(quoteEditorHref(quoteId))
   }
 
   const handleCreateChantierFromQuote = async (quoteId: string) => {
     const { chantierId, error } = await createChantierFromQuote(quoteId)
-    if (!error && chantierId) { setIsNavigating(true); router.push(`/chantiers/${chantierId}`) }
+    if (error || !chantierId) return error || 'Création du chantier impossible.'
+    go(`/chantiers/${chantierId}`)
   }
 
   const handleOpenSituations = async (quoteId: string, quoteTitle: string | null) => {
@@ -478,7 +468,7 @@ export default function FinancesClient({
     setDepositLoading(false)
     if (error) { setDepositError(error); return }
     setDepositModal(null)
-    if (invoiceId) { setIsNavigating(true); router.push(invoiceEditorHref(invoiceId)) }
+    if (invoiceId) go(invoiceEditorHref(invoiceId))
   }
   const handleCreateBalance = async (quoteId: string) => {
     if (balanceLoadingId) return
@@ -490,8 +480,7 @@ export default function FinancesClient({
       return
     }
     if (result.invoiceId) {
-      setIsNavigating(true)
-      router.push(invoiceEditorHref(result.invoiceId))
+      go(invoiceEditorHref(result.invoiceId))
     }
   }
 
@@ -514,8 +503,7 @@ export default function FinancesClient({
     }
     setCreditNoteModal(null)
     if (result.invoiceId) {
-      setIsNavigating(true)
-      router.push(invoiceEditorHref(result.invoiceId))
+      go(invoiceEditorHref(result.invoiceId))
     }
   }
 
@@ -523,7 +511,10 @@ export default function FinancesClient({
     setReportLoading(true)
     try {
       const res = await fetch(`/api/finances/monthly-report?month=${statsMonth}`)
-      if (!res.ok) { setReportLoading(false); return }
+      if (!res.ok) {
+        setNotice({ message: 'Rapport indisponible. Réessayez dans un instant.', error: true })
+        return
+      }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -531,6 +522,8 @@ export default function FinancesClient({
       a.download = res.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `rapport-${statsMonth}.zip`
       a.click()
       URL.revokeObjectURL(url)
+    } catch {
+      setNotice({ message: 'Téléchargement interrompu. Vérifiez votre connexion.', error: true })
     } finally {
       setReportLoading(false)
     }
@@ -554,7 +547,7 @@ export default function FinancesClient({
     ? Math.round((depositModal.quoteTtc ?? 0) * depositRate / 100 * 100) / 100
     : 0
 
-  const go = (href: string) => { setIsNavigating(true); router.push(href) }
+  const go = (href: string) => startNavigation(() => router.push(href))
 
   const openPayment = async (inv: Invoice) => {
     setLoadingScheduleId(inv.id)
@@ -604,10 +597,26 @@ export default function FinancesClient({
     setDepositModal({ quoteId: q.id, quoteTitle: q.title, quoteTtc: q.total_ttc })
   }
 
-  const run = async (fn: () => Promise<void>, message: string) => {
-    setSelected(null)
-    await fn()
-    setNotice({ message })
+  const run = async (fn: () => Promise<void | string>, message?: string) => {
+    if (savingAction) return
+    setSavingAction(true)
+    setActionError(null)
+    try {
+      const error = await fn()
+      if (error) {
+        if (selected) setActionError(error)
+        else setNotice({ message: error, error: true })
+        return
+      }
+      setSelected(null)
+      if (message) setNotice({ message })
+    } catch {
+      const warning = 'Enregistrement non confirmé. Actualisez avant de réessayer.'
+      if (selected) setActionError(warning)
+      else setNotice({ message: warning, error: true })
+    } finally {
+      setSavingAction(false)
+    }
   }
 
   const selectedQuote = selected?.kind === 'quote' ? quotes.find(q => q.id === selected.id) ?? null : null
@@ -622,7 +631,7 @@ export default function FinancesClient({
     if ((q.status === 'sent' || q.status === 'viewed') && canSendQuote) return { label: 'Marquer accepté', onClick: () => run(() => handleMarkQuoteAccepted(q.id), `${q.number ?? 'Devis'} accepté`) }
     if (q.status === 'accepted' && canCreateInvoice) return { label: "Générer l'acompte", onClick: () => openDeposit(q) }
     if ((q.status === 'converted' || q.status === 'fully_invoiced') && (canCreateSituation || canCreateSolde)) return { label: 'Situations de travaux', onClick: () => { setSelected(null); handleOpenSituations(q.id, q.title) } }
-    if ((q.status === 'refused' || q.status === 'expired') && canCreateQuote) return { label: 'Dupliquer', onClick: () => { setSelected(null); handleDuplicateQuote(q.id) } }
+    if ((q.status === 'refused' || q.status === 'expired') && canCreateQuote) return { label: 'Dupliquer', onClick: () => run(() => handleDuplicateQuote(q.id)) }
     return null
   }
 
@@ -691,10 +700,10 @@ export default function FinancesClient({
   return (
     <main className={screen.root}>
       <div className={screen.page}>
-        {isNavigating && (
+        {(isNavigating || isRefreshing || reportLoading || (savingAction && !selected)) && (
           <div className={styles.navigating} role="status">
             <span className={styles.spinner} aria-hidden="true" />
-            <span>Chargement…</span>
+            <span>{reportLoading ? 'Préparation du rapport…' : savingAction ? 'Enregistrement…' : 'Chargement…'}</span>
           </div>
         )}
 
@@ -876,10 +885,12 @@ export default function FinancesClient({
       {/* ── Détail d'un devis ── */}
       <Sheet
         open={selectedQuote !== null}
-        onOpenChange={(open) => { if (!open) setSelected(null) }}
+        onOpenChange={(open) => { if (!open && !savingAction) { setSelected(null); setActionError(null) } }}
         title={selectedQuote ? `Devis ${selectedQuote.number ?? ''}`.trim() : 'Devis'}
         description={selectedQuote ? clientOf(selectedQuote) : undefined}
       >
+        {actionError && <p className={screen.error} role="alert">{actionError}</p>}
+        {savingAction && <p role="status">Enregistrement…</p>}
         {selectedQuote ? (() => {
           const q = selectedQuote
           const st = STATUS[q.status] ?? STATUS.draft
@@ -888,16 +899,16 @@ export default function FinancesClient({
           if (canSendQuote && (q.status === 'sent' || q.status === 'viewed') && primary?.label !== 'Marquer accepté') next.push(<ListRow key="acc" title="Marquer accepté" description="Le client a donné son accord" onClick={() => run(() => handleMarkQuoteAccepted(q.id), `${q.number ?? 'Devis'} accepté`)} />)
           if (canCreateInvoice && acceptedLike(q.status)) {
             if (primary?.label !== "Générer l'acompte") next.push(<ListRow key="dep" title="Générer l'acompte" description="Taux et échéances au choix" onClick={() => openDeposit(q)} />)
-            next.push(<ListRow key="ch" title="Créer le chantier" description="À partir de ce devis" onClick={() => { setSelected(null); handleCreateChantierFromQuote(q.id) }} />)
+            next.push(<ListRow key="ch" title="Créer le chantier" description="À partir de ce devis" onClick={() => run(() => handleCreateChantierFromQuote(q.id))} />)
           }
           if (canCreateSolde && acceptedLike(q.status)) {
-            next.push(<ListRow key="balance" title="Créer le solde" description="Calculé sur les lignes du devis et les factures déjà émises" disabled={balanceLoadingId !== null} onClick={() => { void handleCreateBalance(q.id) }} />)
+            next.push(<ListRow key="balance" title="Créer le solde" description="Calculé sur les lignes du devis et les factures déjà émises" pending={balanceLoadingId === q.id} onClick={() => { void handleCreateBalance(q.id) }} />)
           }
           const edit: React.ReactNode[] = []
           if (canEditQuote && primary?.label !== 'Modifier le devis') edit.push(<ListRow key="ed" title="Modifier" onClick={() => go(quoteEditorHref(q.id))} />)
-          if (canCreateQuote && primary?.label !== 'Dupliquer') edit.push(<ListRow key="dup" title="Dupliquer" description="Nouveau brouillon avec les mêmes lignes" onClick={() => { setSelected(null); handleDuplicateQuote(q.id) }} />)
+          if (canCreateQuote && primary?.label !== 'Dupliquer') edit.push(<ListRow key="dup" title="Dupliquer" description="Nouveau brouillon avec les mêmes lignes" onClick={() => run(() => handleDuplicateQuote(q.id))} />)
           return (
-            <div className={styles.detail}>
+            <div className={styles.detail} inert={savingAction} aria-busy={savingAction}>
               <section className={`${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Total TTC</span><StatusPill status={st.status}>{st.label}</StatusPill></div>
                 <div className={screen.big}>{q.total_ttc != null ? formatCurrency(q.total_ttc) : '/'}</div>
@@ -929,10 +940,12 @@ export default function FinancesClient({
       {/* ── Détail d'une facture ── */}
       <Sheet
         open={selectedInvoice !== null}
-        onOpenChange={(open) => { if (!open) setSelected(null) }}
+        onOpenChange={(open) => { if (!open && !savingAction) { setSelected(null); setActionError(null) } }}
         title={selectedInvoice ? `${selectedInvoice.invoice_type === 'avoir' ? 'Avoir' : 'Facture'} ${selectedInvoice.number ?? ''}`.trim() : 'Facture'}
         description={selectedInvoice ? clientOf(selectedInvoice) : undefined}
       >
+        {actionError && <p className={screen.error} role="alert">{actionError}</p>}
+        {savingAction && <p role="status">Enregistrement…</p>}
         {selectedInvoice ? (() => {
           const inv = selectedInvoice
           const st = INVOICE_STATUS[inv.status] ?? INVOICE_STATUS.draft
@@ -943,7 +956,7 @@ export default function FinancesClient({
           if (inv.invoice_type !== 'avoir' && canRecordPayment
               && ['sent', 'viewed', 'overdue'].includes(inv.status)
               && invoiceRemainingAmount(inv as Invoice) > 0) {
-            next.push(<ListRow key="paid" title="Marquer payée" description="Paiement intégral reçu" disabled={markPaidLoadingId !== null} onClick={() => run(() => handleMarkPaid(inv.id), `${inv.number ?? 'Facture'} marquée payée`)} />)
+            next.push(<ListRow key="paid" title="Marquer payée" description="Paiement intégral reçu" onClick={() => run(() => handleMarkPaid(inv.id), `${inv.number ?? 'Facture'} marquée payée`)} />)
           }
           if (canCreateCredit && inv.invoice_type !== 'avoir' && ['sent', 'viewed', 'partial', 'paid', 'overdue'].includes(inv.status)) {
             next.push(<ListRow key="credit" title="Créer un avoir" description="Corriger cette facture émise" onClick={() => openCreditNote(inv)} />)
@@ -952,7 +965,7 @@ export default function FinancesClient({
             ? 0
             : Math.max(0, (inv.total_ttc ?? 0) - (inv.total_paid ?? 0) - (inv.credited_ttc ?? 0))
           return (
-            <div className={styles.detail}>
+            <div className={styles.detail} inert={savingAction} aria-busy={savingAction}>
               <section className={`${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Total TTC</span><StatusPill status={isOverdue ? 'danger' : st.status}>{isOverdue ? 'En retard' : st.label}</StatusPill></div>
                 <div className={screen.big}>{inv.total_ttc != null ? formatCurrency(inv.total_ttc) : '/'}</div>
@@ -1218,7 +1231,7 @@ export default function FinancesClient({
                   returnTo="/finances?tab=quotes"
                 />
                 <p className={screen.sub}>Pour créer une situation, ce devis doit être lié à un chantier.</p>
-                <Button variant="secondary" size="md" onClick={() => { const id = situationsPanel.quoteId; setSituationsPanel(null); handleCreateChantierFromQuote(id) }}>Créer le chantier</Button>
+                <Button variant="secondary" size="md" onClick={() => { const id = situationsPanel.quoteId; setSituationsPanel(null); void run(() => handleCreateChantierFromQuote(id)) }}>Créer le chantier</Button>
               </>
             ) : null}
           </div>

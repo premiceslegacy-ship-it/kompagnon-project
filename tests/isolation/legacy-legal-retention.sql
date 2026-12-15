@@ -19,6 +19,9 @@ BEGIN
   INSERT INTO public.organizations (id, name, slug, email, sector, address_line1, is_vat_subject)
   VALUES (v_org, 'Known legacy issuer', 'legacy-retention-' || v_org::TEXT,
           'legacy-issuer@example.invalid', 'construction', '10 Known Issuer Address', true);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org);
   INSERT INTO public.clients (id, organization_id, type, company_name, email, address_line1)
   VALUES (v_client, v_org, 'company', 'Known legacy buyer', 'legacy-buyer@example.invalid', '20 Known Buyer Address');
 

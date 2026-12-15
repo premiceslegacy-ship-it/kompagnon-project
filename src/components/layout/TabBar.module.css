@@ -74,6 +74,33 @@
   transform: scale(1.06);
 }
 
+/* La sélection passe à l'onglet touché dès l'appui, comme sur iOS. */
+.tab:has([data-link-pending]) {
+  color: var(--at-accent-texte);
+}
+
+.tab:has([data-link-pending]) .label {
+  color: var(--at-accent-texte-fort);
+}
+
+.items:has([data-link-pending]) .active:not(:has([data-link-pending])) {
+  color: var(--at-encre-2);
+}
+
+.items:has([data-link-pending]) .active:not(:has([data-link-pending])) .label {
+  color: inherit;
+}
+
+.items:has([data-link-pending]) .active:not(:has([data-link-pending])) .icon {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab:has([data-link-pending]) .icon {
+    transform: scale(1.06);
+  }
+}
+
 .tab:active .icon {
   transform: scale(0.94);
 }

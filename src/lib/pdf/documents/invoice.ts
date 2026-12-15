@@ -81,7 +81,7 @@ export async function renderInvoicePdfWithFonts(data: InvoicePdfData, fontBytes:
 
   const logoImg = organization.logo_url ? await embedImage(doc.doc, organization.logo_url) : null
   const brand = { logo: logoImg, name: organization.name }
-  const heading = { title: invoiceTypeLabel, number: invoice.number }
+  const heading = { title: invoice.status === 'draft' ? 'Brouillon' : invoiceTypeLabel, number: invoice.number }
   doc.onNewPage = ({ pageIndex }) => pageIndex === 0 ? drawHeader(doc, brand, heading) : drawCompactHeader(doc, brand, heading)
   installFooter(doc, legalFooterLines(organization, isVatSubject))
   doc.addPage()
@@ -251,6 +251,7 @@ const fmtLongDate = (iso: string) =>
 
 /** Pastille de statut du bas de facture : payée, en retard, partiellement payée, sinon à payer. */
 export function invoiceStatus(status: string, dueDate: string | null): { label: string; detail: string | null } {
+  if (status === 'draft') return { label: 'Brouillon', detail: 'Ne pas régler' }
   if (status === 'paid') return { label: 'Payée', detail: null }
   if (status === 'partial' || status === 'partially_paid') return { label: 'Partiellement payée', detail: dueDate ? `échéance le ${fmtLongDate(dueDate)}` : null }
   if (status === 'overdue') return { label: 'En retard', detail: dueDate ? `échéance dépassée le ${fmtLongDate(dueDate)}` : null }

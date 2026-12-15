@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { APP_NAME } from '@/lib/brand'
 import { LEGAL_PATHS } from '@/lib/legal'
+import { LinkPending } from '@/components/ui/Pending'
 import styles from './Auth.module.css'
 
 type AuthLayoutProps = {
@@ -13,7 +14,7 @@ type AuthLayoutProps = {
   backHref?: string
   onBack?: () => void
   backLabel?: string
-  /** Avancement d'un parcours en quelques points. */
+  /** Indice d’étape à partir de zéro. */
   steps?: { current: number; total: number }
   hideLogo?: boolean
   size?: 'narrow' | 'wide'
@@ -39,6 +40,7 @@ export function AuthLayout({
           <Link href={backHref} className={styles.back}>
             <ChevronLeft size={20} aria-hidden="true" />
             {backLabel}
+            <LinkPending quiet />
           </Link>
         ) : onBack ? (
           <button type="button" className={styles.back} onClick={onBack}>
@@ -55,17 +57,18 @@ export function AuthLayout({
           </>
         )}
         {steps && (
-          <div className={styles.dots} role="img" aria-label={`Étape ${steps.current + 1} sur ${steps.total}`}>
-            {Array.from({ length: steps.total }, (_, index) => (
-              <i key={index} data-state={index === steps.current ? 'on' : index < steps.current ? 'past' : undefined} />
-            ))}
+          <div className={styles.progress} role="progressbar" aria-label="Avancement" aria-valuemin={0}
+            aria-valuenow={steps.current + 1} aria-valuemax={steps.total}
+            aria-valuetext={`Étape ${steps.current + 1} sur ${steps.total}`}>
+            <span style={{ transform: `scaleX(${(steps.current + 1) / steps.total})` }} />
           </div>
         )}
         <h1 className={styles.title}>{title}</h1>
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         {children}
         <nav className={styles.legal} aria-label="Liens légaux">
-          <Link href={LEGAL_PATHS.terms}>Conditions</Link> - <Link href={LEGAL_PATHS.privacy}>Confidentialité</Link> -{' '}
+          <Link href={LEGAL_PATHS.terms}>Conditions</Link>
+          <Link href={LEGAL_PATHS.privacy}>Confidentialité</Link>
           <Link href={LEGAL_PATHS.legal}>Mentions légales</Link>
         </nav>
       </div>

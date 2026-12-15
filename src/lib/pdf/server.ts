@@ -474,6 +474,7 @@ export async function getQuoteDocumentPayload(
   const quoteItems = quoteDraftItemSchema.parse(items ?? [])
   const quoteSections = z.array(quoteSectionSnapshotSchema).parse(sections ?? [])
   const quoteRecord: QuoteDocumentRecord = {
+    draft: true,
     id: quote.id,
     number: quote.number,
     title: quote.title,
@@ -709,12 +710,11 @@ export async function renderInvoicePdfBufferById(
     useStoredTotals: loaded.status !== 'draft',
   }, pdfOrigin())
 
-  // The embedded Factur-X XML and visual PDF both consume the same authority.
-  const xml = generateFacturXml(invoiceRecord, organization)
-  const buffer = await embedFacturXml(pdfBuffer, xml, {
-    conformanceLevel: 'EN 16931',
-    language: 'fr-FR',
-  })
+  // A draft is a preview, not a machine-readable invoice for the buyer.
+  const buffer = loaded.status === 'draft' ? pdfBuffer : await embedFacturXml(
+    pdfBuffer, generateFacturXml(invoiceRecord, organization),
+    { conformanceLevel: 'EN 16931', language: 'fr-FR' },
+  )
 
   const fileName = `${sanitizeFileName(invoiceRecord.number ?? invoiceRecord.title ?? invoiceId, 'facture')}.pdf`
   return {

@@ -45,6 +45,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={disabled}
         aria-disabled={loading ? true : ariaDisabled}
         aria-busy={loading ? true : ariaBusy}
+        data-loading={loading ? (loadingText !== undefined ? 'label' : 'overlay') : undefined}
         onClick={(event) => {
           if (isUnavailable) {
             event.preventDefault()

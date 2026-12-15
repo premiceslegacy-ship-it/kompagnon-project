@@ -11,6 +11,7 @@ import { headers } from 'next/headers'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { isSellableTier } from '@/lib/subscription-access'
 import { registerPendingSelfServiceSignup } from '@/lib/data/mutations/subscription-self-service'
+import { safeAuthReturnPath, setupAuthCallbackUrl } from '@/lib/auth-return'
 
 export type AuthState = {
   error: string | null
@@ -74,7 +75,8 @@ export async function login(_prevState: AuthState, formData: FormData): Promise<
 
   revalidatePath('/', 'layout')
   // Sur le cockpit opérateur, rediriger vers /orsayn plutôt que /dashboard
-  const destination = process.env.OPERATOR_MODE === 'true' ? '/orsayn' : '/dashboard'
+  const destination = safeAuthReturnPath(formData.get('next'))
+    ?? (process.env.OPERATOR_MODE === 'true' ? '/orsayn' : '/dashboard')
   redirect(destination)
 }
 
@@ -85,6 +87,8 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
   const preferredRaw = formData.get('preferred_tier')
   const preferredTier = isSellableTier(preferredRaw) ? preferredRaw : 'pro'
   const intent = formData.get('intent') === 'trial' ? 'trial' : 'none'
+  const setupReturn = safeAuthReturnPath(formData.get('next'))
+
 
   // Une session déjà active (ex: onglet resté ouvert depuis une précédente
   // connexion) doit être fermée avant toute inscription : sinon signUp() peut
@@ -140,7 +144,7 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
 
     const otp = linkData?.properties?.email_otp
     if (otp) {
-      if (linkData.user?.id) {
+      if (!setupReturn && linkData.user?.id) {
         const registration = await registerPendingSelfServiceSignup({
           userId: linkData.user.id,
           email,
@@ -154,23 +158,25 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
       const { subject, html } = buildSignupOtpEmail({ otp, orgName })
       await sendAuthEmail({ to: email, subject, html })
       // Rediriger vers la page de saisie du code OTP
-      redirect(`/verify-email?email=${encodeURIComponent(email)}`)
+      redirect(`/verify-email?email=${encodeURIComponent(email)}${setupReturn ? `&next=${encodeURIComponent(setupReturn)}` : ''}`)
     }
   }
 
   // Fallback : signUp classique (Supabase envoie son propre email avec lien)
+  const callbackUrl = setupReturn ? setupAuthCallbackUrl(setupReturn) : null
+  if (setupReturn && !callbackUrl) return { error: 'Inscription momentanément indisponible. Réessayez plus tard.' }
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: signupMetadata },
+    options: { data: signupMetadata, ...(callbackUrl ? { emailRedirectTo: callbackUrl } : {}) },
   })
 
   if (error) {
     return { error: translateAuthError(error.message) }
   }
 
-  if (data.user?.id) {
+  if (!setupReturn && data.user?.id) {
     const registration = await registerPendingSelfServiceSignup({
       userId: data.user.id,
       email,
@@ -189,5 +195,5 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
   }
 
   revalidatePath('/', 'layout')
-  redirect('/onboarding')
+  redirect(setupReturn ?? '/onboarding')
 }

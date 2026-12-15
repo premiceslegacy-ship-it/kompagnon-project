@@ -1,0 +1,41 @@
+.spinner {
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: 12px;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  color: var(--at-encre-2);
+  animation:
+    pendingAppear var(--at-duree-apparition) ease-out both,
+    pendingSpin var(--at-duree-rotation) linear infinite;
+}
+
+.deferred {
+  animation-delay: 100ms, 0s;
+}
+
+@keyframes pendingAppear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pendingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

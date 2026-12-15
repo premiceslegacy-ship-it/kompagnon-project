@@ -48,16 +48,12 @@
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  padding: 0 8px;
-  border-radius: var(--at-rayon-pilule);
-  background: var(--at-remplissage);
   color: var(--at-encre-2);
   font: 500 13px/18px var(--font-inter);
   white-space: nowrap;
 }
 
 .pillWarn {
-  background: color-mix(in srgb, var(--at-baisse) 14%, transparent);
   color: var(--at-danger-texte);
 }
 

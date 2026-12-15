@@ -14,6 +14,9 @@ BEGIN
   INSERT INTO public.organizations(id,name,slug,email,is_vat_subject,sector)
   VALUES (v_org,'Reminder owner','reminder-'||v_org,'reminder@example.test',true,'construction'),
          (v_other,'Foreign owner','reminder-other-'||v_other,'foreign@example.test',true,'construction');
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org, v_other);
   INSERT INTO public.clients(id,organization_id,type,company_name,email)
   VALUES(v_client,v_org,'company','Reminder buyer','buyer@example.test');
   INSERT INTO public.invoices(id,organization_id,client_id,number,status,total_ht,total_tva,total_ttc)

@@ -1,7 +1,7 @@
 'use client'
 // @atelier-migrated
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
@@ -61,6 +61,7 @@ export function HistoriqueClient({ initialDocuments }: { initialDocuments: Doc[]
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Doc | null>(null)
   const action = useDocumentAction()
+  const [opening, startOpening] = useTransition()
 
   const years = useMemo(() => Array.from(new Set(documents.map(d => new Date(d.created_at).getFullYear()))).sort((a, b) => b - a), [documents])
   const filtered = useMemo(() => documents.filter(doc => {
@@ -130,11 +131,17 @@ export function HistoriqueClient({ initialDocuments }: { initialDocuments: Doc[]
       {selected && (
         <Sheet open onOpenChange={open => { if (!open) setSelected(null) }} title={`${selected.type === 'quote' ? 'Devis' : 'Facture'} ${selected.number ?? ''}`.trim()} description={selected.title ?? undefined} cancelLabel="Fermer">
           <ListGroup>
-            <ListRow title="Ouvrir" onClick={() => router.push(hrefOf(selected))} />
+            <ListRow
+              title="Ouvrir"
+              pending={opening}
+              onClick={() => startOpening(() => {
+                router.push(hrefOf(selected))
+              })}
+            />
             {markable(selected) && (
               <ListRow
                 title={selected.type === 'invoice' ? 'Marquer comme payée' : 'Marquer comme accepté'}
-                disabled={action.pending}
+                pending={action.pending}
                 onClick={() => action.run(selected.type, selected.id, () => { setStatus(selected.id, selected.type === 'invoice' ? 'paid' : 'accepted'); setSelected(null) })}
               />
             )}

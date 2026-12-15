@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useNavigationAccess } from './NavigationAccess'
 import { NavigationIcon } from './NavigationIcon'
+import { LinkPending } from '@/components/ui/Pending'
 import { activeNavigationPlace } from './navigation'
 import styles from './TabBar.module.css'
 
@@ -28,6 +29,7 @@ export function TabBar() {
             >
               <NavigationIcon className={styles.icon} name={entry.icon} size={26} />
               <span className={styles.label}>{entry.label}</span>
+              <LinkPending quiet />
             </Link>
           )
         })}
