@@ -10,7 +10,7 @@
 // Idempotent : supprime puis recrée les deux tenants de test à chaque run.
 
 import { createClient } from '@supabase/supabase-js'
-import { TENANTS } from './fixtures'
+import { DOCUMENT_ISSUER, TENANTS } from './fixtures'
 import { isLocalSupabaseUrl, seedOwnedOrganizationIds } from './seed-safety'
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321'
@@ -115,14 +115,7 @@ async function createTenant(tenant: (typeof TENANTS)[keyof typeof TENANTS]) {
     .from('organizations')
     .update({
       name: tenant.companyName,
-      siret: '73282932000074',
-      vat_number: 'FR44732829320',
-      forme_juridique: 'EI',
-      address_line1: '1 rue du Test',
-      postal_code: '75001',
-      city: 'Paris',
-      is_vat_subject: true,
-      default_vat_rate: 20,
+      ...DOCUMENT_ISSUER,
     })
     .eq('id', orgId)
   if (orgError) throw new Error(`Mise à jour organisation ${orgId} échouée: ${orgError.message}`)

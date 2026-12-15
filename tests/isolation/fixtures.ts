@@ -2,6 +2,17 @@
 // de test puissent les importer sans redéclencher le seed (qui s'exécute au
 // top-level de seed.mts) à chaque import.
 
+export const DOCUMENT_ISSUER = {
+  siret: '73282932000074',
+  vat_number: 'FR44732829320',
+  forme_juridique: 'EI',
+  address_line1: '1 rue du Test',
+  postal_code: '75001',
+  city: 'Paris',
+  is_vat_subject: true,
+  default_vat_rate: 20,
+} as const
+
 export const TENANTS = {
   a: {
     email: 'isolation-test-a@atelier-btp.test',
