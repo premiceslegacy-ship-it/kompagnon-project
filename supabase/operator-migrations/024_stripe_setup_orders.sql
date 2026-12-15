@@ -76,7 +76,7 @@ CREATE TABLE public.operator_setup_webhook_events (
 
 ALTER TABLE public.operator_setup_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.operator_setup_webhook_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL PRIVILEGES ON TABLE public.operator_setup_orders, public.operator_setup_webhook_events FROM PUBLIC, anon, authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.operator_setup_orders, public.operator_setup_webhook_events FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.operator_setup_orders TO service_role;
 GRANT SELECT, INSERT ON TABLE public.operator_setup_webhook_events TO service_role;
 
