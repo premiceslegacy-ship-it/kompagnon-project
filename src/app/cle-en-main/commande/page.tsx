@@ -90,12 +90,12 @@ export default async function SetupOrderPage({
     <AuthLayout title="Finaliser votre commande" subtitle="Vérifiez avant de payer.">
       {state && <AuthNotice tone={state.tone}><strong>{state.title}</strong><br />{state.message}</AuthNotice>}
       <AuthSection title="Atelier clé en main">
-        <p><strong>{ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € HT</strong></p>
-        <AuthFine>Paiement unique.</AuthFine>
-        <AuthFine>TVA calculée au paiement, selon votre adresse et votre numéro de TVA.</AuthFine>
+        <p><strong>{ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € à payer</strong></p>
+        <AuthFine>Une seule fois, sans abonnement Atelier. TVA non applicable (art. 293 B du CGI).</AuthFine>
+        <AuthFine>Vous réglez votre consommation d’IA séparément auprès d’OpenRouter.</AuthFine>
       </AuthSection>
       <AuthNotice>Commande associée au compte : {user.email}</AuthNotice>
-      <AuthFine>Ensuite, vous renseignez votre entreprise.</AuthFine>
+      <AuthFine>Après le paiement, vous pourrez importer vos fichiers ou commencer sans.</AuthFine>
       <CheckoutForm />
       <AuthLink href="/">Revenir à l’accueil</AuthLink>
     </AuthLayout>

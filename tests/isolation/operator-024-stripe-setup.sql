@@ -53,26 +53,36 @@ BEGIN
     RAISE EXCEPTION 'An unpaid event granted setup access or changed subscription billing';
   END IF;
 
+  BEGIN
+    PERFORM public.apply_stripe_setup_payment(
+      order_id, session_id, 'pi_test_taxed', 'eur', 250000, 50000, 300000, true, 'complete', true,
+      'stripe_webhook', paid_event, paid_event, 'checkout.session.completed', repeat('b', 64)
+    );
+    RAISE EXCEPTION USING ERRCODE = 'XX001', MESSAGE = 'Unexpected VAT granted setup access';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Stripe setup payment proof is incomplete or inconsistent' THEN RAISE; END IF;
+  END;
+
   result := public.apply_stripe_setup_payment(
     order_id, session_id, 'pi_test_setup_' || replace(gen_random_uuid()::TEXT, '-', '_'), 'eur',
-    250000, 20000, 270000, true, 'complete', true,
+    250000, 0, 250000, false, NULL, true,
     'stripe_webhook', paid_event, paid_event, 'checkout.session.completed', repeat('b', 64)
   );
   IF result <> 'activated' THEN RAISE EXCEPTION 'Verified payment did not activate setup'; END IF;
   SELECT * INTO order_row FROM public.operator_setup_orders WHERE id = order_id;
   SELECT * INTO subscription_row FROM public.operator_client_subscriptions AS s
     WHERE s.source_instance = 'atelier-app' AND s.organization_id = order_row.organization_id;
-  IF order_row.status <> 'paid' OR order_row.amount_subtotal <> 250000 OR order_row.amount_tax <> 20000
-    OR order_row.amount_total <> 270000 OR order_row.currency <> 'eur' OR NOT order_row.automatic_tax_enabled
-    OR order_row.automatic_tax_status <> 'complete' OR NOT order_row.terms_accepted
+  IF order_row.status <> 'paid' OR order_row.amount_subtotal <> 250000 OR order_row.amount_tax IS DISTINCT FROM 0
+    OR order_row.amount_total IS DISTINCT FROM 250000 OR order_row.currency <> 'eur' OR order_row.automatic_tax_enabled
+    OR order_row.automatic_tax_status IS NOT NULL OR NOT order_row.terms_accepted
     OR subscription_row.billing_model <> 'setup' OR subscription_row.tier <> 'setup_only'
     OR subscription_row.access_status <> 'active' OR subscription_row.ai_billing_mode <> 'client_owned'
     OR subscription_row.mrr_ht <> 0 OR subscription_row.access_ends_at IS NOT NULL THEN
     RAISE EXCEPTION 'Payment proof or one-time entitlement projection was incomplete';
   END IF;
   IF public.apply_stripe_setup_payment(
-    order_id, session_id, order_row.payment_intent_id, 'eur', 250000, 20000, 270000,
-    true, 'complete', true, 'stripe_webhook', paid_event, paid_event,
+    order_id, session_id, order_row.payment_intent_id, 'eur', 250000, 0, 250000,
+    false, NULL, true, 'stripe_webhook', paid_event, paid_event,
     'checkout.session.completed', repeat('b', 64)
   ) <> 'duplicate' THEN
     RAISE EXCEPTION 'Repeated webhook did not resolve as duplicate';
@@ -84,8 +94,8 @@ BEGIN
   END IF;
   BEGIN
     PERFORM public.apply_stripe_setup_payment(
-      order_id, session_id, order_row.payment_intent_id, 'eur', 250000, 20000, 270000,
-      true, 'complete', true, 'stripe_webhook', paid_event, paid_event,
+      order_id, session_id, order_row.payment_intent_id, 'eur', 250000, 0, 250000,
+      false, NULL, true, 'stripe_webhook', paid_event, paid_event,
       'checkout.session.completed', repeat('c', 64)
     );
     RAISE EXCEPTION USING ERRCODE = 'XX001', MESSAGE = 'Conflicting replay digest was accepted';

@@ -5,6 +5,7 @@ import { createOperatorAdminClient, isOperatorModeEnabled } from '@/lib/supabase
 import {
   createSetupStripeCheckoutSession,
   getSetupCheckoutConfig,
+  hasSetupCheckoutTotal,
   retrieveSetupStripePrice,
   retrieveSetupStripeSession,
   sha256Hex,
@@ -83,14 +84,7 @@ export async function POST(request: NextRequest) {
       const { data: applied, error: applyError } = await operator.rpc('apply_stripe_setup_payment', {
         p_order_id: order.id,
         p_checkout_session_id: order.checkout_session_id,
-        p_payment_intent_id: proof.paymentIntentId,
-        p_currency: 'eur',
-        p_amount_subtotal: 250000,
-        p_amount_tax: proof.taxAmount,
-        p_amount_total: proof.totalAmount,
-        p_automatic_tax_enabled: true,
-        p_automatic_tax_status: 'complete',
-        p_terms_accepted: true,
+        ...proof.payment,
         p_evidence_source: 'stripe_api_recovery',
         p_evidence_id: order.checkout_session_id,
         p_event_id: null,
@@ -109,6 +103,7 @@ export async function POST(request: NextRequest) {
       return error ? reply('temporary-error', 503) : reply('expired')
     }
     if (session.status === 'complete') return reply('pending', 202)
+    if (session.status === 'open' && !hasSetupCheckoutTotal(session)) return reply('review')
     if (session.status === 'open' && typeof session.url === 'string'
       && session.url.startsWith('https://checkout.stripe.com/')) return checkoutReply(session.url)
     return reply('pending', 202)

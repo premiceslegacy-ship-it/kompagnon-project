@@ -17,12 +17,21 @@ describe('passage app signée → cockpit → caisse unique',()=>{
    case 'price_setup':return Response.json({id:'price_setup',active:true,currency:'eur',unit_amount:250000,type:'one_time',recurring:null,tax_behavior:'exclusive',livemode:false});
    case 'reserve_stripe_setup_order':return Response.json({result:'reserved',order_id:order.id});
    case 'operator_setup_orders':return Response.json([order]);
-   case 'sessions':session=new URLSearchParams(String(init?.body));return Response.json({id:'cs_test_fixture',url:'https://checkout.stripe.com/c/pay/fixture',livemode:false});
+   case 'sessions':
+    session=new URLSearchParams(String(init?.body))
+    return Response.json({
+      id:'cs_test_fixture', url:'https://checkout.stripe.com/c/pay/fixture', livemode:false,
+      currency:'eur', amount_subtotal:250000, amount_total:250000,
+      automatic_tax:{enabled:false,status:null}, total_details:{amount_tax:0,amount_shipping:0,amount_discount:0},
+    })
    case 'attach_stripe_setup_checkout':return Response.json(true);
    default:throw Error('unexpected request')
   }})
   const res=await checkout(relay({...identity,account_email:'artisan@example.test'}));expect(await res.json()).toEqual({outcome:'checkout',url:'https://checkout.stripe.com/c/pay/fixture'});expect(queue).toEqual(['price_setup','reserve_stripe_setup_order','operator_setup_orders','sessions','attach_stripe_setup_checkout']);expect(session?.get('mode')).toBe('payment');expect(session?.get('line_items[0][price]')).toBe('price_setup');expect(session?.get('success_url')).toBe(identity.app_url+'/cle-en-main/acces?checkout=success');expect(session?.get('metadata[organization_id]')).toBe(identity.organization_id)
   expect(session?.get('invoice_creation[invoice_data][metadata][setup_order_id]')).toBe(order.id)
+  expect(session?.get('automatic_tax[enabled]')).toBe('false')
+  expect(session?.get('invoice_creation[invoice_data][footer]')).toContain('TVA non applicable, article 293 B du CGI')
+  expect(session?.get('consent_collection[terms_of_service]')).toBe('required')
   expect(session?.get('invoice_creation[invoice_data][metadata][offer_key]')).toBe(order.offer_key)
   expect(session?.get('adaptive_pricing[enabled]')).toBe('false')
  });

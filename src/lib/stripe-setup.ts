@@ -136,11 +136,12 @@ export async function createSetupStripeCheckoutSession(
     'line_items[0][price]': order.price_id,
     'line_items[0][quantity]': '1',
     billing_address_collection: 'required',
-    'automatic_tax[enabled]': 'true',
+    'automatic_tax[enabled]': 'false',
     'tax_id_collection[enabled]': 'true',
     'consent_collection[terms_of_service]': 'required',
     customer_creation: 'always',
     'invoice_creation[enabled]': 'true',
+    'invoice_creation[invoice_data][footer]': 'TVA non applicable, article 293 B du CGI.',
     'invoice_creation[invoice_data][metadata][setup_order_id]': order.id,
     'invoice_creation[invoice_data][metadata][offer_key]': order.offer_key,
     client_reference_id: order.id,
@@ -167,8 +168,8 @@ export async function createSetupStripeCheckoutSession(
     },
     body: params,
   })
-  const session = await stripeJson<{ id?: unknown; url?: unknown; livemode?: unknown }>(response)
-  if (!session || typeof session.id !== 'string' || typeof session.url !== 'string'
+  const session = await stripeJson<StripeSetupSession>(response)
+  if (!session || !hasSetupCheckoutTotal(session) || typeof session.id !== 'string' || typeof session.url !== 'string'
     || !session.url.startsWith('https://checkout.stripe.com/') || session.livemode !== config.livemode) return null
   return { id: session.id, url: session.url }
 }
@@ -198,11 +199,20 @@ export function setupPaymentIntentId(session: StripeSetupSession): string | null
   return objectId(session.payment_intent, 'pi')
 }
 
+// Orsayn est en franchise de TVA. Vérifier le total avant de présenter la caisse
+// et lors de la confirmation, y compris si une ancienne session est réutilisée.
+export function hasSetupCheckoutTotal(session: StripeSetupSession) {
+  return session.currency === 'eur' && session.amount_subtotal === STRIPE_SETUP_AMOUNT_HT
+    && session.amount_total === STRIPE_SETUP_AMOUNT_HT && session.total_details?.amount_tax === 0
+    && session.total_details.amount_discount === 0 && session.total_details.amount_shipping === 0
+    && session.automatic_tax?.enabled === false && session.automatic_tax.status === null
+}
+
 export function validateSetupStripePayment(
   session: StripeSetupSession,
   order: StripeSetupOrder,
   livemode: boolean,
-): { ok: true; paymentIntentId: string; taxAmount: number; totalAmount: number } | { ok: false; reason: string } {
+) {
   const metadata = session.metadata ?? {}
   const lineItems = session.line_items?.data
   const lineItem = lineItems?.length === 1 ? lineItems[0] : null
@@ -211,33 +221,36 @@ export function validateSetupStripePayment(
     : lineItem?.price && typeof lineItem.price === 'object' && typeof lineItem.price.id === 'string'
       ? lineItem.price.id
       : null
-  const taxAmount = session.total_details?.amount_tax
-  const totalAmount = session.amount_total
   const paymentIntentId = setupPaymentIntentId(session)
 
-  if (typeof taxAmount !== 'number' || !Number.isSafeInteger(taxAmount) || taxAmount < 0
-    || typeof totalAmount !== 'number' || !Number.isSafeInteger(totalAmount)
-    || totalAmount !== STRIPE_SETUP_AMOUNT_HT + taxAmount) {
-    return { ok: false, reason: 'setup_payment_evidence_mismatch' }
-  }
   if (order.source_instance !== 'atelier-app' || order.offer_key !== STRIPE_SETUP_OFFER_KEY
     || order.consent_version !== STRIPE_SETUP_CONSENT_VERSION || order.status !== 'checkout_pending'
     || !order.checkout_session_id || session.id !== order.checkout_session_id
     || session.livemode !== livemode || session.mode !== 'payment'
     || session.status !== 'complete' || session.payment_status !== 'paid'
-    || session.currency !== 'eur' || session.amount_subtotal !== STRIPE_SETUP_AMOUNT_HT
-    || session.automatic_tax?.enabled !== true || session.automatic_tax.status !== 'complete'
+    || !hasSetupCheckoutTotal(session)
     || session.consent?.terms_of_service !== 'accepted'
     || session.line_items?.has_more !== false || !lineItem || lineItem.quantity !== 1
     || priceId !== order.price_id || metadata.setup_order_id !== order.id
     || metadata.source_instance !== order.source_instance || metadata.organization_id !== order.organization_id
     || metadata.account_id !== order.account_id || metadata.offer_key !== order.offer_key
     || metadata.consent_version !== order.consent_version || session.client_reference_id !== order.id
-    || session.total_details?.amount_discount !== 0 || session.total_details?.amount_shipping !== 0
     || !paymentIntentId) {
-    return { ok: false, reason: 'setup_payment_evidence_mismatch' }
+    return { ok: false, reason: 'setup_payment_evidence_mismatch' } as const
   }
-  return { ok: true, paymentIntentId, taxAmount, totalAmount }
+  return {
+    ok: true,
+    payment: {
+      p_payment_intent_id: paymentIntentId,
+      p_currency: 'eur',
+      p_amount_subtotal: STRIPE_SETUP_AMOUNT_HT,
+      p_amount_tax: 0,
+      p_amount_total: STRIPE_SETUP_AMOUNT_HT,
+      p_automatic_tax_enabled: false,
+      p_automatic_tax_status: null,
+      p_terms_accepted: true,
+    },
+  } as const
 }
 
 export async function sha256Hex(value: string): Promise<string> {

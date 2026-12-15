@@ -27,13 +27,13 @@ export default function TermsPage() {
 
       <LegalSection title="Deux modalités commerciales">
         <p className="text-sous-titre leading-[23px] text-encre-2">
-          L&apos;offre « Atelier clé en main » comprend une organisation isolée sur la plateforme
-          partagée Atelier, la configuration métier, la reprise du catalogue, la formation et
-          30 jours d&apos;accompagnement, pour un prix de {ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € HT payable à la commande.
-          Elle donne accès au service sans abonnement mensuel Atelier, selon le périmètre convenu au devis.
+          Avec « Atelier clé en main », vous disposez d’un espace entreprise isolé sur la plateforme partagée Atelier.
+          Le prix de {ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € est payable en une seule fois, sans abonnement Atelier.
+          Il comprend la configuration métier, la reprise de vos clients, devis et catalogue si vous le souhaitez,
+          la prise en main guidée et 30 jours d’accompagnement dès l’activation, dont les 14 premiers avec support prioritaire.
         </p>
         <p className="text-sous-titre leading-[23px] text-encre-2">
-          Pour cette offre setup, le client utilise son propre compte OpenRouter et paie sa consommation IA
+          Pour cette offre, le client utilise son propre compte OpenRouter et paie sa consommation IA
           directement à ce fournisseur. Sans clé ou crédit utilisable, l&apos;IA reste indisponible sans
           prélèvement sur le compte IA partagé d&apos;Orsayn. Le vocal live centralisé n&apos;est pas inclus.
           Une infrastructure dédiée par client ne fait pas partie de l&apos;offre standard.
@@ -123,8 +123,8 @@ export default function TermsPage() {
 
       <LegalSection title="Conditions de paiement">
         <p className="text-sous-titre leading-[23px] text-encre-2">
-          Le setup one-shot est payable intégralement à la commande, avant le début du déploiement.
-          Sur la plateforme partagée, l&apos;abonnement mensuel est payé par carte via Stripe au début de
+          L’offre « Atelier clé en main » se règle intégralement à la commande via Stripe. L’accès s’ouvre après confirmation du paiement.
+          Pour les formules Pro et Expert, l’abonnement mensuel est payé par carte via Stripe au début de
           chaque période. Un passage à une formule supérieure prend effet immédiatement avec prorata ;
           un passage à une formule inférieure prend effet à l&apos;échéance suivante.
         </p>
@@ -145,7 +145,7 @@ export default function TermsPage() {
           L&apos;abonnement mensuel est sans engagement de durée minimale. Chaque partie peut y mettre
           fin avec un préavis exact de 30 jours calendaires. Sur la plateforme partagée, la demande est
           enregistrée depuis Atelier, l&apos;accès reste ouvert jusqu&apos;à la date de fin affichée et Stripe
-          calcule la dernière période au prorata. Le setup one-shot n&apos;est pas remboursé en cas de résiliation.
+          calcule la dernière période au prorata. Le prix de l’offre clé en main n’est pas remboursé en cas de résiliation.
         </p>
         <p className="text-sous-titre leading-[23px] text-encre-2">
           En cas d&apos;échec de paiement, l&apos;accès est maintenu pendant les tentatives de récupération

@@ -63,7 +63,7 @@ function stripeSession(overrides: Row = {}): Row {
     mode: 'payment',
     currency: 'eur',
     amount_subtotal: 250000,
-    amount_total: 270000,
+    amount_total: 250000,
     client_reference_id: ORDER_ID,
     payment_intent: 'pi_test_synthetic',
     metadata: {
@@ -75,8 +75,8 @@ function stripeSession(overrides: Row = {}): Row {
       consent_version: 'setup_2500_v1',
     },
     line_items: { has_more: false, data: [{ quantity: 1, price: { id: 'price_setup_2500' } }] },
-    automatic_tax: { enabled: true, status: 'complete' },
-    total_details: { amount_tax: 20000, amount_discount: 0, amount_shipping: 0 },
+    automatic_tax: { enabled: false, status: null },
+    total_details: { amount_tax: 0, amount_discount: 0, amount_shipping: 0 },
     consent: { terms_of_service: 'accepted' },
     ...overrides,
   }
@@ -134,8 +134,10 @@ describe('Stripe setup webhook proof', () => {
       p_order_id: ORDER_ID,
       p_checkout_session_id: SESSION_ID,
       p_amount_subtotal: 250000,
-      p_amount_tax: 20000,
-      p_amount_total: 270000,
+      p_amount_tax: 0,
+      p_amount_total: 250000,
+      p_automatic_tax_enabled: false,
+      p_automatic_tax_status: null,
       p_evidence_source: 'stripe_webhook',
       p_event_type: 'checkout.session.completed',
     }))
@@ -154,9 +156,13 @@ describe('Stripe setup webhook proof', () => {
     expect(h.sync).not.toHaveBeenCalled()
   })
 
-  it('rejects altered tax totals and never projects an entitlement', async () => {
+  it.each([
+    { amount_total: 250001 },
+    { automatic_tax: { enabled: true, status: 'complete' } },
+    { amount_total: 300000, total_details: { amount_tax: 50000, amount_discount: 0, amount_shipping: 0 }, automatic_tax: { enabled: true, status: 'complete' } },
+  ])('refuse la TVA ou un total différent du prix annoncé : %j', async changes => {
     h.rpc.mockResolvedValue({ data: 'rejected', error: null })
-    const response = await send('checkout.session.completed', stripeSession({ amount_total: 270001 }))
+    const response = await send('checkout.session.completed', stripeSession(changes))
     expect(response.status).toBe(200)
     expect(h.rpc).toHaveBeenCalledWith('record_stripe_setup_webhook_state', expect.objectContaining({
       p_order_id: ORDER_ID,

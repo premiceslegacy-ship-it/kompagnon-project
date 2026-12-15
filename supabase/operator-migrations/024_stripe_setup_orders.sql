@@ -42,10 +42,9 @@ CREATE TABLE public.operator_setup_orders (
   CONSTRAINT operator_setup_orders_paid_proof_check CHECK (
     status <> 'paid' OR (
       checkout_session_id IS NOT NULL AND payment_intent_id IS NOT NULL
-      AND currency = 'eur' AND amount_subtotal = 250000
-      AND amount_tax IS NOT NULL AND amount_tax >= 0
-      AND amount_total IS NOT NULL AND amount_total = amount_subtotal + amount_tax
-      AND automatic_tax_enabled AND automatic_tax_status IS NOT NULL AND automatic_tax_status = 'complete'
+      AND currency IS NOT DISTINCT FROM 'eur' AND amount_subtotal IS NOT DISTINCT FROM 250000
+      AND amount_tax IS NOT DISTINCT FROM 0 AND amount_total IS NOT DISTINCT FROM 250000
+      AND NOT automatic_tax_enabled AND automatic_tax_status IS NULL
       AND terms_accepted AND terms_accepted_at IS NOT NULL
       AND evidence_source IS NOT NULL AND evidence_source IN ('stripe_webhook', 'stripe_api_recovery')
       AND evidence_id IS NOT NULL AND evidence_digest IS NOT NULL AND paid_at IS NOT NULL
@@ -423,10 +422,9 @@ BEGIN
      OR p_checkout_session_id !~ '^cs_(test|live)_[A-Za-z0-9_]+$'
      OR p_payment_intent_id IS NULL OR p_payment_intent_id !~ '^pi_[A-Za-z0-9_]+$'
      OR p_currency IS DISTINCT FROM 'eur'
-     OR p_amount_subtotal IS DISTINCT FROM 250000 OR p_amount_tax IS NULL OR p_amount_tax < 0
-     OR p_amount_total IS NULL OR p_amount_total <> p_amount_subtotal + p_amount_tax
-     OR p_automatic_tax_enabled IS DISTINCT FROM true
-     OR p_automatic_tax_status IS DISTINCT FROM 'complete'
+     OR p_amount_subtotal IS DISTINCT FROM 250000 OR p_amount_tax IS DISTINCT FROM 0
+     OR p_amount_total IS DISTINCT FROM 250000
+     OR p_automatic_tax_enabled IS DISTINCT FROM false OR p_automatic_tax_status IS NOT NULL
      OR p_terms_accepted IS DISTINCT FROM true
      OR p_evidence_source IS NULL OR p_evidence_source NOT IN ('stripe_webhook', 'stripe_api_recovery')
      OR p_evidence_id IS NULL OR length(btrim(p_evidence_id)) NOT BETWEEN 3 AND 255
