@@ -13,6 +13,8 @@ import { isSellableTier, type AccessStatus, type EntitlementSyncPayload } from '
 import { sendAuthEmail } from '@/lib/email'
 import { buildAtelierNotificationEmail, buildAtelierSubscriptionEmail, type AtelierSubscriptionEmailKind } from '@/lib/email/commercial'
 import { ATELIER_PRICING } from '@/lib/pricing'
+import { getSetupStripeCredentials, retrieveSetupStripePriceById, retrieveSetupStripeSession, sha256Hex, validateSetupStripePayment, type StripeSetupOrder } from '@/lib/stripe-setup'
+import { syncActiveStripeSetupToApp } from '@/lib/operator/setup-stripe'
 
 export const dynamic = 'force-dynamic'
 
@@ -363,19 +365,216 @@ async function finishWebhookEvent(eventId: string, status: 'success' | 'failed',
     processed_at: status === 'success' ? new Date().toISOString() : null,
   }).eq('provider', 'stripe').eq('source_id', eventId)
 }
+const STRIPE_SETUP_EVENTS = new Set([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'checkout.session.expired',
+])
+
+const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+
+function setupEventState(eventType: string): 'unpaid' | 'expired' | 'payment_failed' | 'rejected' {
+  if (eventType === 'checkout.session.expired') return 'expired'
+  if (eventType === 'checkout.session.async_payment_failed') return 'payment_failed'
+  return 'rejected'
+}
+
+async function recordSetupEventState(
+  operator: ReturnType<typeof createOperatorAdminClient>,
+  order: StripeSetupOrder,
+  event: { id: string; type: string },
+  digest: string,
+  state: 'unpaid' | 'expired' | 'payment_failed' | 'rejected',
+) {
+  const { error } = await operator.rpc('record_stripe_setup_webhook_state', {
+    p_order_id: order.id,
+    p_checkout_session_id: order.checkout_session_id,
+    p_event_id: event.id,
+    p_event_type: event.type,
+    p_payload_digest: digest,
+    p_state: state,
+  })
+  return error === null
+}
+
+async function handleSetupStripeEvent(
+  event: { id: string; type: string; data: { object: StripeObject } },
+  rawBody: string,
+): Promise<NextResponse | null> {
+  if (!STRIPE_SETUP_EVENTS.has(event.type)) return null
+  const object = event.data.object
+  const eventMetadata = metadataOf(object)
+  const explicitSetup = eventMetadata.offer_key === 'setup_2500' || Boolean(eventMetadata.setup_order_id)
+  if (object.mode === 'subscription' && !explicitSetup) return null
+  const orderId = eventMetadata.setup_order_id
+    || (typeof object.client_reference_id === 'string' ? object.client_reference_id : '')
+  if (!UUID_PATTERN.test(orderId)) return explicitSetup
+    ? NextResponse.json({ error: 'Setup order unavailable' }, { status: 500 })
+    : null
+
+  const operator = createOperatorAdminClient()
+  const { data: rawOrder, error: orderError } = await operator.from('operator_setup_orders')
+    .select('id,source_instance,organization_id,account_id,offer_key,price_id,consent_version,status,checkout_session_id,idempotency_key,app_url')
+    .eq('id', orderId)
+    .maybeSingle()
+  if (orderError) return NextResponse.json({ error: 'Setup order unavailable' }, { status: 500 })
+  if (!rawOrder) return explicitSetup ? NextResponse.json({ error: 'Setup order unavailable' }, { status: 500 }) : null
+  const order = rawOrder as StripeSetupOrder & { app_url: string }
+  const credentials = getSetupStripeCredentials(order.app_url)
+  const sessionId = typeof object.id === 'string' ? object.id : ''
+  if (!credentials || !/^cs_(test|live)_[A-Za-z0-9_]+$/.test(sessionId)) {
+    return NextResponse.json({ error: 'Setup payment verification unavailable' }, { status: 500 })
+  }
+  const session = await retrieveSetupStripeSession(credentials, sessionId)
+  if (!session) return NextResponse.json({ error: 'Setup payment verification unavailable' }, { status: 500 })
+  const digest = await sha256Hex(rawBody)
+  if (order.checkout_session_id !== session.id) {
+    return NextResponse.json({ error: 'Setup session does not match reservation' }, { status: 500 })
+  }
+
+  const metadata = session.metadata ?? {}
+  const bindingMatches = order.source_instance === 'atelier-app'
+    && order.offer_key === 'setup_2500'
+    && order.consent_version === 'setup_2500_v1'
+    && session.mode === 'payment'
+    && session.client_reference_id === order.id
+    && metadata.setup_order_id === order.id
+    && metadata.source_instance === order.source_instance
+    && metadata.organization_id === order.organization_id
+    && metadata.account_id === order.account_id
+    && metadata.offer_key === order.offer_key
+    && metadata.consent_version === order.consent_version
+    && eventMetadata.setup_order_id === order.id
+    && eventMetadata.source_instance === order.source_instance
+    && eventMetadata.organization_id === order.organization_id
+    && eventMetadata.account_id === order.account_id
+    && eventMetadata.offer_key === order.offer_key
+    && eventMetadata.consent_version === order.consent_version
+  if (!bindingMatches) {
+    const recorded = await recordSetupEventState(operator, order, event, digest, setupEventState(event.type))
+    return recorded
+      ? NextResponse.json({ received: true, setup: 'rejected' })
+      : NextResponse.json({ error: 'Setup event conflict' }, { status: 500 })
+  }
+
+  if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed'
+    || (event.type === 'checkout.session.completed' && session.payment_status !== 'paid')) {
+    const state = event.type === 'checkout.session.expired'
+      ? 'expired'
+      : event.type === 'checkout.session.async_payment_failed'
+        ? 'payment_failed'
+        : 'unpaid'
+    const expectedStatus = state === 'expired' ? 'expired' : 'complete'
+    if (session.status !== expectedStatus) return NextResponse.json({ error: 'Setup event state not confirmed' }, { status: 500 })
+    const recorded = await recordSetupEventState(operator, order, event, digest, state)
+    return recorded
+      ? NextResponse.json({ received: true, setup: state })
+      : NextResponse.json({ error: 'Setup event conflict' }, { status: 500 })
+  }
+
+  if (session.status !== 'complete' || session.payment_status !== 'paid') {
+    return NextResponse.json({ error: 'Setup payment not confirmed' }, { status: 500 })
+  }
+  if (order.status !== 'checkout_pending' && order.status !== 'paid') {
+    const recorded = await recordSetupEventState(operator, order, event, digest, 'rejected')
+    return recorded
+      ? NextResponse.json({ received: true, setup: 'rejected' })
+      : NextResponse.json({ error: 'Setup event conflict' }, { status: 500 })
+  }
+  const proofOrder = order.status === 'paid' ? { ...order, status: 'checkout_pending' } : order
+  const proof = validateSetupStripePayment(session, proofOrder, credentials.livemode)
+  if (!proof.ok) {
+    if (order.status === 'paid') return NextResponse.json({ error: 'Setup payment proof conflict' }, { status: 500 })
+    const recorded = await recordSetupEventState(operator, order, event, digest, 'rejected')
+    return recorded
+      ? NextResponse.json({ received: true, setup: 'rejected' })
+      : NextResponse.json({ error: 'Setup event conflict' }, { status: 500 })
+  }
+
+  const { data: applied, error: applyError } = await operator.rpc('apply_stripe_setup_payment', {
+    p_order_id: order.id,
+    p_checkout_session_id: session.id,
+    p_payment_intent_id: proof.paymentIntentId,
+    p_currency: 'eur',
+    p_amount_subtotal: 250000,
+    p_amount_tax: proof.taxAmount,
+    p_amount_total: proof.totalAmount,
+    p_automatic_tax_enabled: true,
+    p_automatic_tax_status: 'complete',
+    p_terms_accepted: true,
+    p_evidence_source: 'stripe_webhook',
+    p_evidence_id: event.id,
+    p_event_id: event.id,
+    p_event_type: event.type,
+    p_evidence_digest: digest,
+  })
+  if (applyError || !['activated', 'duplicate'].includes(String(applied))) {
+    return NextResponse.json({ error: 'Setup payment activation failed' }, { status: 500 })
+  }
+  if (await syncActiveStripeSetupToApp(order.organization_id) !== 'synced') {
+    return NextResponse.json({ error: 'Setup entitlement projection pending' }, { status: 500 })
+  }
+  return NextResponse.json({ received: true, setup: 'active' })
+}
+
+async function readBoundedStripeBody(request: Request): Promise<string | null> {
+  const maxBytes = 2 * 1024 * 1024
+  const declared = request.headers.get('content-length')
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) return null
+  if (!request.body) return ''
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {})
+        return null
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
 
 export async function POST(req: NextRequest) {
   if (process.env.OPERATOR_MODE !== 'true') return NextResponse.json({ error: 'Not available' }, { status: 404 })
   const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
   if (!secret) return NextResponse.json({ error: 'Configuration error' }, { status: 500 })
-  const rawBody = await req.text()
+  const rawBody = await readBoundedStripeBody(req)
+  if (rawBody === null) return NextResponse.json({ error: 'Request too large' }, { status: 413 })
   if (!await verifyStripeSignature(rawBody, req.headers.get('stripe-signature'), secret)) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
   let event: { id: string; type: string; data: { object: StripeObject } }
   try { event = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
-  if (!event.id || !event.type || !event.data?.object) return NextResponse.json({ error: 'Invalid event' }, { status: 400 })
+  if (typeof event.id !== 'string' || !event.id || typeof event.type !== 'string' || !event.type
+    || !event.data?.object || typeof event.data.object !== 'object' || Array.isArray(event.data.object)) {
+    return NextResponse.json({ error: 'Invalid event' }, { status: 400 })
+  }
+  try {
+    const setupResponse = await handleSetupStripeEvent(event, rawBody)
+    if (setupResponse) return setupResponse
+  } catch {
+    return NextResponse.json({ error: 'Setup payment verification unavailable' }, { status: 500 })
+  }
   if (await claimWebhookEvent(event.id, event.type) === 'duplicate') {
     if (WATCHED_STRIPE_EVENTS[event.type] === true) {
       try {

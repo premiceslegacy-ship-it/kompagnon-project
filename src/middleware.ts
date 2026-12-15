@@ -28,6 +28,7 @@ const publicRoutePrefixes = [
   // /api/operator/cron était exclu, pas ingest ni config-sync).
   '/api/cron',
   '/api/webhooks',
+  '/api/setup/reprise/hermes/jobs', // Chaque callback authentifie la capacité d'un seul lot.
   '/api/operator',
   // Callback OAuth Super PDP (cote cockpit) : Super PDP y redirige l'utilisateur
   // cross-domain apres autorisation, sans cookie de session Atelier. Le state
@@ -40,6 +41,11 @@ const publicExactRoutes = [
   '/legal',
   '/privacy',
   '/terms',
+  '/cle-en-main/sarah',
+  '/cle-en-main/commande',
+  '/cle-en-main/acces',
+  '/api/stripe/setup-checkout-session',
+  '/api/stripe/setup-claim', // Le handler exige sa propre session vérifiée.
   '/api/manifest',
   '/api/app-icon',
   '/api/public/quote-attachments',
@@ -164,6 +170,12 @@ async function updateSession(request: NextRequest, requestHeaders: Headers) {
   if (
     user &&
     !isPathOrChild(pathname, '/onboarding') &&
+    // Un achat se réclame avant l'onboarding générique ; le dépôt contrôle
+    // séparément l'organisation et le droit setup actif.
+    !(isPublicRoute && (pathname.startsWith('/cle-en-main/') || pathname.startsWith('/api/stripe/setup-') || pathname.startsWith('/api/setup/reprise/hermes/jobs/'))) &&
+    pathname !== '/api/manifest' && pathname !== '/api/app-icon' &&
+    pathname !== '/cle-en-main/demarrer' &&
+    pathname !== '/cle-en-main/reprise' &&
     !isPathOrChild(pathname, '/login') &&
     !isPathOrChild(pathname, '/auth')
     && !isPathOrChild(pathname, '/invite')

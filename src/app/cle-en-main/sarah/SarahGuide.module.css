@@ -1,0 +1,175 @@
+.guideHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 28px 4px 14px;
+}
+
+.logo {
+  display: block;
+  width: 152px;
+  height: auto;
+}
+
+.logoLight {
+  display: block;
+}
+
+.logoDark {
+  display: none;
+}
+
+:global(html.dark) .logoLight {
+  display: none;
+}
+
+:global(html.dark) .logoDark {
+  display: block;
+}
+
+.lead {
+  margin: 6px 16px 0;
+  color: var(--at-encre-2);
+  font: 400 15px/21px var(--font-inter);
+  letter-spacing: -0.014em;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-espace-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--at-espace-16);
+}
+
+.stepCopy {
+  margin: 4px 0 0;
+  color: var(--at-encre);
+  font: 400 15px/21px var(--font-inter);
+  letter-spacing: -0.014em;
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-espace-16);
+}
+
+.evidence figure {
+  margin: 0;
+}
+.captureSource {
+  margin: 0 0 6px;
+  color: var(--at-encre-2);
+  font: 400 12px/16px var(--font-inter);
+  letter-spacing: -0.006em;
+}
+
+
+.captureFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 36 / 25;
+  overflow: hidden;
+  border-radius: var(--at-rayon-groupe-liste);
+  background: var(--at-carte);
+}
+
+.captureFrameSignIn {
+  aspect-ratio: 46 / 21;
+}
+
+.captureFrameConsent {
+  aspect-ratio: 1442 / 1240;
+}
+
+.captureFrameWarning {
+  aspect-ratio: 24 / 5;
+}
+
+.captureFrameAtelier {
+  aspect-ratio: 1300 / 268;
+}
+
+.captureFrame img {
+  object-fit: contain;
+}
+
+.annotations {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.annotationHalo {
+  fill: none;
+  stroke: var(--at-carte);
+  stroke-width: 12;
+}
+
+.annotationCircle {
+  fill: none;
+  stroke: var(--at-accent-texte);
+  stroke-width: 6;
+}
+
+.annotationBadge {
+  fill: var(--at-accent);
+  stroke: var(--at-carte);
+  stroke-width: 4;
+}
+
+.annotationNumber {
+  fill: var(--at-sur-accent);
+  font-family: var(--font-inter);
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--at-encre-2);
+  font: 400 13px/18px var(--font-inter);
+  letter-spacing: -0.006em;
+}
+
+.caption p {
+  margin: 0;
+}
+
+.captionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.caption a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--at-accent-texte);
+  font: 500 13px/18px var(--font-inter);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sourceNote {
+  margin: 0 16px;
+  color: var(--at-encre-2);
+  font: 400 13px/18px var(--font-inter);
+  letter-spacing: -0.006em;
+}

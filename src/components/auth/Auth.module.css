@@ -276,6 +276,27 @@
   cursor: default;
 }
 
+/* Appui immédiat, et lien qui reste atténué tant que la page demandée n'est pas là. */
+.back,
+.link,
+.show {
+  transition: opacity var(--at-duree-appui) var(--at-courbe-appui);
+}
+
+.back:active,
+.link:active:not(:disabled),
+.show:active,
+.back:has([data-link-pending]),
+.link:has([data-link-pending]) {
+  opacity: 0.55;
+}
+
+.back:has([data-link-pending]),
+.link:has([data-link-pending]),
+.link[aria-busy='true'] {
+  cursor: progress;
+}
+
 .legal {
   margin: 28px 0 0;
   color: var(--at-encre-3);

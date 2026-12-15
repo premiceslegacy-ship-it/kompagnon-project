@@ -53,6 +53,9 @@ BEGIN
      'invoice-paid-' || v_org_id::TEXT || '@example.invalid', 'construction', true),
     (v_foreign_org_id, 'Foreign payment tenant', 'invoice-paid-foreign-' || v_foreign_org_id::TEXT,
      'invoice-paid-foreign-' || v_foreign_org_id::TEXT || '@example.invalid', 'construction', true);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org_id, v_foreign_org_id);
 
   INSERT INTO public.clients (id, organization_id, type, company_name, email)
   VALUES

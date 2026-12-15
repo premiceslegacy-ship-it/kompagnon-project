@@ -1,0 +1,23 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { AuthSubmit } from '@/components/auth/AuthParts'
+
+export function SetupClaimForm({ autoSubmit, attempt = 0 }: { autoSubmit: boolean; attempt?: number }) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const submittedRef = useRef(false)
+  const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    if (!autoSubmit || submittedRef.current) return
+    submittedRef.current = true
+    setPending(true)
+    formRef.current?.requestSubmit()
+  }, [autoSubmit])
+
+  return (
+    <form ref={formRef} method="post" action={`/api/stripe/setup-claim?attempt=${attempt}`} onSubmit={() => setPending(true)}>
+      <AuthSubmit pending={pending} pendingLabel="Vérification en cours…">Vérifier mon achat</AuthSubmit>
+    </form>
+  )
+}

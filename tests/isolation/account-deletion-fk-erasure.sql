@@ -31,6 +31,9 @@ BEGIN
   INSERT INTO public.organizations (id, name, slug, email, sector)
   VALUES (v_org_id, 'Erasure FK regression', 'erasure-fk-' || v_org_id::TEXT,
           'erasure-' || v_org_id::TEXT || '@example.invalid', 'construction');
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org_id);
   INSERT INTO public.roles (id, organization_id, name, slug)
   VALUES (v_role_id, v_org_id, 'Erasure test', 'erasure-test');
 
@@ -154,8 +157,22 @@ BEGIN
   VALUES (v_audit_id, v_org_id, v_user_references, 'audit.erasure.fixture', 'invoice', v_invoice_id,
           '{"retained":true}'::JSONB, '2026-01-01T00:00:00Z');
 
+  -- Removing the uploader must neither block account deletion nor lose import deduplication.
+  INSERT INTO public.setup_reprise_jobs (id, organization_id, created_by, reviewed_by, idempotency_key, status, confirmed_at)
+  VALUES (v_audit_id, v_org_id, v_user_references, v_user_references, gen_random_uuid(), 'confirmed', now());
+  INSERT INTO public.setup_reprise_effects (job_id, organization_id, record_id, record_kind, target_id,
+    source_sha256, source_filename, source_mime_type, source_location, source_excerpt)
+  VALUES (v_audit_id, v_org_id, gen_random_uuid(), 'quote', v_quote_id,
+    repeat('a', 64), 'test.csv', 'text/csv', '{"row": 2}', 'Devis test');
+
   DELETE FROM auth.users WHERE id = v_user_references;
 
+  IF NOT EXISTS (
+    SELECT FROM public.setup_reprise_jobs j JOIN public.setup_reprise_effects e ON j.id = e.job_id
+    WHERE j.id = v_audit_id AND j.created_by IS NULL AND j.reviewed_by IS NULL AND e.target_id = v_quote_id
+  ) THEN
+    RAISE EXCEPTION 'Import history not retained with erased author';
+  END IF;
   IF EXISTS (SELECT 1 FROM auth.users WHERE id = v_user_references)
      OR EXISTS (SELECT 1 FROM public.profiles WHERE id = v_user_references) THEN
     RAISE EXCEPTION 'Representative Auth user/profile deletion did not complete';

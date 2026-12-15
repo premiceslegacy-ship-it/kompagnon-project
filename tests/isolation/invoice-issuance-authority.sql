@@ -30,15 +30,15 @@ BEGIN
     address_line1, address_line2, postal_code, city, country,
     email_from_name, email_from_address, iban, bic, bank_name,
     court_competent, pa_api_key_encrypted, pa_webhook_secret,
-    is_vat_subject, tva_sur_debits, business_profile
+    is_vat_subject, tva_sur_debits, business_profile, forme_juridique
   ) VALUES (
     v_org_id, 'Issuance seller original', 'issuance-' || v_org_id::TEXT,
     'seller-' || v_org_id::TEXT || '@example.invalid', 'construction',
     '12345678901234', '123456789', 'FR99123456789',
     '10 rue Originale', 'Bâtiment A', '75001', 'Paris', 'FR',
-    'Société Originale', 'factures@example.invalid', 'FR7612345678901234567890123',
+    'Société Originale', 'factures@example.invalid', 'FR7630006000011234567890189',
     'ABCDFFXX', 'Banque Originale', 'Paris', 'test-api-secret', 'test-webhook-secret',
-    true, false, 'btp'
+    true, false, 'btp', 'SARL'
   );
 
   INSERT INTO public.clients (
@@ -473,7 +473,7 @@ BEGIN
     WHERE id = v_invoice_id
       AND issuance_snapshot->'seller'->>'name' = 'Société Révisée'
       AND issuance_snapshot->'seller'->>'address_line1' = '11 rue Révisée'
-      AND issuance_snapshot->'seller'->>'iban' = 'FR7612345678901234567890123'
+      AND issuance_snapshot->'seller'->>'iban' = 'FR7630006000011234567890189'
       AND issuance_snapshot->'buyer'->>'company_name' = 'Acheteur Révisé'
       AND issuance_snapshot->'buyer'->>'address_line1' = '21 avenue Acheteur'
       AND issuance_snapshot->'buyer'->>'siret' = '98765432109876'
@@ -558,6 +558,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'historical draft finalization created original authority';
   END IF;
+  UPDATE public.organizations SET address_line1 = '1 rue du Test', postal_code = '75001', city = 'Paris'
+  WHERE id = v_org_id;
   UPDATE public.invoices SET status = 'sending' WHERE id = v_reissue_invoice_id;
   SELECT issuance_snapshot INTO v_snapshot
   FROM public.invoices WHERE id = v_reissue_invoice_id;

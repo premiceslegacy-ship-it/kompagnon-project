@@ -1,7 +1,9 @@
 'use client'
 
 import { createElement, useId, type ButtonHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react'
+import Link from 'next/link'
 import { HEADING_TAGS, type HeadingLevel } from './heading-level'
+import { LinkPending, PendingSpinner } from './Pending'
 import styles from './ListGroup.module.css'
 
 type ListGroupProps = {
@@ -54,6 +56,7 @@ type ListRowLinkProps = ListRowBaseProps & {
   rel?: string
   onClick?: never
   disabled?: never
+  pending?: never
   type?: never
 }
 
@@ -63,6 +66,8 @@ type ListRowButtonProps = ListRowBaseProps & {
   rel?: never
   onClick: MouseEventHandler<HTMLButtonElement>
   disabled?: boolean
+  /** Action en cours : la ligne reste marquée, un anneau tourne, un second appui est ignoré. */
+  pending?: boolean
   type?: ButtonHTMLAttributes<HTMLButtonElement>['type']
 }
 
@@ -72,7 +77,13 @@ type ListRowStaticProps = ListRowBaseProps & {
   rel?: never
   onClick?: never
   disabled?: never
+  pending?: never
   type?: never
+}
+
+/** Page de l'application : navigation client avec attente visible. Fichiers, API et nouvel onglet restent natifs. */
+function isAppHref(href: string, target: string | undefined): boolean {
+  return href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/api/') && (target === undefined || target === '_self')
 }
 
 export type ListRowProps = ListRowLinkProps | ListRowButtonProps | ListRowStaticProps
@@ -90,20 +101,28 @@ export function ListRow(props: ListRowProps) {
 
   let action: ReactNode
   if ('href' in props && props.href !== undefined) {
-    action = (
+    action = isAppHref(props.href, props.target) ? (
+      <Link className={styles.rowAction} href={props.href} target={props.target} rel={props.rel}>
+        {copy}
+        <LinkPending />
+      </Link>
+    ) : (
       <a className={styles.rowAction} href={props.href} target={props.target} rel={props.rel}>
         {copy}
       </a>
     )
   } else if ('onClick' in props && props.onClick) {
+    const pending = props.pending === true
     action = (
       <button
         className={styles.rowAction}
         type={props.type ?? 'button'}
         onClick={props.onClick}
-        disabled={props.disabled}
+        disabled={props.disabled || pending}
+        aria-busy={pending || undefined}
       >
         {copy}
+        {pending && <PendingSpinner />}
       </button>
     )
   } else {

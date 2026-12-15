@@ -114,6 +114,10 @@ describe('import CSV', () => {
     expect(buildImportRows([['Dupont', '']], { last_name: '0', status: '1' }, false)[0].status).toBe('')
   })
 
+  it('conserve une ligne par position source, même vide', () => {
+    const rows = buildImportRows([['Atelier Nord'], [''], ['Atelier Sud']], { company_name: '0' }, false)
+    expect(rows.map((row) => row.company_name)).toEqual(['Atelier Nord', '', 'Atelier Sud'])
+  })
   it('fournit un modèle différent pour les leads et les clients, et un export complet', () => {
     expect(importTemplateCsv(true)).toContain('lead_hot')
     expect(importTemplateCsv(false)).toContain('active')

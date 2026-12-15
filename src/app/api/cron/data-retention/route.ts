@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getSupabaseRuntimeConfig } from '@/lib/supabase/config'
 import { verifyCronSecret } from '@/lib/cron-auth'
+import { purgeExpiredRepriseSources } from '@/lib/setup/reprise-retention'
 
 export const dynamic = 'force-dynamic'
 
@@ -120,6 +121,21 @@ export async function POST(req: NextRequest) {
     admin.from('import_jobs')
       .delete({ count: 'exact' })
       .lt('created_at', daysAgo(60)))
+
+  if (process.env.SELF_SERVICE_MODE === 'true') {
+    const now = new Date().toISOString()
+    await purge('setup_drafts_expired', () => admin.from('setup_reprise_jobs')
+      .update({status:'expired',failure_code:'expired',proposal:[],updated_at:now},{count:'exact'})
+      .lt('expires_at',now).in('status',['uploading','processing','ready','dispatch_failed','failed']))
+    await purge('setup_terminal_drafts_cleared', () => admin.from('setup_reprise_jobs')
+      .update({proposal:[]},{count:'exact'}).lt('expires_at',now)
+      .in('status',['expired','confirmed','deferred']).neq('proposal','[]'))
+    await purge('setup_sources_removed', () => purgeExpiredRepriseSources(admin,now))
+    await purge('setup_capabilities_expired', () => admin.from('setup_reprise_job_capabilities')
+      .delete({count:'exact'}).lt('expires_at',now))
+    await purge('setup_oauth_attempts_expired', () => admin.from('organization_openrouter_oauth_attempts')
+      .delete({count:'exact'}).lt('expires_at',now))
+  }
 
   // Conversations Sarah : contenu client, jamais purgé jusqu'ici.
   await purge('sarah_messages', () =>

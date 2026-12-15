@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useFormStatus } from 'react-dom'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { LinkPending, PendingSpinner } from '@/components/ui/Pending'
 import { Field } from '@/components/ui/Field'
 import { otpCells, otpComplete, otpDigits } from '@/lib/auth-ui'
 import styles from './Auth.module.css'
@@ -66,6 +67,7 @@ export function AuthLink({ href, quiet = false, children }: { href: string; quie
   return (
     <Link href={href} className={styles.link} data-quiet={quiet || undefined}>
       {children}
+      <LinkPending quiet />
     </Link>
   )
 }
@@ -230,8 +232,9 @@ export function PasswordRule({ met, children }: { met: boolean; children: ReactN
 export function AuthTextSubmit({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus()
   return (
-    <button type="submit" className={styles.link} data-quiet="true" disabled={pending}>
+    <button type="submit" className={styles.link} data-quiet="true" disabled={pending} aria-busy={pending || undefined}>
       {children}
+      {pending && <PendingSpinner />}
     </button>
   )
 }

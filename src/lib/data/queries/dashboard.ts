@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { normalizeIban, normalizeFrenchVatNumber, normalizeSiret } from '@/lib/validations/organization'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
@@ -96,6 +97,7 @@ export type DashboardSetupReadiness = {
   businessActivityId: BusinessActivityId | null
   companyIdentityReady: boolean
   documentDetailsReady: boolean
+  documentSettingsTab: 'entreprise' | 'legal' | 'paiement'
   paymentReady: boolean
   signatureReady: boolean
   catalogReady: boolean
@@ -740,7 +742,8 @@ export async function getDashboardSetupReadiness(deps?: QueryDeps): Promise<Dash
       .from('organizations')
       .select(`
         name, email, business_activity_id, address_line1, postal_code, city,
-        siret, vat_number, is_vat_subject, iban, bic, payment_terms_days,
+        siret, vat_number, is_vat_subject, iban, payment_terms_days, forme_juridique,
+        decennale_enabled, decennale_assureur, decennale_police, decennale_couverture,
         signatory_name, signatory_role, signature_image, public_form_enabled,
         setup_checklist_dismissed
       `)
@@ -785,20 +788,23 @@ export async function getDashboardSetupReadiness(deps?: QueryDeps): Promise<Dash
 
   const catalogItems = (prestationCount ?? 0) + (materialsCount ?? 0) + (laborCount ?? 0)
   const isVatSubject = org.is_vat_subject !== false
+  const identityReady = Boolean(
+    org.name?.trim() && org.address_line1?.trim() && /^\d{5}$/.test(org.postal_code ?? '') &&
+    org.city?.trim() && org.siret?.trim() && !normalizeSiret(org.siret).error &&
+    (!isVatSubject || (org.vat_number?.trim() && !normalizeFrenchVatNumber(org.vat_number).error))
+  )
+  const legalReady = Boolean(org.forme_juridique?.trim() && (!org.decennale_enabled ||
+    (org.decennale_assureur?.trim() && org.decennale_police?.trim() && org.decennale_couverture?.trim())))
+  const bankReady = !normalizeIban(org.iban).error
 
   return {
     dismissed: org.setup_checklist_dismissed === true,
     organizationName: org.name ?? null,
     businessActivityId: org.business_activity_id ?? null,
-    companyIdentityReady: Boolean(org.name && org.email && org.business_activity_id),
-    documentDetailsReady: Boolean(
-      org.address_line1 &&
-      org.postal_code &&
-      org.city &&
-      org.siret &&
-      (!isVatSubject || org.vat_number)
-    ),
-    paymentReady: Boolean(org.iban && org.bic && org.payment_terms_days !== null),
+    companyIdentityReady: Boolean(org.name?.trim() && org.email && org.business_activity_id),
+    documentDetailsReady: identityReady && legalReady && bankReady,
+    documentSettingsTab: !identityReady ? 'entreprise' : !legalReady ? 'legal' : 'paiement',
+    paymentReady: bankReady && org.payment_terms_days !== null,
     signatureReady: Boolean(org.signatory_name && org.signatory_role && org.signature_image),
     catalogReady: catalogItems > 0,
     firstClientReady: (clientsCount ?? 0) > 0,

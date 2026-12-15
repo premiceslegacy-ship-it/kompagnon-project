@@ -82,6 +82,7 @@ jobs:
           for smoke in \
             tests/isolation/account-deletion-fk-erasure.sql \
             tests/isolation/account-deletion-scope.sql \
+            tests/isolation/document-issuer.sql \
             tests/isolation/invoice-issuance-authority.sql \
             tests/isolation/invoice-resend-claims.sql \
             tests/isolation/quote-document-authority.sql \
@@ -125,3 +126,4 @@ jobs:
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-021-security.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-022-setup.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-023-onboarding.sql
+          psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-024-stripe-setup.sql

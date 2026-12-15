@@ -115,7 +115,12 @@ async function createTenant(tenant: (typeof TENANTS)[keyof typeof TENANTS]) {
     .from('organizations')
     .update({
       name: tenant.companyName,
-      siret: null,
+      siret: '73282932000074',
+      vat_number: 'FR44732829320',
+      forme_juridique: 'EI',
+      address_line1: '1 rue du Test',
+      postal_code: '75001',
+      city: 'Paris',
       is_vat_subject: true,
       default_vat_rate: 20,
     })

@@ -48,8 +48,10 @@
 }
 
 
-.button:hover:not(:disabled):not([aria-disabled='true']) {
-  filter: brightness(1.04);
+@media (hover: hover) {
+  .button:hover:not(:disabled):not([aria-disabled='true']) {
+    filter: brightness(1.04);
+  }
 }
 
 .button:active:not(:disabled):not([aria-disabled='true']) {
@@ -61,6 +63,23 @@
 .button[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.4;
+}
+
+/* Attente réelle : le bouton reste lisible, il ne passe pas pour désactivé. */
+.button[aria-busy='true'] {
+  cursor: progress;
+  opacity: 1;
+}
+
+/* Sans libellé d'attente, l'anneau prend la place du texte : la largeur ne bouge pas. */
+.button[data-loading='overlay'] .content {
+  opacity: 0;
+}
+
+.button[data-loading='overlay'] .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
 }
 
 .primary {
@@ -117,7 +136,19 @@
   border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent);
   border-top-color: currentColor;
   border-radius: 50%;
-  animation: buttonSpinner var(--at-duree-rotation) linear infinite;
+  animation:
+    buttonSpinnerIn var(--at-duree-apparition) ease-out both,
+    buttonSpinner var(--at-duree-rotation) linear infinite;
+}
+
+@keyframes buttonSpinnerIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes buttonSpinner {

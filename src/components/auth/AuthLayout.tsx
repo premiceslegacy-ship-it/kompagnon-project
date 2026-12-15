@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { APP_NAME } from '@/lib/brand'
 import { LEGAL_PATHS } from '@/lib/legal'
+import { LinkPending } from '@/components/ui/Pending'
 import styles from './Auth.module.css'
 
 type AuthLayoutProps = {
@@ -39,6 +40,7 @@ export function AuthLayout({
           <Link href={backHref} className={styles.back}>
             <ChevronLeft size={20} aria-hidden="true" />
             {backLabel}
+            <LinkPending quiet />
           </Link>
         ) : onBack ? (
           <button type="button" className={styles.back} onClick={onBack}>

@@ -23,6 +23,7 @@ export default function SignupForm() {
     <form method="post" onSubmit={submit} className={styles.form}>
       <input type="hidden" name="intent" value={searchParams.get('intent') === 'trial' ? 'trial' : 'none'} />
       <input type="hidden" name="preferred_tier" value={searchParams.get('preferred') === 'expert' ? 'expert' : 'pro'} />
+      <input type="hidden" name="next" value={searchParams.get('next') ?? ''} />
       <input type="hidden" name="signup_source" value={searchParams.get('source') ?? 'app'} />
       <input type="hidden" name="utm_source" value={searchParams.get('utm_source') ?? ''} />
       <input type="hidden" name="utm_medium" value={searchParams.get('utm_medium') ?? ''} />

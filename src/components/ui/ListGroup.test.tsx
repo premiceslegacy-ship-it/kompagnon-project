@@ -19,6 +19,22 @@ describe('ListGroup and rows', () => {
     expect(screen.getByRole('listitem')).toBeTruthy()
   })
 
+  it('ignores a second submit while a row action is pending', async () => {
+    const user = userEvent.setup()
+    const send = vi.fn()
+    const row = (pending: boolean) => <form onSubmit={e => { e.preventDefault(); send() }}>
+      <ListGroup><ListRow type="submit" title="Envoyer" pending={pending} onClick={() => {}} /></ListGroup>
+    </form>
+    const view = render(row(true))
+    const button = screen.getByRole('button', { name: 'Envoyer' })
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    await user.click(button)
+    expect(send).not.toHaveBeenCalled()
+    view.rerender(row(false))
+    await user.click(button)
+    expect(send).toHaveBeenCalledOnce()
+  })
+
   it('exposes navigation as a native link and keeps a side action separate', async () => {
     const user = userEvent.setup()
     const action = vi.fn()

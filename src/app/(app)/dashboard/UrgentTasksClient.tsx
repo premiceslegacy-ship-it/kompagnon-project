@@ -118,6 +118,9 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
   const [hud, setHud] = useState<string | null>(null)
   const [reminderTarget, setReminderTarget] = useState<{ type: 'invoice' | 'quote'; id: string; itemId: string } | null>(null)
   const [, startTransition] = useTransition()
+  const [navTarget, setNavTarget] = useState<string | null>(null)
+  const [navigating, startNavigation] = useTransition()
+  const navPending = (key: string) => navigating && navTarget === key
 
   const actionItems = items.filter(i => !SENT_TYPES.has(i.type))
   const sentItems = items.filter(i => SENT_TYPES.has(i.type))
@@ -136,9 +139,12 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
     setSelected(null)
   }
 
-  function go(href: string) {
-    setSelected(null)
-    router.push(href)
+  /** La feuille reste ouverte et la ligne touchée attend la page : l'attente réelle reste visible. */
+  function go(href: string, key: string = href) {
+    setNavTarget(key)
+    startNavigation(() => {
+      router.push(href)
+    })
   }
 
   function mark(kind: 'paid' | 'accepted', item: UrgentItem) {
@@ -178,23 +184,23 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
       rows.push(<ListRow key="remind" title="Préparer la relance" description="Message rédigé par Sarah, modifiable avant l'envoi" leading={<Mail size={20} aria-hidden="true" />} onClick={() => remind(item)} />)
     }
     if (item.type === 'overdue_invoice' || item.type === 'invoice_to_follow_up') {
-      rows.push(<ListRow key="paid" title="Marquer comme payée" leading={<Check size={20} aria-hidden="true" />} disabled={loading !== null} onClick={() => mark('paid', item)} />)
+      rows.push(<ListRow key="paid" title="Marquer comme payée" leading={<Check size={20} aria-hidden="true" />} disabled={loading === 'accepted'} pending={loading === 'paid'} onClick={() => mark('paid', item)} />)
     }
     if (item.type === 'pending_quote') {
-      rows.push(<ListRow key="accepted" title="Marquer comme accepté" leading={<Check size={20} aria-hidden="true" />} disabled={loading !== null} onClick={() => mark('accepted', item)} />)
+      rows.push(<ListRow key="accepted" title="Marquer comme accepté" leading={<Check size={20} aria-hidden="true" />} disabled={loading === 'paid'} pending={loading === 'accepted'} onClick={() => mark('accepted', item)} />)
     }
     if (item.type === 'pending_recurring' && item.invoiceId) {
-      rows.push(<ListRow key="send" title="Vérifier puis envoyer" leading={<Send size={20} aria-hidden="true" />} onClick={() => go(invoiceHref(item))} />)
-      rows.push(<ListRow key="edit" title="Modifier le brouillon" leading={<Pencil size={20} aria-hidden="true" />} onClick={() => go(invoiceHref(item))} />)
+      rows.push(<ListRow key="send" title="Vérifier puis envoyer" leading={<Send size={20} aria-hidden="true" />} pending={navPending('send')} onClick={() => go(invoiceHref(item), 'send')} />)
+      rows.push(<ListRow key="edit" title="Modifier le brouillon" leading={<Pencil size={20} aria-hidden="true" />} pending={navPending('edit')} onClick={() => go(invoiceHref(item), 'edit')} />)
     }
     if ((item.type === 'balance_due' || item.type === 'installment_due') && item.invoiceId) {
-      rows.push(<ListRow key="invoice" title="Voir la facture" leading={<FileText size={20} aria-hidden="true" />} onClick={() => go(invoiceHref(item))} />)
+      rows.push(<ListRow key="invoice" title="Voir la facture" leading={<FileText size={20} aria-hidden="true" />} pending={navPending('invoice')} onClick={() => go(invoiceHref(item), 'invoice')} />)
     }
     if (CHANTIER_TYPES.has(item.type) && item.chantierId) {
-      rows.push(<ListRow key="chantier" title="Ouvrir le chantier" leading={<HardHat size={20} aria-hidden="true" />} onClick={() => go(`/chantiers/${item.chantierId}`)} />)
+      rows.push(<ListRow key="chantier" title="Ouvrir le chantier" leading={<HardHat size={20} aria-hidden="true" />} pending={navPending('chantier')} onClick={() => go(`/chantiers/${item.chantierId}`, 'chantier')} />)
     }
     if (item.type === 'new_request') {
-      rows.push(<ListRow key="request" title="Voir la demande" leading={<Inbox size={20} aria-hidden="true" />} onClick={() => go('/requests')} />)
+      rows.push(<ListRow key="request" title="Voir la demande" leading={<Inbox size={20} aria-hidden="true" />} pending={navPending('request')} onClick={() => go('/requests', 'request')} />)
     }
     return rows
   }
@@ -209,7 +215,7 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
             {canCreateQuote || model.canUseAssistant ? (
               <div className={styles.emptyActions}>
                 {canCreateQuote ? (
-                  <Button type="button" size="md" onClick={() => go('/finances/quote-editor?returnTo=%2Fdashboard')}>Faire un devis</Button>
+                  <Button type="button" size="md" loading={navPending('quote')} onClick={() => go('/finances/quote-editor?returnTo=%2Fdashboard', 'quote')}>Faire un devis</Button>
                 ) : null}
                 {model.canUseAssistant ? (
                   <Button type="button" size="md" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent('sarah-open'))}>Le dicter à Sarah</Button>

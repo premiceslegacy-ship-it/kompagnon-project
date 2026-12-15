@@ -12,6 +12,9 @@ BEGIN
   INSERT INTO public.organizations (id, name, slug, email, sector)
   VALUES (v_org_id, 'Resend claim smoke', 'resend-claim-' || v_org_id::TEXT,
           'resend-' || v_org_id::TEXT || '@example.invalid', 'construction');
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org_id);
   INSERT INTO public.invoices (
     id, organization_id, number, status, total_ht, total_tva, total_ttc, total_paid
   ) VALUES (

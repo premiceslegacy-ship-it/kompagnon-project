@@ -77,6 +77,7 @@ export type QuoteDocumentSection = {
 }
 
 export type QuoteDocumentRecord = {
+  draft?: boolean
   id: string
   number: string | null
   title: string | null

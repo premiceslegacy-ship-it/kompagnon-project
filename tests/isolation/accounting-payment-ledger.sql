@@ -24,6 +24,9 @@ BEGIN
   VALUES
     (v_org, 'Accounting ledger owner', 'ledger-' || v_org, 'ledger-owner@atelier.test', 'construction', true),
     (v_foreign_org, 'Accounting foreign tenant', 'ledger-foreign-' || v_foreign_org, 'ledger-foreign@atelier.test', 'construction', true);
+  UPDATE public.organizations SET forme_juridique = 'EI', siret = '73282932000074', vat_number = 'FR44732829320',
+    address_line1 = coalesce(address_line1, '1 rue du Test'), city = 'Paris', postal_code = '75001'
+    WHERE id IN (v_org, v_foreign_org);
   INSERT INTO public.clients (id, organization_id, type, company_name, email)
   VALUES
     (v_client, v_org, 'company', 'Ledger buyer', 'ledger-buyer@atelier.test'),

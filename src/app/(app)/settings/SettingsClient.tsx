@@ -127,6 +127,11 @@ export default function SettingsClient(props: SettingsProps) {
                   })}
                 </ListGroup>
               ))}
+              {access.isOwner && props.subscriptionBillingModel === 'setup' && props.subscriptionAccessStatus === 'active' && (
+                <ListGroup title="Atelier clé en main">
+                  <ListRow href="/cle-en-main/reprise" title="Reprendre mes fichiers" description="Clients, anciens devis, tarifs" />
+                </ListGroup>
+              )}
               <ListGroup description="Certains réglages dépendent de votre rôle.">
                 <li className={styles.destructiveRow}><button type="button" onClick={() => void signOut()}>Se déconnecter</button></li>
               </ListGroup>

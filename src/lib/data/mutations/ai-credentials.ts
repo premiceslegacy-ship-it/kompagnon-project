@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
 import { hasPermission } from '@/lib/data/queries/membership'
+import { getSetupOwner } from '@/lib/setup/access'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   setOrganizationOpenRouterKey,
@@ -12,21 +13,26 @@ import {
 export type AICredentialsState = {
   aiBillingMode: 'orsayn_shared' | 'client_owned'
   hasOwnKey: boolean
+  canConnectWithOAuth: boolean
 }
 
 export async function getAICredentialsState(): Promise<AICredentialsState> {
   const organizationId = await getCurrentOrganizationId()
-  if (!organizationId) return { aiBillingMode: 'orsayn_shared', hasOwnKey: false }
+  if (!organizationId) return { aiBillingMode: 'orsayn_shared', hasOwnKey: false, canConnectWithOAuth: false }
 
   const admin = createAdminClient()
-  const [{ data: modules }, { data: credentials }] = await Promise.all([
-    admin.from('organization_modules').select('ai_billing_mode').eq('organization_id', organizationId).maybeSingle(),
-    admin.from('organization_ai_credentials').select('organization_id').eq('organization_id', organizationId).maybeSingle(),
+  const [setupOwner, [modulesResult, credentialsResult]] = await Promise.all([
+    getSetupOwner(),
+    Promise.all([
+      admin.from('organization_modules').select('ai_billing_mode').eq('organization_id', organizationId).maybeSingle(),
+      admin.from('organization_ai_credentials').select('organization_id').eq('organization_id', organizationId).maybeSingle(),
+    ]),
   ])
 
   return {
-    aiBillingMode: modules?.ai_billing_mode === 'client_owned' ? 'client_owned' : 'orsayn_shared',
-    hasOwnKey: !!credentials,
+    aiBillingMode: modulesResult.data?.ai_billing_mode === 'client_owned' ? 'client_owned' : 'orsayn_shared',
+    hasOwnKey: !!credentialsResult.data,
+    canConnectWithOAuth: setupOwner?.organizationId === organizationId,
   }
 }
 
@@ -43,7 +49,7 @@ export async function saveOpenRouterKey(formData: FormData): Promise<{ error: st
 
   const key = String(formData.get('openrouterKey') ?? '').trim()
   if (!key.startsWith('sk-or-')) {
-    return { error: 'Clé OpenRouter invalide (doit commencer par sk-or-).' }
+    return { error: 'Cette clé ne semble pas valide. Vérifiez qu’elle vient bien d’OpenRouter.' }
   }
 
   try {

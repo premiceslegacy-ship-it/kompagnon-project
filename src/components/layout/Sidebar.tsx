@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useNavigationAccess } from './NavigationAccess'
 import { NavigationCommands } from './NavigationCommands'
 import { NavigationIcon } from './NavigationIcon'
+import { LinkPending } from '@/components/ui/Pending'
 import { activeNavigationPlace, navigationPathMatches } from './navigation'
 import styles from './Sidebar.module.css'
 
@@ -38,6 +39,7 @@ export function Sidebar() {
               >
                 <span className={styles.icon}><NavigationIcon name={entry.icon} size={20} /></span>
                 <span className={styles.label}>{entry.label}</span>
+                <LinkPending className={styles.pending} />
               </Link>
             )
           })}
@@ -50,6 +52,7 @@ export function Sidebar() {
               aria-current={pathname === company.href ? 'page' : undefined}
             >
               <span className={styles.label}>{company.label}</span>
+              <LinkPending className={styles.pending} />
             </Link>
             <div className={styles.companyGroups}>
               {model.companyGroups.map((group) => (
@@ -65,6 +68,7 @@ export function Sidebar() {
                       >
                         <span className={styles.icon}><NavigationIcon name={entry.icon} size={20} /></span>
                         <span className={styles.label}>{entry.label}</span>
+                        <LinkPending className={styles.pending} />
                       </Link>
                     )
                   })}
