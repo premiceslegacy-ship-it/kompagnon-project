@@ -8,10 +8,10 @@ import { hasSetupOperatorRelay, postSetupOperator } from '@/lib/operator-setup-r
 
 export const dynamic = 'force-dynamic'
 
-function redirectTo(path: string, appOrigin: string) {
-  const response = NextResponse.redirect(new URL(path, appOrigin), 303)
-  response.headers.set('Cache-Control', 'no-store')
-  return response
+// Chrome applies form-action to cross-origin 303s too. Return the validated
+// destination to the app instead of relaxing the site's form policy.
+function destination(url: string) {
+  return NextResponse.json({ url }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 function jsonError(status: number) {
@@ -57,12 +57,6 @@ function validCheckoutUrl(value: unknown): value is string {
   }
 }
 
-function externalRedirect(url: string) {
-  const response = NextResponse.redirect(url, 303)
-  response.headers.set('Cache-Control', 'no-store')
-  return response
-}
-
 export async function POST(request: NextRequest) {
   const appOrigin = getSetupAppOrigin()
   if (!appOrigin) return jsonError(503)
@@ -72,24 +66,24 @@ export async function POST(request: NextRequest) {
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return redirectTo('/login?next=%2Fcle-en-main%2Fcommande&source=atelier-setup', appOrigin)
+  if (!user) return destination('/login?next=%2Fcle-en-main%2Fcommande&source=atelier-setup')
   if (!user.email || !user.email_confirmed_at) {
-    return redirectTo(`/verify-email?email=${encodeURIComponent(user.email ?? '')}&next=%2Fcle-en-main%2Fcommande`, appOrigin)
+    return destination(`/verify-email?email=${encodeURIComponent(user.email ?? '')}&next=%2Fcle-en-main%2Fcommande`)
   }
 
   const owner = await lookupSingleVerifiedSetupOwner(user.id)
   if (owner.error) {
     const state = owner.error === 'unavailable' ? 'temporary-error' : owner.error === 'ambiguous' ? 'owner-ambiguous' : 'owner-required'
-    return redirectTo(`/cle-en-main/commande?state=${state}`, appOrigin)
+    return destination(`/cle-en-main/commande?state=${state}`)
   }
-  if (await hasLocalSetupEntitlement(owner.organizationId)) return redirectTo('/cle-en-main/demarrer', appOrigin)
+  if (await hasLocalSetupEntitlement(owner.organizationId)) return destination('/cle-en-main/demarrer')
 
   const [byAccount, byIp] = await Promise.all([
     checkRateLimit({ scope: 'auth:setup-checkout-account', identifier: user.id, limit: 3, windowSeconds: 15 * 60 }),
     checkRateLimit({ scope: 'auth:setup-checkout-ip', identifier: getClientIp(request.headers), limit: 12, windowSeconds: 60 * 60 }),
   ])
-  if (!byAccount.allowed || !byIp.allowed) return redirectTo('/cle-en-main/commande?state=rate-limited', appOrigin)
-  if (!hasSetupOperatorRelay()) return redirectTo('/cle-en-main/commande?state=unavailable', appOrigin)
+  if (!byAccount.allowed || !byIp.allowed) return destination('/cle-en-main/commande?state=rate-limited')
+  if (!hasSetupOperatorRelay()) return destination('/cle-en-main/commande?state=unavailable')
 
   const relay = await postSetupOperator<{ outcome?: unknown; url?: unknown }>(
     '/api/operator/stripe/setup-checkout-session',
@@ -100,31 +94,31 @@ export async function POST(request: NextRequest) {
       app_url: appOrigin,
     },
   )
-  if (!relay.ok) return redirectTo('/cle-en-main/commande?state=temporary-error', appOrigin)
+  if (!relay.ok) return destination('/cle-en-main/commande?state=temporary-error')
   switch (relay.value.outcome) {
     case 'checkout':
       return validCheckoutUrl(relay.value.url)
-        ? externalRedirect(relay.value.url)
-        : redirectTo('/cle-en-main/commande?state=temporary-error', appOrigin)
+        ? destination(relay.value.url)
+        : destination('/cle-en-main/commande?state=temporary-error')
     case 'active':
       return await hasLocalSetupEntitlement(owner.organizationId)
-        ? redirectTo('/cle-en-main/demarrer', appOrigin)
-        : redirectTo('/cle-en-main/acces?state=activating', appOrigin)
+        ? destination('/cle-en-main/demarrer')
+        : destination('/cle-en-main/acces?state=activating')
     case 'activating':
-      return redirectTo('/cle-en-main/acces?state=activating', appOrigin)
+      return destination('/cle-en-main/acces?state=activating')
     case 'pending':
-      return redirectTo('/cle-en-main/acces?state=pending', appOrigin)
+      return destination('/cle-en-main/acces?state=pending')
     case 'expired':
-      return redirectTo('/cle-en-main/acces?state=expired', appOrigin)
+      return destination('/cle-en-main/acces?state=expired')
     case 'account-mismatch':
-      return redirectTo('/cle-en-main/commande?state=account-mismatch', appOrigin)
+      return destination('/cle-en-main/commande?state=account-mismatch')
     case 'incompatible':
-      return redirectTo('/cle-en-main/commande?state=incompatible', appOrigin)
+      return destination('/cle-en-main/commande?state=incompatible')
     case 'review':
-      return redirectTo('/cle-en-main/commande?state=review', appOrigin)
+      return destination('/cle-en-main/commande?state=review')
     case 'unavailable':
-      return redirectTo('/cle-en-main/commande?state=unavailable', appOrigin)
+      return destination('/cle-en-main/commande?state=unavailable')
     default:
-      return redirectTo('/cle-en-main/commande?state=temporary-error', appOrigin)
+      return destination('/cle-en-main/commande?state=temporary-error')
   }
 }

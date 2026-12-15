@@ -1,22 +1,41 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AuthSubmit } from '@/components/auth/AuthParts'
+import { AuthError, AuthSubmit } from '@/components/auth/AuthParts'
 
 export function CheckoutForm() {
   const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     const restore = () => setPending(false)
     window.addEventListener('pageshow', restore)
     return () => window.removeEventListener('pageshow', restore)
   }, [])
 
+  async function openCheckout() {
+    if (pending) return
+    setPending(true)
+    setFailed(false)
+    try {
+      const response = await fetch('/api/stripe/setup-checkout-session', {
+        method: 'POST', body: new URLSearchParams(), redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!response.ok) throw new Error('Checkout unavailable')
+      const { url } = await response.json()
+      window.location.assign(url)
+    } catch {
+      setPending(false)
+      setFailed(true)
+    }
+  }
+
   return (
-    <form method="post" action="/api/stripe/setup-checkout-session" onSubmit={event => {
-      if (pending) event.preventDefault()
-      else setPending(true)
-    }}>
-      <AuthSubmit pending={pending} pendingLabel="Ouverture du paiement…">Continuer vers le paiement</AuthSubmit>
-    </form>
+    <>
+      {failed && <AuthError>Impossible d’ouvrir le paiement. Vérifiez votre connexion et réessayez.</AuthError>}
+      <AuthSubmit onClick={openCheckout} pending={pending} pendingLabel="Ouverture du paiement…">
+        Continuer vers le paiement
+      </AuthSubmit>
+    </>
   )
 }

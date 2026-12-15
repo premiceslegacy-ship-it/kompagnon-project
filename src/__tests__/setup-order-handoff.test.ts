@@ -22,6 +22,9 @@ describe('passage app signée → cockpit → caisse unique',()=>{
    default:throw Error('unexpected request')
   }})
   const res=await checkout(relay({...identity,account_email:'artisan@example.test'}));expect(await res.json()).toEqual({outcome:'checkout',url:'https://checkout.stripe.com/c/pay/fixture'});expect(queue).toEqual(['price_setup','reserve_stripe_setup_order','operator_setup_orders','sessions','attach_stripe_setup_checkout']);expect(session?.get('mode')).toBe('payment');expect(session?.get('line_items[0][price]')).toBe('price_setup');expect(session?.get('success_url')).toBe(identity.app_url+'/cle-en-main/acces?checkout=success');expect(session?.get('metadata[organization_id]')).toBe(identity.organization_id)
+  expect(session?.get('invoice_creation[invoice_data][metadata][setup_order_id]')).toBe(order.id)
+  expect(session?.get('invoice_creation[invoice_data][metadata][offer_key]')).toBe(order.offer_key)
+  expect(session?.get('adaptive_pricing[enabled]')).toBe('false')
  });
  it('ne crée pas de session si le prix Stripe vaut encore 3000 euros',async()=>{const f=vi.fn(async()=>Response.json({id:'price_setup',active:true,currency:'eur',unit_amount:300000,type:'one_time',recurring:null,tax_behavior:'exclusive',livemode:false}));vi.stubGlobal('fetch',f);expect((await checkout(relay({...identity,account_email:'artisan@example.test'}))).status).toBe(503);expect(f).toHaveBeenCalledTimes(1)});
  it('ne donne aucun accès sans commande au moment de la récupération',async()=>{const f=vi.fn(async()=>Response.json([]));vi.stubGlobal('fetch',f);expect(await (await claim(relay(identity))).json()).toEqual({outcome:'not-found'});expect(f).toHaveBeenCalledTimes(1)})

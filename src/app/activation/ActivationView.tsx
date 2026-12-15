@@ -2,8 +2,10 @@
 // Activation : essai, formules et mise en place (voir page.tsx pour les droits d'accès).
 
 import { Check, CheckCircle2 } from 'lucide-react'
+import Link from 'next/link'
+import { LinkPending } from '@/components/ui/Pending'
 import { AuthLayout } from '@/components/auth/AuthLayout'
-import { AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
+import { AuthCenter, AuthLink, AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
 import {
   PLAN_COPY, PLAN_ORDER, SETUP_COPY, formatEuros, setupComparison, planAction, planBadge, planCtaLabel, planFootnote,
   type ActivationMood, type Tier,
@@ -178,9 +180,16 @@ function SetupCard({ amount, whatsappUrl }: { amount: number; whatsappUrl: strin
           </li>
         ))}
       </ul>
-      <a href={whatsappUrl ?? 'mailto:contact@orsayn.fr'} target={whatsappUrl ? '_blank' : undefined} rel={whatsappUrl ? 'noreferrer' : undefined} className={styles.whatsapp}>
+      <Link className={styles.checkout} href="/cle-en-main/commande">
         {SETUP_COPY.cta}
-      </a>
+        <LinkPending />
+      </Link>
+      <p className={styles.planFoot}>Rien n’est payé à cette étape.</p>
+      <AuthCenter>
+        <AuthLink href={whatsappUrl ?? 'mailto:contact@orsayn.fr'} quiet>
+          {whatsappUrl ? 'Une question ? Écrire sur WhatsApp' : 'Une question ? Écrire par e-mail'}
+        </AuthLink>
+      </AuthCenter>
       <p className={styles.planFoot}>{SETUP_COPY.footnote}</p>
     </section>
   )

@@ -117,6 +117,16 @@ describe('Stripe setup webhook proof', () => {
     })))
   })
 
+  it.each(['invoice.paid', 'invoice.payment_failed'])('ne traite pas la facture unique %s comme un abonnement', async type => {
+    const response = await send(type, {
+      id: 'in_setup', object: 'invoice', subscription: null,
+      metadata: { setup_order_id: ORDER_ID, offer_key: ORDER.offer_key },
+    })
+    expect(response.status).toBe(200)
+    expect(h.rpc).not.toHaveBeenCalled()
+    expect(h.sync).not.toHaveBeenCalled()
+  })
+
   it('activates only after Stripe confirms the exact paid setup proof, then syncs the app entitlement', async () => {
     const response = await send('checkout.session.completed', stripeSession())
     expect(response.status).toBe(200)

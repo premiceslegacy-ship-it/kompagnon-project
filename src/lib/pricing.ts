@@ -2,7 +2,7 @@ export const ATELIER_PRICING = {
   setup: {
     id: 'setup',
     label: 'Installation accompagnée',
-    amountEur: 3000,
+    amountEur: 2500,
     cadence: 'forfait unique',
   },
   pro: {

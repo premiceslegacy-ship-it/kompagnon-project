@@ -132,6 +132,7 @@ export async function createSetupStripeCheckoutSession(
 ): Promise<{ id: string; url: string } | null> {
   const params = new URLSearchParams({
     mode: 'payment',
+    'adaptive_pricing[enabled]': 'false',
     'line_items[0][price]': order.price_id,
     'line_items[0][quantity]': '1',
     billing_address_collection: 'required',
@@ -140,6 +141,8 @@ export async function createSetupStripeCheckoutSession(
     'consent_collection[terms_of_service]': 'required',
     customer_creation: 'always',
     'invoice_creation[enabled]': 'true',
+    'invoice_creation[invoice_data][metadata][setup_order_id]': order.id,
+    'invoice_creation[invoice_data][metadata][offer_key]': order.offer_key,
     client_reference_id: order.id,
     success_url: `${config.appOrigin}/cle-en-main/acces?checkout=success`,
     cancel_url: `${config.appOrigin}/cle-en-main/commande?checkout=cancelled`,

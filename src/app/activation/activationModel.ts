@@ -105,7 +105,7 @@ export const SETUP_COPY = {
     '14 jours de support prioritaire',
   ],
   footnote: 'La consommation IA se règle directement auprès du fournisseur d’IA, selon votre usage, en plus de la mise en place.',
-  cta: 'Demander la mise en place',
+  cta: 'Voir le récapitulatif',
 } as const
 
 export const SETUP_COMPARISON_MONTHS = 36

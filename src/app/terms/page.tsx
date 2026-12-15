@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { LegalPageShell, LegalSection } from '@/components/legal/LegalPageShell'
 import { PLATFORM_MODEL } from '@/lib/legal'
+import { ATELIER_PRICING } from '@/lib/pricing'
 
 export const metadata: Metadata = {
   title: 'Conditions générales - ATELIER',
@@ -13,7 +14,7 @@ export default function TermsPage() {
       eyebrow="Conditions générales"
       title="CGV et conditions d'utilisation"
       description="Ces conditions régissent la fourniture d'ATELIER comme logiciel métier B2B. Elles valent conditions générales de vente au sens de l'article L.441-1 du Code de commerce."
-      updatedAt="31 octobre 2026"
+      updatedAt="15 décembre 2026"
     >
       <LegalSection title="Objet du service">
         <p className="text-sous-titre leading-[23px] text-encre-2">
@@ -26,9 +27,9 @@ export default function TermsPage() {
 
       <LegalSection title="Deux modalités commerciales">
         <p className="text-sous-titre leading-[23px] text-encre-2">
-          L&apos;offre « On s&apos;occupe de tout » comprend une organisation isolée sur la plateforme
+          L&apos;offre « Atelier clé en main » comprend une organisation isolée sur la plateforme
           partagée Atelier, la configuration métier, la reprise du catalogue, la formation et
-          30 jours d&apos;accompagnement, pour un prix de 3 000 € HT payable à la commande.
+          30 jours d&apos;accompagnement, pour un prix de {ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € HT payable à la commande.
           Elle donne accès au service sans abonnement mensuel Atelier, selon le périmètre convenu au devis.
         </p>
         <p className="text-sous-titre leading-[23px] text-encre-2">

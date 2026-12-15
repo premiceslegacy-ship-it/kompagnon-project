@@ -3,6 +3,7 @@ import { CheckoutForm } from './CheckoutForm'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { AuthFine, AuthLink, AuthNotice, AuthSection, AuthSubmit } from '@/components/auth/AuthParts'
 import { createClient } from '@/lib/supabase/server'
+import { ATELIER_PRICING } from '@/lib/pricing'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
 import { hasSetupOperatorRelay } from '@/lib/operator-setup-relay'
@@ -89,7 +90,7 @@ export default async function SetupOrderPage({
     <AuthLayout title="Finaliser votre commande" subtitle="Vérifiez avant de payer.">
       {state && <AuthNotice tone={state.tone}><strong>{state.title}</strong><br />{state.message}</AuthNotice>}
       <AuthSection title="Atelier clé en main">
-        <p><strong>2 500 € HT</strong></p>
+        <p><strong>{ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR')} € HT</strong></p>
         <AuthFine>Paiement unique.</AuthFine>
         <AuthFine>TVA calculée au paiement, selon votre adresse et votre numéro de TVA.</AuthFine>
       </AuthSection>

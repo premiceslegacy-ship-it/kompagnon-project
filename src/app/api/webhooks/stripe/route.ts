@@ -13,7 +13,7 @@ import { isSellableTier, type AccessStatus, type EntitlementSyncPayload } from '
 import { sendAuthEmail } from '@/lib/email'
 import { buildAtelierNotificationEmail, buildAtelierSubscriptionEmail, type AtelierSubscriptionEmailKind } from '@/lib/email/commercial'
 import { ATELIER_PRICING } from '@/lib/pricing'
-import { getSetupStripeCredentials, retrieveSetupStripePriceById, retrieveSetupStripeSession, sha256Hex, validateSetupStripePayment, type StripeSetupOrder } from '@/lib/stripe-setup'
+import { getSetupStripeCredentials, retrieveSetupStripeSession, sha256Hex, STRIPE_SETUP_OFFER_KEY, validateSetupStripePayment, type StripeSetupOrder } from '@/lib/stripe-setup'
 import { syncActiveStripeSetupToApp } from '@/lib/operator/setup-stripe'
 
 export const dynamic = 'force-dynamic'
@@ -35,18 +35,16 @@ function tierFromPriceId(priceId: string | null | undefined): SubscriptionTier |
 
 async function verifyStripeSignature(body: string, header: string | null, secret: string): Promise<boolean> {
   if (!header) return false
-  const values = header.split(',').reduce<Record<string, string[]>>((acc, part) => {
-    const [key, value] = part.split('=')
-    if (key && value) (acc[key] ||= []).push(value)
-    return acc
-  }, {})
-  const timestamp = values.t?.[0]
-  if (!timestamp || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false
+  const parts = header.split(',').map(part => part.trim())
+  const timestamps = parts.filter(part => part.startsWith('t='))
+  if (timestamps.length !== 1) return false
+  const timestamp = timestamps[0].slice(2)
+  if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false
   const encoder = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const bytes = await crypto.subtle.sign('HMAC', key, encoder.encode(`${timestamp}.${body}`))
   const computed = Array.from(new Uint8Array(bytes)).map((value) => value.toString(16).padStart(2, '0')).join('')
-  return values.v1?.some((candidate) => constantTimeEqual(computed, candidate)) ?? false
+  return parts.some(part => part.startsWith('v1=') && constantTimeEqual(computed, part.slice(3)))
 }
 
 function metadataOf(object: StripeObject): Record<string, string> {
@@ -565,9 +563,19 @@ export async function POST(req: NextRequest) {
 
   let event: { id: string; type: string; data: { object: StripeObject } }
   try { event = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
-  if (typeof event.id !== 'string' || !event.id || typeof event.type !== 'string' || !event.type
+  if (!event || typeof event.id !== 'string' || !event.id || typeof event.type !== 'string' || !event.type
     || !event.data?.object || typeof event.data.object !== 'object' || Array.isArray(event.data.object)) {
     return NextResponse.json({ error: 'Invalid event' }, { status: 400 })
+  }
+  // Checkout also issues an invoice. Only the verified session grants setup access;
+  // its invoice is neither a subscription renewal nor an orphan payment.
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+    const invoice = event.data.object
+    const metadata = metadataOf(invoice)
+    if (invoice.object === 'invoice' && !subscriptionIdOf(invoice)
+      && metadata.offer_key === STRIPE_SETUP_OFFER_KEY && UUID_PATTERN.test(metadata.setup_order_id)) {
+      return NextResponse.json({ received: true })
+    }
   }
   try {
     const setupResponse = await handleSetupStripeEvent(event, rawBody)
