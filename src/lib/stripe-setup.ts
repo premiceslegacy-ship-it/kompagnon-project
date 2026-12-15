@@ -139,6 +139,7 @@ export async function createSetupStripeCheckoutSession(
     'automatic_tax[enabled]': 'false',
     'tax_id_collection[enabled]': 'true',
     'consent_collection[terms_of_service]': 'required',
+    'custom_text[terms_of_service_acceptance][message]': 'J’accepte les [conditions de vente d’Atelier](https://www.atelier-btp.fr/cgv).',
     customer_creation: 'always',
     'invoice_creation[enabled]': 'true',
     'invoice_creation[invoice_data][footer]': 'TVA non applicable, article 293 B du CGI.',

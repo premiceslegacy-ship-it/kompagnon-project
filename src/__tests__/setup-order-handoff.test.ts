@@ -32,6 +32,7 @@ describe('passage app signée → cockpit → caisse unique',()=>{
   expect(session?.get('automatic_tax[enabled]')).toBe('false')
   expect(session?.get('invoice_creation[invoice_data][footer]')).toContain('TVA non applicable, article 293 B du CGI')
   expect(session?.get('consent_collection[terms_of_service]')).toBe('required')
+  expect(session?.get('custom_text[terms_of_service_acceptance][message]')).toContain('](https://www.atelier-btp.fr/cgv)')
   expect(session?.get('invoice_creation[invoice_data][metadata][offer_key]')).toBe(order.offer_key)
   expect(session?.get('adaptive_pricing[enabled]')).toBe('false')
  });
