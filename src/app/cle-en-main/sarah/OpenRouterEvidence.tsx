@@ -5,11 +5,11 @@ export default function OpenRouterEvidence() {
   return (
     <div className={styles.evidence}>
       <figure>
-        <p className={styles.captureSource}>Site d’OpenRouter</p>
+        <p className={styles.captureSource}>Connexion</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameSignIn}`}>
           <Image
             src="/guide/sarah/openrouter-signin.png"
-            alt="Capture recadrée de la page de connexion publique OpenRouter, avec le champ e-mail vide et le bouton Continue."
+            alt="Écran de connexion du partenaire, avec le champ e-mail et le bouton Continue."
             fill
             sizes="(max-width: 720px) 100vw, 720px"
           />
@@ -27,20 +27,20 @@ export default function OpenRouterEvidence() {
           </svg>
         </div>
         <figcaption className={styles.caption}>
-          <p>Page de connexion OpenRouter. Vous saisissez vos identifiants sur OpenRouter, jamais dans Atelier.</p>
+          <p>Saisissez vos identifiants sur le site partenaire, jamais dans Atelier.</p>
           <div className={styles.captionLinks}>
             <a href="/guide/sarah/openrouter-signin.png" target="_blank" rel="noreferrer">Agrandir la capture</a>
-            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Ouvrir vos clés OpenRouter</a>
+            <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Ouvrir mes clés</a>
           </div>
         </figcaption>
       </figure>
 
       <figure>
-        <p className={styles.captureSource}>Documentation OpenRouter : exemple</p>
+        <p className={styles.captureSource}>Autorisation</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameConsent}`}>
           <Image
             src="/guide/sarah/openrouter-authorize-example.png"
-            alt="Capture officielle de la documentation OpenRouter montrant l’écran Authorization Request, un plafond de crédit et les boutons Authorize et Deny. L’adresse et le montant appartiennent à l’exemple documentaire."
+            alt="Exemple de demande d’autorisation avec un plafond et les boutons Authorize et Deny."
             fill
             sizes="(max-width: 720px) 100vw, 720px"
           />
@@ -63,20 +63,20 @@ export default function OpenRouterEvidence() {
           </svg>
         </div>
         <figcaption className={styles.caption}>
-          <p>Demande d’autorisation, tirée de la documentation OpenRouter. L’adresse et le montant « 10 » sont des exemples. Chez vous, vérifiez que l’adresse affichée correspond à votre Atelier et choisissez votre plafond avant d’autoriser.</p>
+          <p>L’adresse et le montant affichés sont des exemples. Vérifiez votre adresse Atelier et choisissez votre plafond.</p>
           <div className={styles.captionLinks}>
             <a href="/guide/sarah/openrouter-authorize-example.png" target="_blank" rel="noreferrer">Agrandir la capture</a>
-            <a href="https://openrouter.ai/docs/guides/overview/auth/oauth" target="_blank" rel="noreferrer">Documentation OpenRouter — autorisation</a>
+            <a href="https://openrouter.ai/docs/guides/overview/auth/oauth" target="_blank" rel="noreferrer">Comprendre l’autorisation</a>
           </div>
         </figcaption>
       </figure>
 
       <figure>
-        <p className={styles.captureSource}>Documentation OpenRouter : limites</p>
+        <p className={styles.captureSource}>Plafond de dépenses</p>
         <div className={`${styles.captureFrame} ${styles.captureFrameWarning}`}>
           <Image
             src="/guide/sarah/openrouter-key-limits-warning.png"
-            alt="Capture authentique de l’avertissement OpenRouter qui recommande un plafond pour chaque clé et rappelle que les recharges automatiques peuvent aussi être dépensées."
+            alt="Avertissement sur la dépense du solde disponible, recharges automatiques comprises."
             fill
             sizes="(max-width: 720px) 100vw, 720px"
           />
@@ -89,10 +89,10 @@ export default function OpenRouterEvidence() {
           </svg>
         </div>
         <figcaption className={styles.caption}>
-          <p>Avertissement d’OpenRouter : sans plafond, tout votre solde peut être dépensé, recharges automatiques comprises.</p>
+          <p>Sans plafond, vous pouvez dépenser tout votre solde, recharges automatiques comprises.</p>
           <div className={styles.captionLinks}>
             <a href="/guide/sarah/openrouter-key-limits-warning.png" target="_blank" rel="noreferrer">Agrandir la capture</a>
-            <a href="https://openrouter.ai/docs/api_reference/authentication" target="_blank" rel="noreferrer">Source OpenRouter — limites des clés</a>
+            <a href="https://openrouter.ai/docs/api_reference/authentication" target="_blank" rel="noreferrer">Comprendre les limites</a>
           </div>
         </figcaption>
       </figure>
@@ -128,7 +128,7 @@ export default function OpenRouterEvidence() {
       </figure>
 
       <p className={styles.sourceNote}>
-        Les captures OpenRouter viennent de son site public ou de sa documentation officielle. La capture Atelier a été faite avec un compte de test, sans clé. La création et la copie d’une clé se font après connexion à OpenRouter : ces étapes sont décrites par écrit, sans capture.
+        Ces exemples viennent du site partenaire et d’un compte de démonstration Atelier.
       </p>
     </div>
   )

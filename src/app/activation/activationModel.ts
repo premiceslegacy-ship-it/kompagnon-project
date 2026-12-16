@@ -102,7 +102,7 @@ export const SETUP_COPY = {
     'Reprise de vos clients, devis et tarifs',
     '30 jours d’aide, dont 14 en priorité',
   ],
-  footnote: 'OpenRouter facture l’IA à part, selon votre usage.',
+  footnote: 'Vous payez l’IA à part, selon votre utilisation.',
   cta: 'Voir ma commande',
 } as const
 

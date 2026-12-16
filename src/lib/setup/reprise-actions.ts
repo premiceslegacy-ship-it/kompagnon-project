@@ -224,7 +224,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
   if (includesPdf && !configuration.enabled) {
     return { ok: false, error: 'La lecture externe des PDF n’est pas configurée. Aucun PDF n’a été transmis.' }
   }
-  if (includesPdf && formData.get('pdfConsent') !== 'yes') {
+  if (includesPdf && (formData.get('pdfConsent') !== 'yes' || formData.get('readerProvider') !== configuration.providerName)) {
     return { ok: false, error: 'Confirmez votre accord pour transmettre les PDF au service de lecture indiqué avant de continuer.' }
   }
 
@@ -341,7 +341,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
     const dispatch = await dispatchHermesJob(jobId, capability)
     if (dispatch === 'rejected') {
       await admin.from('setup_reprise_jobs').update({ status: 'dispatch_failed', failure_code: 'dispatch_unavailable', updated_at: new Date().toISOString() })
-        .eq('organization_id', session.owner.organizationId).eq('id', jobId)
+        .eq('organization_id', session.owner.organizationId).eq('id', jobId).eq('revision', 0).eq('status', 'processing')
     }
   }
   revalidatePath('/cle-en-main/reprise')
@@ -403,7 +403,7 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
   const { jobId, expectedRevision } = parsedInput.data
   const { data: rawJob, error } = await loadRepriseJob(session.owner.organizationId, jobId)
   if (error || !rawJob || rawJob.created_by !== session.user.id) return { ok: false, error: noJobMessage }
-  const job = rawJob as { status: string; revision: number; expires_at: string; reviewed_at: string | null; external_consent_at: string | null }
+  const job = rawJob as { status: string; revision: number; expires_at: string; reviewed_at: string | null; external_consent_at: string | null; provider_name: string | null }
   if (Date.parse(job.expires_at) <= Date.now()) {
     await markExpired(session.owner.organizationId, jobId)
     return { ok: false, error: expiredMessage }
@@ -412,9 +412,17 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
     return { ok: false, error: 'Cette lecture ne peut plus être relancée.' }
   }
   const configuration = getHermesReaderConfiguration()
-  if (!configuration.enabled) return { ok: false, error: 'La lecture externe des PDF n’est pas configurée.' }
+  if (!configuration.enabled) return { ok: false, error: 'L’assistance d’Atelier est indisponible pour le moment.' }
+  if (job.provider_name !== configuration.providerName) {
+    return { ok: false, error: 'Le service de lecture a changé. Recommencez le dépôt pour donner votre accord.' }
+  }
   const capability = newJobCapability()
   const admin = createAdminClient()
+  // A later successful retry may already be in progress when this one finishes.
+  // Never revoke a capability created after our snapshot.
+  const { data: previous, error: lookupError } = await admin.from('setup_reprise_job_capabilities')
+    .select('id').eq('organization_id', session.owner.organizationId).eq('job_id', jobId).is('revoked_at', null)
+  if (lookupError) return { ok: false, error: 'Impossible de relancer la lecture. Réessayez.' }
   const capabilityInsert = await admin.from('setup_reprise_job_capabilities').insert({
     job_id: jobId,
     organization_id: session.owner.organizationId,
@@ -430,12 +438,16 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
     .in('status', ['processing', 'dispatch_failed'])
     .select('id')
     .maybeSingle()
-  if (updateError || !updatedJob) return { ok: false, error: 'La proposition a changé. Rechargez-la.' }
-  await admin.from('setup_reprise_job_capabilities').update({ revoked_at: new Date().toISOString() })
-    .eq('organization_id', session.owner.organizationId)
-    .eq('job_id', jobId)
-    .neq('token_hash', hashJobCapability(capability))
-    .is('revoked_at', null)
+  if (updateError || !updatedJob) {
+    await admin.from('setup_reprise_job_capabilities').update({ revoked_at: new Date().toISOString() })
+      .eq('organization_id', session.owner.organizationId).eq('job_id', jobId).eq('token_hash', hashJobCapability(capability))
+    return { ok: false, error: 'La proposition a changé. Rechargez-la.' }
+  }
+  if (previous.length) {
+    await admin.from('setup_reprise_job_capabilities').update({ revoked_at: new Date().toISOString() })
+      .eq('organization_id', session.owner.organizationId).eq('job_id', jobId)
+      .in('id', previous.map(({ id }) => id)).is('revoked_at', null)
+  }
   const dispatch = await dispatchHermesJob(jobId, capability)
   if (dispatch === 'rejected') {
     await admin.from('setup_reprise_jobs').update({ status: 'dispatch_failed', failure_code: 'dispatch_unavailable', updated_at: new Date().toISOString() })

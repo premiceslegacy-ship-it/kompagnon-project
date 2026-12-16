@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/estimate-labor]', err)
     return NextResponse.json({ error: "Erreur lors de l'estimation IA" }, { status: 500 })

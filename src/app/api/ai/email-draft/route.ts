@@ -114,7 +114,7 @@ ${EMAIL_DRAFT_NO_INVENTION_RULE}
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter.' }, { status: 402 })
+      return NextResponse.json({ error: 'Rechargez votre budget IA pour continuer.' }, { status: 402 })
     }
     console.error('[ai/email-draft]', err)
     return NextResponse.json({ error: 'Erreur lors de la génération du brouillon.' }, { status: 500 })

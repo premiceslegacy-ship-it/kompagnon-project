@@ -2,8 +2,8 @@
 import math
 import re
 
-FIELDS={kind:set(keys.split()) for kind,keys in {
-    'client':'company_name contact_name first_name last_name email phone address_line1 postal_code city siret siren vat_number payment_terms_days source status notes',
+FIELDS={kind:dict.fromkeys(keys.split()) for kind,keys in {
+    'client':'company_name contact_name first_name last_name address_line1 postal_code city email phone siret siren vat_number payment_terms_days source status notes',
     'quote':'number title issue_date valid_until status client items notes',
     'catalog_material':'name reference item_kind unit category supplier purchase_price margin_rate sale_price vat_rate',
     'catalog_labor':'designation reference unit category type cost_rate rate vat_rate',
@@ -12,7 +12,7 @@ FIELDS={kind:set(keys.split()) for kind,keys in {
 NUMERIC=set('payment_terms_days purchase_price margin_rate sale_price vat_rate cost_rate rate quantity unit_price'.split())
 
 def valid_content(kind, data):
-    if not isinstance(data,dict) or not data or not data.keys()<=FIELDS[kind]: return False
+    if not isinstance(data,dict) or not data or not data.keys()<=FIELDS[kind].keys(): return False
     for key,value in data.items():
         if value is None: continue
         if key=='client':

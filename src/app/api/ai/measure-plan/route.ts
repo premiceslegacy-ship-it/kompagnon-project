@@ -441,7 +441,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof AIQuotaExceededError) return NextResponse.json({ error: 'Quota mensuel d’analyses de devis atteint.' }, { status: 402 })
     if (error instanceof AIModuleDisabledError) return NextResponse.json({ error: 'Module IA devis désactivé pour cette organisation.' }, { status: 403 })
     if (error instanceof AIRateLimitError) return NextResponse.json({ error: error.message }, { status: 429 })
-    if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }, { status: 402 })
+    if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
     const timedOut = error?.name === 'AbortError' || /aborted|timeout/i.test(error instanceof Error ? error.message : String(error))
     console.error('[ai/measure-plan]', error)
     return NextResponse.json({

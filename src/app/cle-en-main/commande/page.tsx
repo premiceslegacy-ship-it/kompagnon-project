@@ -100,7 +100,7 @@ export default async function SetupOrderPage({
         </details>
         <p className={styles.account}><span>Compte</span> <b>{user.email}</b></p>
         <CheckoutForm price={price} />
-        <p className={styles.note}>IA facturée à part par OpenRouter<br />TVA non applicable, art. 293 B du CGI</p>
+        <p className={styles.note}>IA facturée séparément selon votre utilisation<br />TVA non applicable, art. 293 B du CGI</p>
       </section>
       <div className={styles.home}><AuthLink quiet href="/">Retour à l’accueil</AuthLink></div>
     </AuthLayout>
