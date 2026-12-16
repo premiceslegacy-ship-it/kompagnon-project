@@ -2,6 +2,9 @@
 import contextlib
 import json
 import os
+import re
+from datetime import date
+from decimal import Decimal
 import resource
 import sys
 
@@ -44,18 +47,48 @@ def output_format():
     schema=shape({'records':{'type':'array','items':{'oneOf':records}}},('records',))
     return {'type':'json_schema','json_schema':{'name':'reprise','schema':schema,'strict':True}}
 
-def keep_supported_values(data, text):
-    # Do not let a guessed contact detail or a classification become customer data.
+# Keep decimal parts together: the cents in 65,00 are not evidence of a zero price.
+AMOUNT = re.compile(r'(?<![\w.,])(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?(?!\d|[.,]\d)')
+QUOTE_STATUS = {'draft': 'brouillon', 'sent': 'envoyé', 'accepted': 'accepté', 'refused': 'refusé'}
+
+def date_in_source(value, text):
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return False
+    return any(day.strftime(fmt) in text for fmt in ('%Y-%m-%d','%d/%m/%Y','%d-%m-%Y','%d.%m.%Y'))
+
+def keep_supported_values(data, text, amounts):
     for key,value in list(data.items()):
         if isinstance(value,dict):
-            keep_supported_values(value,text)
+            keep_supported_values(value,text,amounts)
         elif isinstance(value,list):
             for item in value:
-                keep_supported_values(item,text)
+                keep_supported_values(item,text,amounts)
+        elif key in NUMERIC:
+            if Decimal(str(value)) not in amounts:
+                del data[key]
+        elif key=='status':
+            if not re.search(r'\b(?:statut *: *|devis +)'+QUOTE_STATUS[value]+r'\b',text):
+                del data[key]
+        elif key in {'issue_date','valid_until'}:
+            if not date_in_source(value,text):
+                del data[key]
         elif isinstance(value,str):
             normalized=' '.join(value.casefold().split())
-            if not normalized or (key not in {'issue_date','valid_until','item_kind','type','status'} and normalized not in text):
+            if not normalized or (key not in {'item_kind','type'} and normalized not in text):
                 del data[key]
+
+def bind_records(records, pages, source_id):
+    evidence={}
+    for page in pages:
+        text=' '.join(page['text'].casefold().split())
+        amounts={Decimal(n.replace(' ','').replace(',','.')) for n in AMOUNT.findall(text)}
+        evidence[page['page']]=(text,amounts)
+    for record in records:
+        record['sourceId']=source_id
+        text,amounts=evidence[record['page']]
+        keep_supported_values(record['data'],text,amounts)
 
 def main():
     resource.setrlimit(resource.RLIMIT_FSIZE,(1 << 20,1 << 20))
@@ -88,10 +121,7 @@ def main():
                 if choice.finish_reason != 'stop' or choice.message.tool_calls:
                     raise ValueError('Incomplete extraction')
                 answer = json.loads(choice.message.content)
-                text = ' '.join(' '.join(p['text'] for p in pages).casefold().split())
-                for record in answer['records']:
-                    record['sourceId'] = source_id
-                    keep_supported_values(record['data'],text)
+                bind_records(answer['records'],content,source_id)
         finally:
             client.close()
     json.dump(answer,sys.stdout,allow_nan=False)

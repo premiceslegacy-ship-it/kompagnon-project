@@ -7,11 +7,23 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 import runner
+from inference import bind_records
 
 def authority(job, sid=None, digest='a'*64):
     return {'protocol':runner.PROTOCOL,'jobId':job,'expectedRevision':0,'sourceHashes':[{'sourceId':sid or str(uuid.uuid4()),'sha256':digest}]}
 
 class ProtocolTest(unittest.TestCase):
+    def test_only_values_supported_on_cited_page(self):
+        pages=[{'page':1,'text':'Parquet chêne | 65,00 € | 20 % | 1\u202f240,50 €'},
+               {'page':2,'text':'Devis accepté le 15/01/2026. TVA 0 %'}]
+        records=[{'page':1,'data':{'purchase_price':0,'sale_price':65,'margin_rate':0,'vat_rate':20}},
+                 {'page':1,'data':{'items':[{'unit_price':1240.5,'quantity':7}],'status':'accepted','valid_until':'2026-01-15'}},
+                 {'page':2,'data':{'status':'accepted','issue_date':'2026-01-15','items':[{'vat_rate':0}]}}]
+        bind_records(records,pages,'source')
+        self.assertEqual(records[0]['data'],{'sale_price':65,'vat_rate':20})
+        self.assertEqual(records[1]['data'],{'items':[{'unit_price':1240.5}]})
+        self.assertEqual(records[2]['data'],{'status':'accepted','issue_date':'2026-01-15','items':[{'vat_rate':0}]})
+
     def test_inbox_replay_and_tamper(self):
         with tempfile.TemporaryDirectory() as d:
             q=runner.Queue(Path(d)/'q',secrets.token_bytes(32))
