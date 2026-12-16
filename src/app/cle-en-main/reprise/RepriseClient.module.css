@@ -39,11 +39,10 @@
 .successCard h2 {
   margin: 0;
   color: var(--color-encre);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 650;
   line-height: 1.3;
 }
-
 .panelHeading p,
 .reviewHeading p,
 .waitingCard > p,
@@ -181,6 +180,11 @@
   border: 1px solid var(--color-trait);
   border-radius: 14px;
   background: var(--color-fond);
+  transition: border-color 160ms ease;
+}
+
+.consentBox:has(input:checked) {
+  border-color: color-mix(in srgb, var(--color-accent-texte) 40%, var(--color-trait));
 }
 
 .inlineWarning,
@@ -233,8 +237,17 @@
 }
 
 .waitingHeading h2 {
-  flex-basis: 100%;
   font-size: 1.25rem;
+}
+
+.reading {
+  color: var(--color-accent-texte);
+  animation: reading 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes reading {
+  from { opacity: .58; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(-2px); }
 }
 
 .sourceList {
@@ -288,11 +301,17 @@
   border: 1px solid var(--color-trait);
   border-radius: 16px;
   background: var(--color-carte);
+  transition: opacity 180ms ease, background-color 180ms ease;
 }
 
 .recordCard[data-excluded='true'] {
-  opacity: 0.72;
+  opacity: 0.6;
   background: var(--color-fond);
+}
+
+.recordCard[data-excluded='true'] .recordHead h3 {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-trait);
 }
 
 .recordHead {
@@ -311,10 +330,8 @@
 .recordType {
   margin: 0;
   color: var(--color-encre-3);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .recordSubtitle {
@@ -377,10 +394,16 @@
   bottom: 8px;
   z-index: 1;
   margin: 0 -8px -8px;
-  padding: 12px 8px 8px;
+  padding: 12px 8px max(8px, env(safe-area-inset-bottom));
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-carte) 94%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--color-carte);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .reviewFooter {
+    background: color-mix(in srgb, var(--color-carte) 94%, transparent);
+    backdrop-filter: blur(12px);
+  }
 }
 
 .questionPanel {
@@ -498,15 +521,10 @@
     min-width: 0;
   }
 
-  .uploadList .fileSize {
-    grid-column: 2;
-  }
-
   .uploadList > li > button {
     grid-column: 3;
-    grid-row: 2;
+    grid-row: 1;
   }
-
   .sourceList > li {
     grid-template-columns: 22px minmax(0, 1fr);
   }
@@ -534,5 +552,55 @@
 
   .editorGrid > :last-child:nth-child(odd) {
     grid-column: auto;
+  }
+}
+.pageContent :where(button, select, input, textarea, a):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-accent-texte) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.waitingCard,
+.reviewPanel,
+.successCard,
+.uploadList > li {
+  animation: arrive 200ms ease both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (max-width: 680px) {
+  .kindSelect select,
+  .editorGrid input,
+  .editorGrid select,
+  .editorGrid textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .uploadList > li > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading,
+  .waitingCard,
+  .reviewPanel,
+  .successCard,
+  .recordCard,
+  .consentBox,
+  .uploadList > li {
+    transition: none;
+    animation: none;
+  }
+
+  .reviewFooter {
+    backdrop-filter: none;
   }
 }

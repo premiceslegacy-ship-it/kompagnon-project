@@ -1579,7 +1579,7 @@ Retourne UNIQUEMENT ce JSON (sans markdown) :
       return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Module IA planning désactivé.' }
     }
     if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') {
-      return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }
+      return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }
     }
 
     console.error('[planWeekWithAI]', error)

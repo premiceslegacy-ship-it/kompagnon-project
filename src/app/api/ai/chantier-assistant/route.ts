@@ -955,7 +955,7 @@ ${canViewExpenses ? '' : '- Tu n\'as pas acces aux donnees financieres (couts, m
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[chantier-assistant]', err)
     return NextResponse.json({ error: 'Erreur IA, veuillez réessayer.' }, { status: 500 })

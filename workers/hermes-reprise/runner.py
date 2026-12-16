@@ -2,25 +2,24 @@
 import base64
 from contextlib import closing
 import hashlib
-import hmac
 import json
 import os
 import re
-import resource
 import secrets
 import sqlite3
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
+
+from contextlib import nullcontext
 
 PROTOCOL = 'atelier.setup.reprise.v1'
 MIB = 1024 * 1024
@@ -50,26 +49,45 @@ def uid(s):
     return isinstance(s,str) and re.fullmatch(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}',s) is not None
 
 def call(url,cap,limit,post=None,job=None):
-    headers={'Authorization':'Bearer '+cap,'Accept':'application/json'}
+    headers={'Authorization':'Bearer '+cap,'Accept':'application/json','User-Agent':'Atelier-Reader/1.0'}
     data=None
     if post is not None:
         data=json.dumps(post,ensure_ascii=False,allow_nan=False).encode()
         if len(data)>1_000_000: raise Rejected('limit_exceeded')
-        headers.update({'Content-Type':'application/json','Idempotency-Key':job})
+        headers['Content-Type']='application/json'
+        if job: headers['Idempotency-Key']=job
     with HTTP.open(Request(url,headers=headers,data=data),timeout=15) as response:
         raw=response.read(limit+1)
     if len(raw)>limit: raise Rejected('limit_exceeded')
     return raw
 
+def isolated(folder,role):
+    if sys.platform!='darwin': return []
+    return ['/usr/bin/sandbox-exec','-D','JOB='+str(folder.resolve()),'-D','BIN='+str(ROOT),
+            '-D','RUNTIME='+str(Path(sys.prefix).parent.resolve()),'-D','ROLE='+role,'-f',str(ROOT/'reader.sb')]
+
 def pdf_pages(raw,folder):
     path=folder/'source.pdf'; out=folder/'source.txt'; path.write_bytes(raw)
     if not raw.startswith(b'%PDF-'): raise Rejected('invalid_source')
     try:
-        subprocess.run([sys.executable,'-I',str(ROOT/'extract.py'),str(path),str(out)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=18,check=True)
+        clean={'PATH':os.environ['PATH'],'HOME':str(folder),'TMPDIR':str(folder),'LANG':'C'}
+        prefix=isolated(folder,'decode')
+        subprocess.run(prefix+[sys.executable,'-I',str(ROOT/'extract.py'),str(path),str(out)],cwd=folder,env=clean,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=18,check=True)
         if out.stat().st_size>160000: raise Rejected('limit_exceeded')
         pages=out.read_text(encoding='utf-8').split('\f')
         if pages and not pages[-1].strip(): pages.pop()
-        if not pages or any(not p.strip() for p in pages): raise Rejected('pdf_no_text_layer')
+        if not pages or any(len(p.strip()) < 24 for p in pages):
+            scan=ROOT/'scan'
+            if not scan.is_file(): raise Rejected('pdf_no_text_layer')
+            result=subprocess.run(isolated(folder,'vision')+[str(scan),str(path)],cwd=folder,env=clean,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=90)
+            if result.returncode==3: raise Rejected('limit_exceeded')
+            if result.returncode==2: raise Rejected('pdf_no_text_layer')
+            result.check_returncode()
+            recognized=json.loads(result.stdout)
+            # Vision enumerates the PDF's physical pages, even if Poppler returned no text.
+            if not isinstance(recognized,list) or not recognized or not all(isinstance(p,str) for p in recognized) or not any(p.strip() for p in recognized):
+                raise Rejected('pdf_no_text_layer')
+            pages=recognized
         return [p.strip() for p in pages]
     except (subprocess.SubprocessError,UnicodeError,OSError) as exc:
         raise Rejected('extraction_failed') from exc
@@ -78,11 +96,12 @@ def pdf_pages(raw,folder):
 
 def infer(pages,folder,config):
     clean={'PATH':os.defpath,'HOME':str(folder),'HERMES_HOME':str(folder/'hermes'),
+           'HERMES_DISABLE_LAZY_INSTALLS':'1','HERMES_SUPERVISED_CHILD':'1',
            'MIGRATION_MODEL_URL':config['model_url'],'MIGRATION_MODEL':config['model'],'MIGRATION_MODEL_KEY':config['model_key'],
            'TMPDIR':str(folder),'LANG':'en_US.UTF-8'}
     try:
         with tempfile.TemporaryFile(dir=folder) as out:
-            subprocess.run([sys.executable,'-I',str(ROOT/'inference.py')],cwd=folder,env=clean,input=json.dumps(pages).encode(),stdout=out,stderr=subprocess.DEVNULL,timeout=120,check=True)
+            subprocess.run(isolated(folder,'inference')+[sys.executable,'-I',str(ROOT/'inference.py')],cwd=folder,env=clean,input=json.dumps(pages).encode(),stdout=out,stderr=subprocess.DEVNULL,timeout=205,check=True)
             if out.tell()>MIB: raise Rejected('limit_exceeded')
             out.seek(0)
             return json.load(out)['records']
@@ -112,10 +131,23 @@ def proposal(meta,cap,base,folder,config):
         for n,text in enumerate(pdf_pages(raw,folder),1):
             chars+=len(text)
             if chars>85000 or len(pages)>=60: raise Rejected('limit_exceeded')
-            lookup[sid,n]=text; pages.append({'sourceId':sid,'page':n,'text':text})
+            lookup[sid,n]=text
+            pages.append({'sourceId':sid,'page':n,'kindHint':s.get('kindHint','auto'),'text':text})
     if hashes!=meta['sourceHashes']: raise Rejected('invalid_source')
     if not pages: raise Rejected('unsupported_file')
-    answer=infer(pages,folder,config)
+    from local_model import local_model
+    try:
+        with (local_model(config['weights'],folder) if config.get('weights') else nullcontext(config)) as model:
+            answer=[]
+            for sid in dict.fromkeys(p['sourceId'] for p in pages):
+                document=[p for p in pages if p['sourceId']==sid]
+                if sum(len(p['text']) for p in document)>26000: raise Rejected('limit_exceeded')
+                batch=infer(document,folder,model)
+                if not isinstance(batch,list) or not batch or any(r['sourceId']!=sid for r in batch):
+                    raise Rejected('extraction_failed')
+                answer.extend(batch)
+    except (RuntimeError,OSError) as exc:
+        raise Rejected('provider_unavailable') from exc
     if not isinstance(answer,list) or not answer: raise Rejected('extraction_failed')
     if len(answer)>500: raise Rejected('limit_exceeded')
     records=[]
@@ -184,40 +216,50 @@ def work_once(q,config):
                 db.execute('UPDATE jobs SET due=?,attempts=attempts+1 WHERE id=? AND token_hash=?',(now+min(300,2**min(n+2,8)),job,ticket)); return True
         db.execute('DELETE FROM jobs WHERE id=? AND token_hash=?',(job,ticket)); return True
 
+def receive(queue,config):
+    base=config['relay']+'/v1/'
+    auth=config['pull']
+    raw=call(base+'pull',auth,512,{})
+    if not raw: return False
+    ticket=json.loads(raw)['ticket']
+    if not isinstance(ticket,str) or not re.fullmatch('[A-Za-z0-9_-]{144}',ticket):
+        raise Rejected('invalid_source')
+    blob=base64.urlsafe_b64decode(ticket)
+    payload=config['envelope'].decrypt(blob[:12],blob[12:],None).decode('ascii')
+    job,cap=payload.split(':')
+    queue.put(job,cap)
+    # Delete upstream only after the encrypted local transaction committed.
+    call(base+'ack',auth,512,{'ticket':ticket})
+    return True
+
 def serve(config):
-    queue=Queue(config['db'],config['key']); wake=threading.Event()
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self,*args): pass
-        def setup(self):
-            super().setup(); self.connection.settimeout(4)
-        def do_POST(self):
-            if self.path!='/v1/jobs': self.send_error(404); return
-            if not hmac.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+config['secret']).encode()): self.send_error(403); return
-            try:
-                length=int(self.headers.get('Content-Length',0));
-                if not 0<length<=512 or self.headers.get('Transfer-Encoding'): raise ValueError()
-                data=json.loads(self.rfile.read(length));
-                if not isinstance(data,dict) or set(data)!={'jobId','capability'}: raise ValueError()
-                queue.put(data['jobId'],data['capability'])
-            except OverflowError: self.send_error(503); return
-            except (ValueError,KeyError,TypeError): self.send_error(400); return
-            wake.set(); self.send_response(202); self.end_headers()
-    server=HTTPServer(('127.0.0.1',config['port']),Handler)
-    def loop():
-        while True:
-            if not work_once(queue,config): wake.wait(3); wake.clear()
-    # The worker loop owns execution; a fatal DB error must stop accepting dispatches.
-    threading.Thread(target=server.serve_forever,daemon=True).start()
-    try: loop()
-    finally: server.shutdown(); server.server_close()
+    queue=Queue(config['db'],config['key'])
+    while True:
+        if work_once(queue,config): continue
+        try:
+            if receive(queue,config): continue
+        except (URLError,TimeoutError,ConnectionError,InvalidTag,ValueError,TypeError,KeyError,OverflowError) as exc:
+            if isinstance(exc,HTTPError): exc.close()
+            print('relay_unavailable',file=sys.stderr,flush=True)
+        time.sleep(12)
 
 if __name__=='__main__':
-    os.umask(0o077); env=os.environ
+    os.umask(0o077)
+    if sys.argv[1:]:
+        if len(sys.argv)!=3 or sys.argv[1]!='--config': sys.exit('Expected --config FILE')
+        with Path(sys.argv[2]).open() as settings:
+            stat=os.fstat(settings.fileno())
+            if stat.st_uid!=os.getuid() or stat.st_mode & 0o077: sys.exit('Private settings required.')
+            env=json.load(settings)
+    else:
+        env=os.environ
     home=Path(env['ATELIER_HERMES_STATE_DIR']).resolve(); home.mkdir(mode=0o700,parents=True,exist_ok=True)
     if home.stat().st_mode & 0o077 or home.stat().st_uid!=os.getuid(): sys.exit('Use a private worker state directory (0700).')
-    secret=env['ATELIER_HERMES_DISPATCH_SECRET']
-    if len(secret)<32: sys.exit('A dedicated dispatch secret is required.')
+    pull=env['ATELIER_HERMES_PULL_SECRET']
+    if len(pull)<32: sys.exit('A dedicated pull secret is required.')
+    envelope_cipher=AESGCM(bytes.fromhex(env['ATELIER_HERMES_ENVELOPE_KEY']))
     key=base64.b64decode(env['ATELIER_HERMES_QUEUE_KEY'],validate=True)
     if len(key)!=32: sys.exit('A separate 256-bit queue key is required.')
-    serve({'db':home/'jobs.sqlite','scratch':home,'key':key,'secret':secret,'port':int(env.get('ATELIER_HERMES_PORT','8789')),
-           'app':origin(env['ATELIER_HERMES_APP_ORIGIN']),'model_url':origin(env['MIGRATION_MODEL_URL'],True),'model_key':env['MIGRATION_MODEL_KEY'],'model':env['MIGRATION_MODEL']})
+    serve({'db':home/'jobs.sqlite','scratch':home,'key':key,'pull':pull,'envelope':envelope_cipher,'relay':origin(env['ATELIER_HERMES_DISPATCH_URL']),
+           'app':origin(env['ATELIER_HERMES_APP_ORIGIN']),**({'weights':env['ATELIER_HERMES_WEIGHTS']} if env.get('ATELIER_HERMES_WEIGHTS') else
+           {'model_url':origin(env['MIGRATION_MODEL_URL'],True),'model_key':env['MIGRATION_MODEL_KEY'],'model':env['MIGRATION_MODEL']})})

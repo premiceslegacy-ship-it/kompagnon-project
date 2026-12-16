@@ -46,6 +46,10 @@ export async function getRepriseSnapshot(jobId?: string): Promise<RepriseSnapsho
   const { data: rawJob, error: jobError } = await loadRepriseJob(session.owner.organizationId, selectedJobId)
   if (jobError || !rawJob || rawJob.created_by !== session.user.id) return null
   const job = rawJob as RepriseJobRow
+  if (!['confirmed', 'deferred', 'expired'].includes(job.status) && Date.parse(job.expires_at) <= Date.now()) {
+    job.status = 'expired'
+    job.proposal = []
+  }
   const rawRecords = repriseStoredRecordSchema.array().safeParse(job.proposal)
   if (!rawRecords.success) throw new Error('Stored reprise proposal is invalid.')
   const { data: rawSources, error: sourcesError } = await loadRepriseSources(session.owner.organizationId, job.id)

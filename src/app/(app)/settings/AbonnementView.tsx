@@ -42,7 +42,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
           <ListGroup title="Mise en place accompagnée" description="Paiement unique. Le montant réglé figure sur votre facture.">
             <ListRow title="Accès Atelier" description={[setupAccessText(q.subscriptionAccessStatus), q.subscriptionAccessEndsAt ? `Accès jusqu’au ${frDate(q.subscriptionAccessEndsAt)}.` : null].filter(Boolean).join(' ')} />
             <ListRow title="Montant mensuel" description="0 € par mois pour Atelier, hors consommation IA." />
-            <ListRow title="Consommation IA" description="Les appels IA sont facturés sur votre compte OpenRouter ; sa clé se gère ci-dessous. Le vocal live centralisé n’est pas inclus." />
+            <ListRow title="Votre budget IA" description="Vous réglez votre consommation à part. La conversation vocale en direct n’est pas incluse." />
           </ListGroup>
           <OpenRouterKeyGroup />
         </div>

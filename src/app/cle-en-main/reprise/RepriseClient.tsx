@@ -67,6 +67,7 @@ function isPdf(file: File): boolean {
   return file.name.toLowerCase().endsWith('.pdf')
 }
 
+
 function sourceKindLabel(kind: string): string {
   return KIND_CHOICES.find((choice) => choice.value === kind)?.label ?? 'Type non précisé'
 }
@@ -130,7 +131,7 @@ function provenance(record: RepriseStoredRecord): string {
 }
 
 function failureMessage(code: string | null): string {
-  if (code === 'pdf_no_text_layer') return 'Ce PDF ne contient pas de texte exploitable (par exemple, il peut s’agir d’un scan). Aucune donnée de ce fichier n’a été reprise.'
+  if (code === 'pdf_no_text_layer') return 'Le texte reste illisible. Essayez un scan plus net ou le PDF d’origine.'
   if (code === 'provider_unavailable') return 'Le service de lecture n’a pas pu traiter ce PDF. Aucune donnée de ce fichier n’a été reprise.'
   if (code === 'limit_exceeded') return 'Le fichier dépasse les limites de lecture. Aucune donnée de ce fichier n’a été reprise.'
   if (code === 'unsupported_file') return 'Ce format de fichier ne peut pas être lu. Aucune donnée de ce fichier n’a été reprise.'
@@ -314,9 +315,8 @@ function RecordEditor({
         const question = activeDraft.questions.find((item) => item.id === id)
         return question ? valueIsBlank(getAtPath(activeDraft.data, question.fieldPath)) : false
       }), acknowledgedIds)}
-      title={`Modifier : ${recordKindLabel(activeDraft.kind)}`}
-      description="Relisez les valeurs et leur provenance avant de les enregistrer dans la proposition."
-      confirmLabel="Enregistrer les modifications"
+      title="Modifier"
+      confirmLabel="Enregistrer"
       confirmLoading={busy}
       confirmDisabled={busy}
       cancelLabel="Fermer"
@@ -374,7 +374,6 @@ export default function RepriseClient({ initialSnapshot }: Props) {
   const [refreshing, startRefresh] = useTransition()
   const fileInput = useRef<HTMLInputElement>(null)
   const [snapshot, setSnapshot] = useState(initialSnapshot)
-  const lastSnapshot = useRef(initialSnapshot)
   const [files, setFiles] = useState<File[]>([])
   const [fileKinds, setFileKinds] = useState<Record<number, RepriseSourceKind>>({})
   const [pdfConsent, setPdfConsent] = useState(false)
@@ -396,20 +395,49 @@ export default function RepriseClient({ initialSnapshot }: Props) {
     questions: records.filter((record) => !record.excluded).reduce((total, record) => total + record.questions.filter((question) => !question.resolved).length, 0),
   }), [records])
 
-  useEffect(() => setSnapshot(initialSnapshot), [initialSnapshot])
   useEffect(() => {
-    setPollAttempts(0)
-  }, [job?.id, job?.revision, job?.status])
-  useEffect(() => {
-    if (initialSnapshot !== lastSnapshot.current) {
-      lastSnapshot.current = initialSnapshot
-      setPollAttempts((current) => current + 1)
-    }
+    // A refresh started before an upload or an edit may arrive after its action.
+    setSnapshot(current => {
+      if (current.job && !initialSnapshot.job) return current
+      if (current.job && initialSnapshot.job) {
+        if (initialSnapshot.job.created_at < current.job.created_at) return current
+        if (current.job.id === initialSnapshot.job.id && initialSnapshot.job.revision < current.job.revision) return current
+      }
+      return initialSnapshot
+    })
   }, [initialSnapshot])
   useEffect(() => {
-    if (job?.status !== 'processing' || pollAttempts >= 30) return
-    const timer = window.setTimeout(() => router.refresh(), 3000)
-    return () => window.clearTimeout(timer)
+    setPollAttempts(0)
+  }, [job?.id, job?.revision])
+  useEffect(() => {
+    if (job?.status !== 'processing' || pollAttempts >= 60) return
+    let timer: number | undefined
+    const refreshIfVisible = () => {
+      if (document.hidden) return
+      setPollAttempts((attempts) => attempts + 1)
+      router.refresh()
+    }
+    const schedule = () => {
+      if (document.hidden || timer !== undefined) return
+      timer = window.setTimeout(() => {
+        timer = undefined
+        refreshIfVisible()
+      }, pollAttempts < 15 ? 3000 : 6000)
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (timer !== undefined) window.clearTimeout(timer)
+        timer = undefined
+        return
+      }
+      refreshIfVisible()
+    }
+    schedule()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [job?.id, job?.revision, job?.status, pollAttempts, router])
 
   function onFilesChanged(event: ChangeEvent<HTMLInputElement>) {
@@ -440,11 +468,11 @@ export default function RepriseClient({ initialSnapshot }: Props) {
       return
     }
     if (hasPdf && !snapshot.readerEnabled) {
-      setUploadError('La lecture externe des PDF n’est pas configurée. Aucun PDF ne sera transmis.')
+      setUploadError('La lecture des PDF n’est pas disponible pour le moment.')
       return
     }
     if (hasPdf && !pdfConsent) {
-      setUploadError('Confirmez votre accord pour la lecture des PDF par le prestataire indiqué.')
+      setUploadError(`Autorisez la lecture par ${snapshot.readerProvider ?? 'le service de lecture'} avant de continuer.`)
       return
     }
     const key = idempotencyKey || globalThis.crypto.randomUUID()
@@ -455,7 +483,10 @@ export default function RepriseClient({ initialSnapshot }: Props) {
       formData.append('files', file)
       formData.set(`kind_${index}`, isPdf(file) ? 'auto' : fileKinds[index] ?? 'clients')
     })
-    if (hasPdf && pdfConsent) formData.set('pdfConsent', 'yes')
+    if (hasPdf && pdfConsent) {
+      formData.set('pdfConsent', 'yes')
+      formData.set('readerProvider', snapshot.readerProvider ?? '')
+    }
     setBusy('upload')
     try {
       const result = await createRepriseJob(formData)
@@ -606,13 +637,12 @@ export default function RepriseClient({ initialSnapshot }: Props) {
 
   const hasConfirmed = Boolean(confirmedCounts || job?.status === 'confirmed')
   const resultCounts = confirmedCounts ?? job?.result ?? {}
-  const canRetry = job?.status === 'dispatch_failed' || (job?.status === 'processing' && pollAttempts >= 30)
+  const canRetry = job?.status === 'dispatch_failed' || (job?.status === 'processing' && pollAttempts >= 60)
   const canReview = job?.status === 'ready'
   const shouldShowUploader = !job || ['deferred', 'expired', 'confirmed'].includes(job.status)
-  const pageSubtitle = 'Vous vérifiez vos données avant l’ajout.'
 
   return (
-    <AuthLayout title="Importer vos fichiers" subtitle={pageSubtitle} size="wide" backHref="/cle-en-main/demarrer" backLabel="Retour">
+    <AuthLayout title={hasConfirmed ? 'Import terminé' : canReview ? 'Vérifiez vos fiches' : 'Importer vos fichiers'} size="wide" backHref="/cle-en-main/demarrer" backLabel="Retour">
       <div className={styles.pageContent}>
         {pageError && <p className={styles.alert} role="alert"><AlertCircle size={18} aria-hidden="true" />{pageError}</p>}
 
@@ -620,12 +650,12 @@ export default function RepriseClient({ initialSnapshot }: Props) {
           <section className={styles.successCard} aria-live="polite">
             <CheckCircle2 className={styles.successIcon} size={36} aria-hidden="true" />
             <h2>Données reprises</h2>
-            <p>Les éléments retenus ont été repris. Le détail distingue les fiches créées de celles déjà importées. Les devis sont conservés comme historique : aucun n’a été modifié ni renvoyé.</p>
+            {resultCounts.quotes > 0 && <p>Vos anciens devis restent en archive, sans nouvel envoi.</p>}
             <ul className={styles.resultList}>
-              <li><span>Clients</span><strong>{resultCounts.clients ?? 0}</strong></li>
-              <li><span>Devis historiques</span><strong>{resultCounts.quotes ?? 0}</strong></li>
-              <li><span>Articles et services</span><strong>{resultCounts.catalogMaterials ?? 0}</strong></li>
-              <li><span>Main-d’œuvre</span><strong>{resultCounts.catalogLabor ?? 0}</strong></li>
+              {resultCounts.clients > 0 && <li><span>Clients</span><strong>{resultCounts.clients}</strong></li>}
+              {resultCounts.quotes > 0 && <li><span>Devis historiques</span><strong>{resultCounts.quotes}</strong></li>}
+              {resultCounts.catalogMaterials > 0 && <li><span>Articles et services</span><strong>{resultCounts.catalogMaterials}</strong></li>}
+              {resultCounts.catalogLabor > 0 && <li><span>Main-d’œuvre</span><strong>{resultCounts.catalogLabor}</strong></li>}
               {(resultCounts.alreadyImported ?? 0) > 0 && <li><span>Déjà importés</span><strong>{resultCounts.alreadyImported}</strong></li>}
               {(resultCounts.excluded ?? 0) > 0 && <li><span>Éléments exclus</span><strong>{resultCounts.excluded}</strong></li>}
             </ul>
@@ -677,22 +707,20 @@ export default function RepriseClient({ initialSnapshot }: Props) {
         ) : job?.status === 'processing' || job?.status === 'dispatch_failed' ? (
           <section className={styles.waitingCard} aria-live="polite">
             <div className={styles.waitingHeading}>
-              <StatusPill status={job.status === 'dispatch_failed' ? 'danger' : 'wait'}>
-                {job.status === 'dispatch_failed' ? 'Lecture non démarrée' : 'Lecture en cours'}
-              </StatusPill>
-              <h2>{job.status === 'dispatch_failed' ? 'Lecture en attente' : 'Vos fichiers sont en cours de lecture'}</h2>
+              {job.status === 'processing' && !canRetry && <FileText className={styles.reading} size={26} aria-hidden="true" />}
+              <h2>{job.status === 'dispatch_failed' ? 'Lecture en attente' : canRetry ? 'La lecture prend plus de temps que prévu' : 'Lecture de vos fichiers…'}</h2>
             </div>
             <p>
               {job.status === 'dispatch_failed'
-                ? 'Le service de reprise ne répond pas pour l’instant. Aucune donnée n’a été lue ni reprise.'
-                : `Le service ${job.provider_name ?? snapshot.readerProvider ?? 'de lecture'} prépare une proposition. Aucune donnée n’a été ajoutée à vos clients, devis ou catalogue.`}
+                ? 'Le lecteur est indisponible. Réessayez dans quelques minutes ou continuez sans importer.'
+                : canRetry ? 'Actualisez pour voir si vos fiches sont prêtes avant de relancer la lecture.'
+                : 'Vous pourrez corriger chaque fiche avant de l’ajouter.'}
             </p>
-            {job.provider_name && <p className={styles.providerLine}><ShieldCheck size={16} aria-hidden="true" /> Lecture PDF confiée à {job.provider_name}, après votre accord.</p>}
             <ul className={styles.sourceList}>
               {snapshot.sources.map((source) => (
                 <li key={source.id}>
                   <FileText size={18} aria-hidden="true" />
-                  <span><strong>{source.filename}</strong><small>{source.mimeType === 'application/pdf' ? 'PDF lu en externe' : `${sourceKindLabel(source.kindHint)}, lu par Atelier`}</small></span>
+                  <span><strong>{source.filename}</strong><small>{source.mimeType === 'application/pdf' ? job.provider_name : sourceKindLabel(source.kindHint)}</small></span>
                   <span className={styles.fileSize}>{formatSize(source.sizeBytes)}</span>
                 </li>
               ))}
@@ -762,9 +790,9 @@ export default function RepriseClient({ initialSnapshot }: Props) {
       <AlertDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Reprendre ces données ?"
-        description={`Vous allez ajouter ${counts.included} élément${counts.included > 1 ? 's' : ''}. ${counts.excluded} élément${counts.excluded > 1 ? 's' : ''} restera${counts.excluded > 1 ? 'ont' : ''} exclu${counts.excluded > 1 ? 's' : ''}. Les devis seront uniquement archivés pour consultation.`}
-        confirmLabel="Reprendre"
+        title={counts.included === 1 ? 'Ajouter cette fiche ?' : 'Ajouter ces fiches ?'}
+        description={records.some(record => !record.excluded && record.kind === 'quote') ? 'Vos anciens devis seront conservés sans être renvoyés.' : 'Seules les fiches que vous avez gardées seront ajoutées à votre espace.'}
+        confirmLabel="Confirmer l’ajout"
         onConfirm={confirmImport}
         onCancel={() => setConfirmOpen(false)}
         cancelLabel="Revenir à la relecture"
@@ -818,8 +846,8 @@ function UploadForm({
     <form className={styles.uploadPanel} onSubmit={onSubmit}>
       <div className={styles.panelHeading}>
         <div>
-          <h2>Ajouter des fichiers</h2>
-          <p>Excel (.xlsx), CSV{snapshot.readerEnabled ? ' ou PDF' : ''}. 5 fichiers, 10 Mo au total.</p>
+          <h2>Clients, devis et tarifs</h2>
+          <p>Excel, CSV{snapshot.readerEnabled ? ' ou PDF, même scanné' : ''}. Jusqu’à 5 fichiers, 10 Mo en tout.</p>
         </div>
         <Button type="button" variant={files.length ? 'secondary' : 'primary'} disabled={busy} onClick={() => fileInput.current?.click()}>
           <FileText size={17} aria-hidden="true" /> Choisir des fichiers
@@ -834,7 +862,7 @@ function UploadForm({
               <FileText size={19} aria-hidden="true" />
               <div className={styles.uploadInfo}>
                 <strong>{file.name}</strong>
-                <small>{isPdf(file) ? 'PDF lu en externe avec votre accord' : file.name.toLowerCase().endsWith('.xlsx') ? 'Excel' : 'CSV'}</small>
+                <small>{isPdf(file) ? 'PDF' : file.name.toLowerCase().endsWith('.xlsx') ? 'Excel' : 'CSV'}, {formatSize(file.size)}</small>
               </div>
               {!isPdf(file) && (
                 <label className={styles.kindSelect}>
@@ -844,7 +872,6 @@ function UploadForm({
                   </select>
                 </label>
               )}
-              <span className={styles.fileSize}>{formatSize(file.size)}</span>
               <Button type="button" variant="text" size="sm" aria-label={`Retirer ${file.name}`} onClick={() => onRemoveFile(index)}>
                 <Trash2 size={17} aria-hidden="true" />
               </Button>
@@ -853,15 +880,15 @@ function UploadForm({
         </ul>
       ) : null}
 
-      <div className={styles.privacyNote}>
+      {!pdfSelected && <div className={styles.privacyNote}>
         <ShieldCheck size={18} aria-hidden="true" />
-        <p>Vos fichiers Excel et CSV restent dans Atelier. Vous pourrez corriger ou écarter chaque ligne.</p>
-      </div>
-      {pdfSelected && snapshot.readerEnabled && snapshot.readerProvider && (
+        <p>Vous pourrez corriger chaque fiche avant de l’ajouter.</p>
+      </div>}
+      {pdfSelected && snapshot.readerEnabled && (
         <div className={styles.consentBox}>
           <CheckRow
-            title={`J’accepte la lecture des PDF par ${snapshot.readerProvider}.`}
-            description="Seuls les PDF seront transmis. Vous vérifierez le résultat avant de confirmer."
+            title={`J’autorise ${snapshot.readerProvider} à lire mes PDF.`}
+            description="Vous vérifiez chaque fiche avant l’ajout."
             checked={pdfConsent}
             onCheckedChange={onPdfConsentChange}
           />
@@ -873,7 +900,6 @@ function UploadForm({
       {error && <p className={styles.alert} role="alert"><AlertCircle size={18} aria-hidden="true" />{error}</p>}
       {files.length > 0 && (
         <div className={styles.uploadFooter}>
-          <p>Rien n’est ajouté sans votre accord.</p>
           <Button type="submit" variant="primary" size="lg" loading={busy} loadingText="Lecture des fichiers…" disabled={pdfSelected && (!snapshot.readerEnabled || !pdfConsent)}>
             Lire les fichiers
           </Button>
@@ -911,25 +937,16 @@ function ReviewPanel({
   const failedSources = snapshot.sources.filter((source) => source.failureCode && !source.excluded)
   return (
     <section className={styles.reviewPanel}>
-      <div className={styles.reviewHeading}>
-        <div>
-          <h2>Vérifiez avant de reprendre</h2>
-          <p>{counts.included} à reprendre, {counts.excluded} exclus, {counts.questions} questions</p>
-        </div>
-        <StatusPill status={counts.questions ? 'wait' : 'success'}>{counts.questions ? 'À vérifier' : 'Prêt'}</StatusPill>
-      </div>
-      <p className={styles.reviewNote}>Rien n’est encore ajouté à votre activité. La confirmation est nécessaire pour créer les fiches et archives.</p>
-
-      {snapshot.sources.length > 0 && (
-        <ListGroup title="Fichiers de la reprise" description="Atelier lit les tableaux. Seuls les PDF autorisés sont transmis au prestataire indiqué.">
+      {(snapshot.sources.length > 1 || failedSources.length > 0) && (
+        <ListGroup title="Vos fichiers">
           <ul className={styles.sourceList}>
             {snapshot.sources.map((source) => (
               <li key={source.id}>
                 <FileText size={18} aria-hidden="true" />
-                <span><strong>{source.filename}</strong><small>{sourceKindLabel(source.kindHint)}, {formatSize(source.sizeBytes)}</small></span>
-                {source.excluded ? <StatusPill status="neutral">Exclu</StatusPill> : <StatusPill status="success">Relu</StatusPill>}
+                <span><strong>{source.filename}</strong><small>{source.mimeType === 'application/pdf' ? 'PDF' : sourceKindLabel(source.kindHint)}, {formatSize(source.sizeBytes)}</small></span>
+                {source.excluded && <StatusPill status="neutral">Exclu</StatusPill>}
                 {source.failureCode && !source.excluded && (
-                  <Button variant="secondary" size="sm" loading={busy === 'exclude'} onClick={() => onExcludeSource(source.id)}>Exclure le fichier</Button>
+                  <Button variant="secondary" size="sm" loading={busy === 'exclude'} onClick={() => onExcludeSource(source.id)}>Écarter le fichier</Button>
                 )}
               </li>
             ))}
@@ -983,7 +1000,7 @@ function ReviewPanel({
                         <Pencil size={16} aria-hidden="true" /> Modifier
                       </Button>
                       <Button variant="text" size="sm" onClick={() => onExclude(record)} loading={busy === 'record'} disabled={busy !== null}>
-                        {record.excluded ? 'Réinclure' : 'Exclure'}
+                        {record.excluded ? 'Garder' : 'Écarter'}
                       </Button>
                     </div>
                   </article>
@@ -1002,10 +1019,10 @@ function ReviewPanel({
       <div className={styles.reviewFooter}>
         <Button variant="text" onClick={onDefer} disabled={busy !== null}>Reporter</Button>
         <Button variant="primary" size="lg" onClick={onConfirm} disabled={busy !== null || counts.questions > 0 || failedSources.length > 0 || counts.included === 0}>
-          Reprendre {counts.included} élément{counts.included > 1 ? 's' : ''}
+          Ajouter {counts.included} {counts.included === 1 ? 'fiche' : 'fiches'}
         </Button>
       </div>
-      {job?.provider_name && <p className={styles.providerLine}><ShieldCheck size={16} aria-hidden="true" /> Lecture PDF confiée à {job.provider_name}.</p>}
+      {job?.provider_name && <p className={styles.providerLine}><ShieldCheck size={16} aria-hidden="true" /> Lecture par {job.provider_name}</p>}
     </section>
   )
 }

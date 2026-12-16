@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createHash, randomBytes } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes } from 'node:crypto'
 import type { CurrentMembershipContext } from '@/lib/data/queries/membership'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -71,12 +71,16 @@ export function getHermesReaderConfiguration(): { enabled: boolean; providerName
   const providerName = process.env.ATELIER_HERMES_READER_PROVIDER?.trim() || null
   const dispatchUrl = process.env.ATELIER_HERMES_DISPATCH_URL?.trim()
   const dispatchSecret = process.env.ATELIER_HERMES_DISPATCH_SECRET
-  if (!providerName || providerName.length > 100 || /[\u0000-\u001f\u007f]/.test(providerName) || !dispatchUrl || !dispatchSecret) {
+  const envelopeKey = process.env.ATELIER_HERMES_ENVELOPE_KEY
+  if (!providerName || providerName.length > 100 || /[\u0000-\u001f\u007f]/.test(providerName) || !dispatchUrl ||
+      !dispatchSecret || dispatchSecret.length < 32 || !envelopeKey || !/^[a-f0-9]{64}$/.test(envelopeKey) || envelopeKey === dispatchSecret) {
     return { enabled: false, providerName: null }
   }
   try {
     const url = new URL(dispatchUrl)
-    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    const localTest = process.env.NODE_ENV === 'development' && process.env.E2E_QUALIFICATION === '1' &&
+      url.protocol === 'http:' && url.hostname === '127.0.0.1'
+    if ((!localTest && url.protocol !== 'https:') || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
       return { enabled: false, providerName: null }
     }
   } catch {
@@ -89,21 +93,29 @@ export async function dispatchHermesJob(jobId: string, capability: string): Prom
   const configuration = getHermesReaderConfiguration()
   const rawUrl = process.env.ATELIER_HERMES_DISPATCH_URL?.trim()
   const secret = process.env.ATELIER_HERMES_DISPATCH_SECRET
-  if (!configuration.enabled || !rawUrl || !secret) return 'rejected'
+  const key = process.env.ATELIER_HERMES_ENVELOPE_KEY
+  if (!configuration.enabled || !rawUrl || !secret || !key) return 'rejected'
   try {
     const endpoint = new URL('/v1/jobs', rawUrl)
-    const response = await fetch(endpoint, {
+    // The relay can admit and redeliver a ticket, never read it or access a PDF.
+    const nonce = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(key, 'hex'), nonce)
+    const ticket = Buffer.concat([
+      nonce, cipher.update(`${jobId}:${capability}`, 'ascii'), cipher.final(), cipher.getAuthTag(),
+    ]).toString('base64url')
+    const send = () => fetch(endpoint, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${secret}`,
         'content-type': 'application/json',
         accept: 'application/json',
-        'idempotency-key': jobId,
       },
-      body: JSON.stringify({ jobId, capability }),
+      body: JSON.stringify({ ticket }),
       redirect: 'error',
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(4_000),
     })
+    // Repeat the same opaque ticket only on a lost response. The inbox deduplicates it.
+    const response = await send().catch(send)
     return response.status === 202 ? 'accepted' : 'rejected'
   } catch {
     return 'uncertain'

@@ -123,7 +123,7 @@ Réponds UNIQUEMENT avec un tableau JSON, rien d'autre.`,
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/suggest-tasks]', err)
     return NextResponse.json({ error: "Erreur lors de la génération des tâches" }, { status: 500 })

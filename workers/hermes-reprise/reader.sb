@@ -1,0 +1,15 @@
+;; Apply to each untrusted PDF decoder and the isolated Hermes engine on macOS.
+(version 1)
+(deny default)
+(import "system.sb")
+(allow signal (target self))
+(if (equal? (param "ROLE") "vision") (allow iokit-open))
+(allow sysctl-read mach-lookup ipc-posix-shm* file-read-metadata)
+(allow file-read* process-exec file-map-executable
+  (subpath "/usr") (subpath "/bin") (subpath "/System") (subpath "/Library/Apple")
+  (subpath "/private/etc") (subpath "/opt/homebrew") (subpath "/dev")
+  (subpath "/private/var/db")
+  (subpath (param "RUNTIME")) (subpath (param "BIN")))
+(allow file-read* file-write* (subpath (param "JOB")) (literal "/dev/null"))
+(if (equal? (param "ROLE") "inference")
+  (allow network-outbound (remote ip "localhost:*")))

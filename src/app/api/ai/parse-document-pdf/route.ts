@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Trop de requêtes IA pour cette organisation. Réessayez plus tard.' }, { status: 429 })
       }
       if (result.error === 'openrouter_credits') {
-        return NextResponse.json({ error: 'Rechargez vos crédits OpenRouter ou vérifiez la clé OpenRouter de votre organisation pour continuer.' }, { status: 402 })
+        return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
       }
       return NextResponse.json({ error: "Impossible d'analyser ce PDF. Vérifiez que le fichier est lisible." }, { status: 500 })
     }

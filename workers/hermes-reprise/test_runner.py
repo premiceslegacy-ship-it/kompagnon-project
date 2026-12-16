@@ -12,6 +12,24 @@ def authority(job, sid=None, digest='a'*64):
     return {'protocol':runner.PROTOCOL,'jobId':job,'expectedRevision':0,'sourceHashes':[{'sourceId':sid or str(uuid.uuid4()),'sha256':digest}]}
 
 class ProtocolTest(unittest.TestCase):
+    def test_inbox_replay_and_tamper(self):
+        with tempfile.TemporaryDirectory() as d:
+            q=runner.Queue(Path(d)/'q',secrets.token_bytes(32))
+            key=runner.AESGCM(secrets.token_bytes(32))
+            cfg={'relay':'https://inbox.test','pull':'read','envelope':key}
+            job,cap,nonce=str(uuid.uuid4()),secrets.token_urlsafe(32),secrets.token_bytes(12)
+            raw=nonce+key.encrypt(nonce,(job+':'+cap).encode(),None)
+            def payload(blob):
+                return json.dumps({'ticket':runner.base64.urlsafe_b64encode(blob).decode()}).encode()
+            with patch.object(runner,'call',side_effect=[payload(raw),runner.URLError('ack lost'),payload(raw),b'']):
+                with self.assertRaises(runner.URLError):runner.receive(q,cfg)
+                self.assertTrue(runner.receive(q,cfg))
+            with patch.object(runner,'call',return_value=payload(raw[:-1]+bytes([raw[-1]^1]))) as transport:
+                with self.assertRaises(runner.InvalidTag):runner.receive(q,cfg)
+                self.assertEqual(transport.call_count,1)
+            with q.db() as db:
+                self.assertEqual([q.open(job,blob).decode() for blob, in db.execute('SELECT envelope FROM jobs')],[cap])
+
     def test_queue_dedup_and_at_rest(self):
         with tempfile.TemporaryDirectory() as home:
             q=runner.Queue(Path(home)/'queue',secrets.token_bytes(32)); job=str(uuid.uuid4()); cap=secrets.token_urlsafe(32)

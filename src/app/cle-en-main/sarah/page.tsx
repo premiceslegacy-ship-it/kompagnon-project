@@ -11,13 +11,14 @@ import styles from './SarahGuide.module.css'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Connecter OpenRouter à Atelier',
-  description: 'Connexion directe à OpenRouter, aide à la clé manuelle et captures officielles.',
+  title: 'Activer l’assistance d’Atelier',
+  description: 'Choisissez votre budget et activez Sarah dans votre espace.',
 }
 
 export default async function SarahGuidePage() {
   const credentials = await getAICredentialsState()
   const owner = credentials.canConnectWithOAuth
+  const personalBudget = credentials.aiBillingMode === 'client_owned'
   const whatsappUrl = setupWhatsappUrl(process.env.NEXT_PUBLIC_SETUP_WHATSAPP, 'mon entreprise')
 
   return (
@@ -41,29 +42,25 @@ export default async function SarahGuidePage() {
             className={`${styles.logo} ${styles.logoDark}`}
             priority
           />
-          <h1 className={screen.title}>Activer Sarah</h1>
+          <h1 className={screen.title}>{personalBudget ? 'Activer Sarah' : 'Votre assistance Atelier'}</h1>
           <p className={styles.lead}>
-            OpenRouter facture l’IA à l’usage. Reliez votre compte pour utiliser Sarah.
+            {personalBudget
+              ? 'Choisissez votre budget pour utiliser Sarah. Votre consommation est facturée à part.'
+              : 'Votre formule ne nécessite pas de compte personnel.'}
           </p>
         </header>
 
-        <div className={settings.sections}>
-          <section aria-labelledby="sarah-oauth-heading">
-            <h2 id="sarah-oauth-heading" className={settings.sectionHeading}>Connexion OpenRouter</h2>
-            {credentials.aiBillingMode === 'client_owned' ? (
-              <OpenRouterKeyGroup initialState={credentials} showGuideLink={false} />
-            ) : (
-              <p className={settings.note}>
-                Votre formule n’utilise pas de compte OpenRouter personnel.
-              </p>
-            )}
+        {personalBudget && <div className={settings.sections}>
+          <section aria-label="Votre budget">
+            <OpenRouterKeyGroup initialState={credentials} showGuideLink={false} />
+            {owner && !credentials.hasOwnKey && <>
             <p className={settings.notice}>
-              Votre mot de passe reste chez OpenRouter.
+              Votre mot de passe reste sur le site partenaire.
             </p>
             <ol className={styles.steps}>
               <li>
                 <span className={settings.tile} aria-hidden="true">1</span>
-                <p className={styles.stepCopy}>Choisissez « Connecter OpenRouter », puis identifiez-vous.</p>
+                <p className={styles.stepCopy}>Choisissez « Connecter mon compte », puis identifiez-vous.</p>
               </li>
               <li>
                 <span className={settings.tile} aria-hidden="true">2</span>
@@ -71,43 +68,34 @@ export default async function SarahGuidePage() {
               </li>
               <li>
                 <span className={settings.tile} aria-hidden="true">3</span>
-                <p className={styles.stepCopy}>Si tout est correct, autorisez la connexion. Dans Atelier, vérifiez que « Clé OpenRouter active » s’affiche.</p>
+                <p className={styles.stepCopy}>Autorisez la connexion. De retour dans Atelier, vérifiez que « Assistance activée » s’affiche.</p>
               </li>
             </ol>
+            </>}
           </section>
           <section aria-labelledby="sarah-limits-heading">
             <h2 id="sarah-limits-heading" className={settings.sectionHeading}>Garder la main sur vos dépenses</h2>
             <p className={settings.notice} data-tone="warn">
-              Fixez un plafond de dépense sur OpenRouter. Sans plafond, cette clé peut utiliser tout votre solde, y compris les recharges automatiques.
+              Fixez un plafond pour éviter de dépenser tout votre solde, recharges automatiques comprises.
             </p>
             <p className={settings.note}>
-              Retirer la clé dans Atelier ne l’arrête pas chez OpenRouter. Pour la désactiver, supprimez-la aussi sur OpenRouter.
+              Si vous retirez la clé dans Atelier, pensez aussi à la supprimer sur le site partenaire.
             </p>
-            <a className={screen.link} href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Gérer ou supprimer une clé OpenRouter</a>
+            <a className={screen.link} href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Gérer mes clés</a>
           </section>
 
           <section aria-labelledby="sarah-manual-heading">
             <h2 id="sarah-manual-heading" className={settings.sectionHeading}>Saisir une clé à la main</h2>
             <p className={styles.stepCopy}>
-              Ouvrez la page de vos clés OpenRouter et connectez-vous. Choisissez « Create API Key », fixez un plafond pour cette clé, puis copiez aussitôt la clé complète.
+              Connectez-vous sur le site partenaire. Choisissez « Create API Key », fixez un plafond, puis copiez la clé.
             </p>
             <div className={screen.setupActions}>
-              <a className={screen.link} href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Ouvrir mes clés OpenRouter</a>
-              <a className={screen.link} href="https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration" target="_blank" rel="noreferrer">Documentation OpenRouter — créer une clé</a>
+              <a className={screen.link} href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">Ouvrir mes clés</a>
             </div>
             <p className={styles.stepCopy}>
-              Dans le panneau « Clé OpenRouter » au-dessus, ouvrez « Saisir une clé manuellement ». Collez la clé entière dans le champ « Clé API », puis choisissez « Enregistrer la clé ».
+              Dans « Mon budget IA », choisissez « Saisir une clé manuellement ». Collez la clé dans « Clé de connexion », puis choisissez « Enregistrer la clé ».
             </p>
             <OpenRouterEvidence />
-          </section>
-
-
-          <section aria-labelledby="sarah-chatgpt-heading">
-            <h2 id="sarah-chatgpt-heading" className={settings.sectionHeading}>Et ChatGPT ?</h2>
-            <p className={settings.note}>
-              Votre abonnement ChatGPT ne couvre pas les dépenses OpenRouter.{' '}
-              <a href="https://developers.openai.com/siwc/token-sharing-open-source" target="_blank" rel="noreferrer">Documentation OpenAI : connexion avec ChatGPT</a>
-            </p>
           </section>
 
           <section aria-labelledby="sarah-help-heading">
@@ -122,12 +110,12 @@ export default async function SarahGuidePage() {
               {whatsappUrl && <a className={screen.link} href="mailto:contact@orsayn.fr">Écrire à contact@orsayn.fr</a>}
             </div>
           </section>
-        </div>
+        </div>}
 
-        {owner && (
+        {(owner || !personalBudget) && (
           <footer className={screen.setupFoot}>
             <nav className={screen.setupActions} aria-label="Continuer dans Atelier">
-              <Link className={screen.link} href="/dashboard">Continuer sans Sarah</Link>
+              <Link className={screen.link} href="/dashboard">{personalBudget && !credentials.hasOwnKey ? 'Continuer sans Sarah' : 'Ouvrir Atelier'}</Link>
             </nav>
           </footer>
         )}
