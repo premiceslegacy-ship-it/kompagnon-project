@@ -379,6 +379,13 @@ async function assertCutoverComplete(client, worker) {
   console.log(`Quote attachment schema gate passed for ${worker}.`)
 }
 
+async function assertAppSchemaComplete(client, worker) {
+  const { data, error } = await client.rpc('assert_atelier_app_schema_complete')
+  if (error) fail(`Application schema gate failed for ${worker}: ${safeMessage(error)}.`)
+  if (data !== true) fail(`Application schema gate did not confirm readiness for ${worker}.`)
+  console.log(`Application schema gate passed for ${worker}.`)
+}
+
 function inventoryPlan(worker, origin, inventory) {
   return {
     version: 1,
@@ -767,6 +774,7 @@ async function runApply(options) {
   const ready = await prepareAll(client, config.origin, config.serviceKey, mappingEntries, lookups)
   const result = await applyPrepared(client, config.origin, config.serviceKey, ready)
   await assertCutoverComplete(client, options.worker)
+  await assertAppSchemaComplete(client, options.worker)
   console.log(`Attachment cutover apply complete: moved ${result.moved}, deleted ${result.deleted}, resumed ${result.resumed}, already complete ${result.alreadyComplete}.`)
 }
 
@@ -774,7 +782,9 @@ export async function main(argv = process.argv.slice(2)) {
   const options = parseArgs(argv)
   if (options.mode === 'check') {
     const config = readTargetConfig(options.worker)
-    await assertCutoverComplete(makeClient(config), options.worker)
+    const client = makeClient(config)
+    await assertCutoverComplete(client, options.worker)
+    await assertAppSchemaComplete(client, options.worker)
     return
   }
   if (options.mode === 'inventory') {

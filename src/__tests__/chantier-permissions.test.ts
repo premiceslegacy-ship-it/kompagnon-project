@@ -6,10 +6,14 @@ function source(path: string) {
 }
 
 function functionBody(src: string, name: string) {
-  const start = src.indexOf(`export async function ${name}`)
+  const match = new RegExp(`(?:^|\\n)(?:export )?async function ${name}\\b`).exec(src)
+  const start = match ? match.index + (match[0].startsWith('\n') ? 1 : 0) : -1
   expect(start, `${name} should exist`).toBeGreaterThanOrEqual(0)
   const next = src.indexOf('\nexport async function ', start + 1)
-  return src.slice(start, next === -1 ? undefined : next)
+  const nextInternal = src.indexOf('\nasync function ', start + 1)
+  const candidates = [next, nextInternal].filter((value) => value !== -1)
+  const end = candidates.length ? Math.min(...candidates) : undefined
+  return src.slice(start, end)
 }
 
 describe('chantier server-action permission guards', () => {
@@ -82,6 +86,8 @@ describe('chantier server-action permission guards', () => {
     expect(functionBody(chantierQueries, 'getAllPointagesGlobal')).toContain("hasPermission('chantiers.manage_pointages')")
     expect(memberQueries).toContain('getMemberAccessibleChantiers')
     expect(functionBody(members, 'createPointageAsMember')).toContain('getMemberAccessibleChantiers')
+    expect(members).not.toContain('export async function createPointageAsMember')
+    expect(functionBody(members, 'pointMyHoursFromSpace')).toContain('getMemberSession')
   })
 
   it('protects maintenance production writes with server-side permissions', () => {

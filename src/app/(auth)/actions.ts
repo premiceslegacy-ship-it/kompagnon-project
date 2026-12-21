@@ -10,7 +10,7 @@ import { ATELIER_SENDER_NAME } from '@/lib/brand'
 import { headers } from 'next/headers'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { isSellableTier } from '@/lib/subscription-access'
-import { registerPendingSelfServiceSignup } from '@/lib/data/mutations/subscription-self-service'
+import { registerPendingSelfServiceSignup } from '@/lib/data/mutations/subscription-self-service-server'
 import { safeAuthReturnPath, setupAuthCallbackUrl } from '@/lib/auth-return'
 
 export type AuthState = {

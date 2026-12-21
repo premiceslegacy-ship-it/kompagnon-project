@@ -485,7 +485,7 @@ export async function verifyMemberToken(rawToken: string): Promise<VerifyMemberT
 
 // ─── 4. Pointage depuis l'espace membre ──────────────────────────────────────
 
-export async function createPointageAsMember(input: {
+async function createPointageAsMember(input: {
   memberId: string
   organizationId: string
   chantierId?: string

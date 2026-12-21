@@ -71,6 +71,7 @@ async function main(argv) {
     ['operator table security', 'assert_operator_table_security'],
     ['setup billing', 'assert_setup_billing_schema'],
     ['Stripe setup checkout', 'assert_stripe_setup_orders_schema'],
+    ['subscription checkout reservations', 'assert_subscription_checkout_schema'],
   ]) {
     const { data, error } = await client.rpc(rpc)
     if (error) {
