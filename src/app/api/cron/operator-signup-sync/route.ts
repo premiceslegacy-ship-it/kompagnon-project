@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyCronSecret } from '@/lib/cron-auth'
-import { registerPendingSelfServiceSignup } from '@/lib/data/mutations/subscription-self-service'
+import { registerPendingSelfServiceSignup } from '@/lib/data/mutations/subscription-self-service-server'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const dynamic = 'force-dynamic'

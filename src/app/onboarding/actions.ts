@@ -35,7 +35,7 @@ import {
   activateTrialForCurrentOrganization,
   ensureLockedEntitlement,
   registerSelfServiceOrganization,
-} from '@/lib/data/mutations/subscription-self-service'
+} from '@/lib/data/mutations/subscription-self-service-server'
 
 const ONBOARDED_COOKIE_OPTIONS = {
   httpOnly: true,

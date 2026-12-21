@@ -26,6 +26,7 @@ const entitlementSchema = z.discriminatedUnion('billing_model', [
   z.object({
     ...commonEntitlementFields,
     billing_model: z.literal('subscription'),
+    revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   }),
   z.object({
     ...commonEntitlementFields,
@@ -100,7 +101,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid setup entitlement' }, { status: 400 })
   }
 
-  const { data, error } = await createAdminClient().rpc('apply_operator_config', {
+  const rpc = payload.entitlement?.billing_model === 'subscription'
+    ? 'apply_subscription_config'
+    : 'apply_operator_config'
+  const { data, error } = await createAdminClient().rpc(rpc, {
     p_organization_id: payload.organization_id,
     p_modules: normalizedModules,
     p_quota_config: quotaConfig,

@@ -15,7 +15,7 @@ vi.mock('@/lib/pdf/server', () => ({
   renderQuotePdfBufferById: vi.fn(async () => null),
 }))
 
-import { buildOrganizationExportBundle } from '@/lib/organization-exports/build'
+import { buildOrganizationExportBundle, OrganizationExportTooLargeError } from '@/lib/organization-exports/build'
 
 type Row = Record<string, unknown>
 
@@ -127,5 +127,76 @@ describe('organization export bundle', () => {
     expect(Object.entries(archive.files).filter(([path, file]) => path.startsWith('files/chantier-expense-receipts/') && !file.dir)).toHaveLength(1)
     expect(manifest.data_complete).toBe(false)
     expect(manifest.warnings.some((warning) => warning.includes('justificatif'))).toBe(true)
+  })
+
+  it('refuse explicitement un export qui dépasse le plafond mémoire', async () => {
+    const organizationId = '11111111-1111-4111-8111-111111111111'
+    const client = {
+      from: (table: string) => new Query(table === 'organizations' ? [{ id: organizationId, name: 'Test Org', logo_url: null }] : []),
+      storage: { from: () => ({ download: async () => ({ data: new Blob(['x']), error: null }) }) },
+    }
+    createAdminClientMock.mockReturnValue(client)
+
+    await expect(buildOrganizationExportBundle({
+      organizationId,
+      exportId: 'export-limit',
+      maxContentBytes: 5,
+    })).rejects.toBeInstanceOf(OrganizationExportTooLargeError)
+  })
+
+  it('isole le plafond entre deux exports concurrents avec le client admin singleton', async () => {
+    const organizationId = '11111111-1111-4111-8111-111111111111'
+    const client = {
+      from: (table: string) => new Query(table === 'organizations'
+        ? [{ id: organizationId, name: 'Test Org', logo_url: null }]
+        : table === 'roles'
+          ? [{ id: 'role-1', organization_id: organizationId, name: 'Owner' }]
+          : []),
+      storage: { from: () => ({ download: async () => ({ data: new Blob(['x']), error: null }) }) },
+    }
+    createAdminClientMock.mockReturnValue(client)
+
+    const results = await Promise.allSettled([
+      buildOrganizationExportBundle({
+        organizationId,
+        exportId: 'export-large-budget',
+        maxContentBytes: 10_000,
+      }),
+      buildOrganizationExportBundle({
+        organizationId,
+        exportId: 'export-small-budget',
+        maxContentBytes: 1,
+      }),
+    ])
+
+    expect(results[0].status).toBe('fulfilled')
+    expect(results[1].status).toBe('rejected')
+    if (results[1].status === 'rejected') {
+      expect(results[1].reason).toBeInstanceOf(OrganizationExportTooLargeError)
+    }
+  })
+
+  it('refuse un fichier trop volumineux avant de le recopier en mémoire', async () => {
+    const organizationId = '11111111-1111-4111-8111-111111111111'
+    const chantierId = '22222222-2222-4222-8222-222222222222'
+    const largeFile = new Blob([new Uint8Array(2_048)], { type: 'image/jpeg' })
+    const arrayBuffer = vi.spyOn(largeFile, 'arrayBuffer')
+    const tables: Record<string, Row[]> = {
+      organizations: [{ id: organizationId, name: 'Test Org', logo_url: null }],
+      chantiers: [{ id: chantierId, organization_id: organizationId }],
+      chantier_photos: [{ chantier_id: chantierId, storage_path: 'photo.jpg' }],
+    }
+    createAdminClientMock.mockReturnValue({
+      from: (table: string) => new Query(tables[table] ?? []),
+      storage: { from: () => ({ download: async () => ({ data: largeFile, error: null }) }) },
+    })
+
+    await expect(buildOrganizationExportBundle({
+      organizationId,
+      exportId: 'export-large-file',
+      maxContentBytes: 1_024,
+    })).rejects.toBeInstanceOf(OrganizationExportTooLargeError)
+
+    expect(arrayBuffer).not.toHaveBeenCalled()
   })
 })
