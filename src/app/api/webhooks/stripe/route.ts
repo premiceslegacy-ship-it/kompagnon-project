@@ -68,6 +68,17 @@ async function retrieveStripeSubscription(subscriptionId: string): Promise<Strip
   return response.json() as Promise<StripeObject>
 }
 
+const subscriptionQueues = new Map<string, Promise<unknown>>()
+
+function serializeSubscription<T>(subscriptionId: string, task: () => Promise<T>): Promise<T> {
+  const previous = subscriptionQueues.get(subscriptionId) ?? Promise.resolve()
+  const next = previous.catch(() => {}).then(task)
+  subscriptionQueues.set(subscriptionId, next)
+  return next.finally(() => {
+    if (subscriptionQueues.get(subscriptionId) === next) subscriptionQueues.delete(subscriptionId)
+  })
+}
+
 async function resolveTenant(object: StripeObject): Promise<TenantContext | null> {
   const metadata = metadataOf(object)
   const sourceInstance = metadata.source_instance
@@ -171,6 +182,8 @@ async function applySubscriptionState(input: {
   subscription: StripeObject
   forcedStatus?: AccessStatus
   eventType: string
+  eventId?: string
+  eventCreatedAt?: number
   /** Motif de la facture Stripe (`subscription_create`, `subscription_cycle`, ...). */
   billingReason?: string | null
 }) {
@@ -183,6 +196,12 @@ async function applySubscriptionState(input: {
   if (subscriptionLookupError) throw new Error('Unable to inspect subscription billing before applying Stripe event')
   if (previous?.billing_model === 'setup') throw new Error(SETUP_BILLING_WEBHOOK_ERROR)
   if (!settings) throw new Error(`Organisation cockpit introuvable: ${sourceInstance}/${organizationId}`)
+
+  const eventCreatedMs = typeof input.eventCreatedAt === 'number' ? input.eventCreatedAt * 1000 : Date.now()
+  const previousCreatedMs = previous?.stripe_last_event_created_at
+    ? Date.parse(String(previous.stripe_last_event_created_at))
+    : 0
+  if (Number.isFinite(previousCreatedMs) && previousCreatedMs > eventCreatedMs) return
 
   const metadata = metadataOf(input.subscription)
   const priceId = input.subscription.items?.data?.[0]?.price?.id as string | undefined
@@ -242,6 +261,8 @@ async function applySubscriptionState(input: {
     // comme un essai terminé et lui enverrait « aucun prélèvement n'a été effectué ».
     trial_converted: previous?.trial_converted === true || ['active', 'past_due', 'canceling'].includes(accessStatus),
     payment_failed_at: accessStatus === 'past_due' || accessStatus === 'unpaid' ? previous?.payment_failed_at || now : null,
+    stripe_last_event_created_at: new Date(eventCreatedMs).toISOString(),
+    stripe_last_event_id: input.eventId ?? null,
     updated_at: now,
   }, { onConflict: 'source_instance,organization_id' })
   if (error) throw new Error(error.message)
@@ -297,9 +318,27 @@ async function applySubscriptionState(input: {
 }
 
 async function subscriptionForObject(object: StripeObject): Promise<StripeObject | null> {
-  if (object.object === 'subscription') return object
-  const id = subscriptionIdOf(object) || (typeof object.subscription === 'string' ? object.subscription : null)
+  const id = subscriptionIdOf(object) || (object.object === 'subscription' ? String(object.id || '') : '')
   return id ? retrieveStripeSubscription(id) : null
+}
+
+function statusAfterPaidInvoice(subscription: StripeObject): AccessStatus | undefined {
+  const status = String(subscription.status || '')
+  if (status === 'canceled' || status === 'incomplete_expired') return 'expired'
+  if (status === 'unpaid') return 'unpaid'
+  if (['active', 'trialing', 'past_due'].includes(status)) {
+    const cancelAt = typeof subscription.cancel_at === 'number' ? subscription.cancel_at : null
+    return cancelAt && cancelAt * 1000 > Date.now() && ['active', 'trialing'].includes(status)
+      ? 'canceling'
+      : 'active'
+  }
+  return undefined
+}
+
+function statusAfterFailedInvoice(subscription: StripeObject): AccessStatus {
+  const status = String(subscription.status || '')
+  if (status === 'canceled' || status === 'incomplete_expired') return 'expired'
+  return status === 'unpaid' ? 'unpaid' : 'past_due'
 }
 
 async function subscriptionForCheckout(session: StripeObject): Promise<StripeObject | null> {
@@ -554,7 +593,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
-  let event: { id: string; type: string; data: { object: StripeObject } }
+  let event: { id: string; type: string; created?: number; data: { object: StripeObject } }
   try { event = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
   if (!event || typeof event.id !== 'string' || !event.id || typeof event.type !== 'string' || !event.type
     || !event.data?.object || typeof event.data.object !== 'object' || Array.isArray(event.data.object)) {
@@ -606,34 +645,56 @@ export async function POST(req: NextRequest) {
   try {
     const object = event.data.object
     if (WATCHED_STRIPE_EVENTS[event.type] === true) {
-      const tenant = await resolveTenant(object)
-      if (!tenant) {
-        await recordOrphan(object, `Tenant introuvable pour ${event.type}`)
-      } else {
+      const subscriptionId = subscriptionIdOf(object) || (object.object === 'subscription' ? String(object.id || '') : '')
+      const applyEvent = async () => {
+        const tenant = await resolveTenant(object)
+        if (!tenant) {
+          await recordOrphan(object, `Tenant introuvable pour ${event.type}`)
+          return
+        }
         const subscription = event.type === 'checkout.session.completed'
           ? await subscriptionForCheckout(object)
           : await subscriptionForObject(object)
         if (!subscription) throw new Error(`Abonnement Stripe introuvable pour ${event.type}`)
 
+        const eventIdentity = {
+          eventId: event.id,
+          eventCreatedAt: typeof event.created === 'number' ? event.created : undefined,
+        }
         if (event.type === 'invoice.payment_failed') {
-          await applySubscriptionState({ tenant, subscription, forcedStatus: subscription.status === 'unpaid' ? 'unpaid' : 'past_due', eventType: 'payment_failed' })
+          await applySubscriptionState({
+            tenant,
+            subscription,
+            forcedStatus: statusAfterFailedInvoice(subscription),
+            eventType: 'payment_failed',
+            ...eventIdentity,
+          })
         } else if (event.type === 'invoice.paid') {
           const previousStatus = String(subscription.status || '') === 'past_due'
           await applySubscriptionState({
             tenant,
             subscription,
-            forcedStatus: subscription.cancel_at ? 'canceling' : 'active',
+            forcedStatus: statusAfterPaidInvoice(subscription),
             eventType: previousStatus ? 'payment_recovered' : 'payment_succeeded',
             billingReason: typeof object.billing_reason === 'string' ? object.billing_reason : null,
+            ...eventIdentity,
           })
         } else if (event.type === 'customer.subscription.deleted') {
-          await applySubscriptionState({ tenant, subscription, forcedStatus: 'expired', eventType: 'subscription_cancelled' })
+          await applySubscriptionState({
+            tenant,
+            subscription,
+            forcedStatus: 'expired',
+            eventType: 'subscription_cancelled',
+            ...eventIdentity,
+          })
         } else if (event.type === 'checkout.session.completed') {
-          await applySubscriptionState({ tenant, subscription, eventType: 'checkout_completed' })
+          await applySubscriptionState({ tenant, subscription, eventType: 'checkout_completed', ...eventIdentity })
         } else {
-          await applySubscriptionState({ tenant, subscription, eventType: 'subscription_updated' })
+          await applySubscriptionState({ tenant, subscription, eventType: 'subscription_updated', ...eventIdentity })
         }
       }
+      if (subscriptionId) await serializeSubscription(subscriptionId, applyEvent)
+      else await applyEvent()
     }
     await finishWebhookEvent(event.id, 'success')
     return NextResponse.json({ received: true })

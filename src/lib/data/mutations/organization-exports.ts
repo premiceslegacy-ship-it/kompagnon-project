@@ -15,6 +15,8 @@ import {
   ORGANIZATION_EXPORT_RETENTION_DAYS,
 } from '@/lib/organization-exports/shared'
 
+const STALE_EXPORT_PROCESSING_MS = 15 * 60 * 1000
+
 export async function createOrganizationExport(): Promise<{ error: string | null; warning: string | null }> {
   const membership = await getCurrentMembershipContext()
   if (!membership?.organizationId || !membership.userId) {
@@ -35,6 +37,18 @@ export async function createOrganizationExport(): Promise<{ error: string | null
   if (!organization) {
     return { error: 'Organisation introuvable.', warning: null }
   }
+
+  const staleBefore = new Date(Date.now() - STALE_EXPORT_PROCESSING_MS).toISOString()
+  await admin
+    .from('organization_exports')
+    .update({
+      status: 'failed',
+      error_message: 'Export interrompu avant la fin.',
+      completed_at: new Date().toISOString(),
+    })
+    .eq('organization_id', membership.organizationId)
+    .eq('status', 'processing')
+    .lt('created_at', staleBefore)
 
   const { data: processingExport } = await admin
     .from('organization_exports')

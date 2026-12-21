@@ -128,4 +128,19 @@ describe('organization export bundle', () => {
     expect(manifest.data_complete).toBe(false)
     expect(manifest.warnings.some((warning) => warning.includes('justificatif'))).toBe(true)
   })
+
+  it('refuse explicitement un export qui dépasse le plafond mémoire', async () => {
+    const organizationId = '11111111-1111-4111-8111-111111111111'
+    const client = {
+      from: (table: string) => new Query(table === 'organizations' ? [{ id: organizationId, name: 'Test Org', logo_url: null }] : []),
+      storage: { from: () => ({ download: async () => ({ data: new Blob(['x']), error: null }) }) },
+    }
+    createAdminClientMock.mockReturnValue(client)
+
+    await expect(buildOrganizationExportBundle({
+      organizationId,
+      exportId: 'export-limit',
+      maxContentBytes: 5,
+    })).rejects.toThrow(/trop volumineux/i)
+  })
 })

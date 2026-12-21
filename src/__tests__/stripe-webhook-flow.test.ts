@@ -352,13 +352,17 @@ describe('changement de formule et fin d’abonnement', () => {
 
   it('une résiliation programmée garde l’accès jusqu’à la date de fin', async () => {
     const cancelAt = NOW + 30 * 24 * 3600
-    await send('customer.subscription.updated', stripeSubscription({ cancel_at: cancelAt }))
+    const scheduled = stripeSubscription({ cancel_at: cancelAt })
+    h.stripeSubscriptions[SUB] = scheduled
+    await send('customer.subscription.updated', scheduled)
     expect(subscriptionRow()).toMatchObject({ access_status: 'canceling', is_active: true, trial_converted: true })
     expect(subscriptionRow().access_ends_at).toBe(new Date(cancelAt * 1000).toISOString())
   })
 
   it('la fin de l’abonnement coupe l’accès, remet le MRR à zéro et prévient le client', async () => {
-    await send('customer.subscription.deleted', stripeSubscription({ status: 'canceled' }))
+    const canceled = stripeSubscription({ status: 'canceled' })
+    h.stripeSubscriptions[SUB] = canceled
+    await send('customer.subscription.deleted', canceled)
 
     expect(subscriptionRow()).toMatchObject({ access_status: 'expired', mrr_ht: 0, is_active: false })
     expect(h.syncClientQuotaConfig.mock.calls.at(-1)![7]).toMatchObject({ access_status: 'expired' })
@@ -366,13 +370,43 @@ describe('changement de formule et fin d’abonnement', () => {
   })
 
   it('un client qui a payé n’est JAMAIS retraité comme un essai non converti après résiliation ou impayé', async () => {
-    await send('customer.subscription.deleted', stripeSubscription({ status: 'canceled' }))
+    const canceled = stripeSubscription({ status: 'canceled' })
+    h.stripeSubscriptions[SUB] = canceled
+    await send('customer.subscription.deleted', canceled)
     // Sans ce verrou, le cron d'expiration d'essai (trial_tier + trial_ends_at passé + non converti)
     // enverrait « Votre essai est terminé, aucun prélèvement n'a été effectué » à un abonné résilié.
     expect(subscriptionRow().trial_converted).toBe(true)
 
     await send('invoice.payment_failed', invoice('subscription_cycle'), undefined)
     expect(subscriptionRow().trial_converted).toBe(true)
+  })
+
+  it('un paiement livré après résiliation ne réactive pas l’abonnement', async () => {
+    const canceled = stripeSubscription({ status: 'canceled' })
+    h.stripeSubscriptions[SUB] = canceled
+    await send('customer.subscription.deleted', canceled)
+    expect(subscriptionRow()).toMatchObject({ access_status: 'expired', is_active: false })
+
+    await send('invoice.paid', invoice('subscription_cycle'))
+    expect(subscriptionRow()).toMatchObject({ access_status: 'expired', is_active: false })
+  })
+
+  it('un ancien subscription.updated ne réécrit pas l’état courant résilié', async () => {
+    const canceled = stripeSubscription({ status: 'canceled' })
+    h.stripeSubscriptions[SUB] = canceled
+    await send('customer.subscription.deleted', canceled)
+
+    await send('customer.subscription.updated', stripeSubscription({ status: 'active' }), undefined)
+    expect(subscriptionRow()).toMatchObject({ access_status: 'expired', is_active: false, stripe_status: 'canceled' })
+  })
+
+  it('un paiement retardé ne rouvre pas un abonnement impayé', async () => {
+    h.stripeSubscriptions[SUB] = stripeSubscription({ status: 'unpaid' })
+    await send('invoice.payment_failed', invoice('subscription_cycle'))
+    expect(subscriptionRow()).toMatchObject({ access_status: 'unpaid', is_active: false })
+
+    await send('invoice.paid', invoice('subscription_cycle'))
+    expect(subscriptionRow()).toMatchObject({ access_status: 'unpaid', is_active: false })
   })
 })
 

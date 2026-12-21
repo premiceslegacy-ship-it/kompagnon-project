@@ -5,6 +5,7 @@ import { InvoiceIssuanceAuthorityError, renderChantierPdfBufferById, renderContr
 import {
   ORGANIZATION_EXPORT_BUCKET,
   ORGANIZATION_EXPORT_KEEP_COUNT,
+  ORGANIZATION_EXPORT_MAX_CONTENT_BYTES,
   ORGANIZATION_EXPORT_RETENTION_DAYS,
   type OrganizationExportSummary,
 } from './shared'
@@ -24,6 +25,25 @@ type AdminClient = ReturnType<typeof createAdminClient>
 type BuildOrganizationExportBundleParams = {
   organizationId: string
   exportId: string
+  maxContentBytes?: number
+}
+
+type ExportBudget = { usedBytes: number; limitBytes: number }
+const exportBudgets = new WeakMap<JSZip, ExportBudget>()
+
+function beginExportBudget(zip: JSZip, limitBytes = ORGANIZATION_EXPORT_MAX_CONTENT_BYTES): ExportBudget {
+  const budget = { usedBytes: 0, limitBytes }
+  exportBudgets.set(zip, budget)
+  return budget
+}
+
+function reserveExportBytes(zip: JSZip, bytes: number) {
+  const budget = exportBudgets.get(zip)
+  if (!budget) return
+  if (budget.usedBytes + bytes > budget.limitBytes) {
+    throw new Error(`Export trop volumineux : la limite de ${Math.ceil(budget.limitBytes / (1024 * 1024))} Mo est dépassée.`)
+  }
+  budget.usedBytes += bytes
 }
 
 type BuildOrganizationExportBundleResult = {
@@ -151,6 +171,24 @@ const EXPORT_ID_BATCH_SIZE = 100
 const CHANTIER_RECEIPT_MAX_BYTES = 10 * 1024 * 1024
 const CHANTIER_RECEIPTS_BUCKET = 'chantier-photos'
 
+type ExportRowBudget = { usedBytes: number; limitBytes: number }
+const exportRowBudgets = new WeakMap<AdminClient, ExportRowBudget>()
+
+function beginExportRowBudget(admin: AdminClient, limitBytes = ORGANIZATION_EXPORT_MAX_CONTENT_BYTES) {
+  exportRowBudgets.set(admin, { usedBytes: 0, limitBytes })
+}
+
+function trackExportRows(admin: AdminClient, rows: Array<Record<string, unknown>>) {
+  const budget = exportRowBudgets.get(admin)
+  if (!budget || rows.length === 0) return
+  for (const row of rows) {
+    budget.usedBytes += Buffer.byteLength(JSON.stringify(row))
+    if (budget.usedBytes > budget.limitBytes) {
+      throw new Error(`Export trop volumineux : la limite de ${Math.ceil(budget.limitBytes / (1024 * 1024))} Mo est dépassée.`)
+    }
+  }
+}
+
 
 async function fetchOrgRows(
   admin: AdminClient,
@@ -173,6 +211,7 @@ async function fetchOrgRows(
       return rows
     }
     const page = data ?? []
+    trackExportRows(admin, page)
     rows.push(...page)
     if (page.length < EXPORT_PAGE_SIZE) return rows
   }
@@ -203,6 +242,7 @@ async function fetchRowsByForeignKey(
         return rows
       }
       const page = data ?? []
+      trackExportRows(admin, page)
       rows.push(...page)
       if (page.length < EXPORT_PAGE_SIZE) break
     }
@@ -216,7 +256,9 @@ function addCsvFile(
   rows: Array<Record<string, unknown>>,
   summary: OrganizationExportSummary,
 ) {
-  zip.file(path, rowsToCsv(rows))
+  const csv = rowsToCsv(rows)
+  reserveExportBytes(zip, Buffer.byteLength(csv))
+  zip.file(path, csv)
   const key = path.replace(/^csv\//, '').replace(/\.csv$/, '')
   summary.counts[key] = rows.length
 }
@@ -255,6 +297,7 @@ async function addFileToZip(
     return
   }
 
+  reserveExportBytes(zip, result.buffer.byteLength)
   zip.file(attachment.zipPath, result.buffer)
   const folder = attachment.zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
@@ -283,6 +326,7 @@ async function fetchReceivedInvoiceAllocations(
         return rows
       }
       const page = (data ?? []) as Array<Record<string, unknown>>
+      trackExportRows(admin, page)
       rows.push(...page)
       if (page.length < EXPORT_PAGE_SIZE) break
     }
@@ -333,7 +377,9 @@ async function addReceivedInvoiceSourceFile(
     ? invoice.original_source_name
     : null) ?? 'facture-fournisseur.pdf'
   const zipPath = `files/received-invoice-sources/${sanitizeFileName(invoiceId, 'facture')}/${sanitizeFileName(sourceName, 'facture-fournisseur.pdf')}`
-  zip.file(zipPath, await blobToBuffer(file))
+  const sourceBuffer = await blobToBuffer(file)
+  reserveExportBytes(zip, sourceBuffer.byteLength)
+  zip.file(zipPath, sourceBuffer)
   const folder = zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
 }
@@ -388,7 +434,9 @@ async function addChantierExpenseReceiptFile(
   }
 
   const zipPath = `files/chantier-expense-receipts/${sanitizeFileName(chantierId, 'chantier')}/${sanitizeFileName(expenseId, 'depense')}-${sanitizeFileName(basename(storagePath), 'justificatif')}`
-  zip.file(zipPath, await blobToBuffer(file))
+  const receiptBuffer = await blobToBuffer(file)
+  reserveExportBytes(zip, receiptBuffer.byteLength)
+  zip.file(zipPath, receiptBuffer)
   const folder = zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
 }
@@ -533,6 +581,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF du devis ${quoteId}.`)
       continue
     }
+    reserveExportBytes(zip, rendered.buffer.byteLength)
     zip.file(`pdfs/quotes/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/quotes'] = (summary.files['pdfs/quotes'] ?? 0) + 1
   }
@@ -555,6 +604,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF de la facture ${invoiceId}.`)
       continue
     }
+    reserveExportBytes(zip, rendered.buffer.byteLength)
     zip.file(`pdfs/invoices/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/invoices'] = (summary.files['pdfs/invoices'] ?? 0) + 1
   }
@@ -562,6 +612,7 @@ async function fetchPdfArtifacts(
   for (const contractId of contractIds) {
     const rendered = await renderContractPdfBufferById(contractId, organizationId)
     if (!rendered) continue
+    reserveExportBytes(zip, rendered.buffer.byteLength)
     zip.file(`pdfs/contracts/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/contracts'] = (summary.files['pdfs/contracts'] ?? 0) + 1
   }
@@ -572,6 +623,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF du chantier ${chantierId}.`)
       continue
     }
+    reserveExportBytes(zip, rendered.buffer.byteLength)
     zip.file(`pdfs/chantiers/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/chantiers'] = (summary.files['pdfs/chantiers'] ?? 0) + 1
   }
@@ -619,9 +671,12 @@ export async function cleanupOrganizationExports(
 export async function buildOrganizationExportBundle({
   organizationId,
   exportId,
+  maxContentBytes,
 }: BuildOrganizationExportBundleParams): Promise<BuildOrganizationExportBundleResult> {
   const admin = createAdminClient()
   const zip = new JSZip()
+  beginExportBudget(zip, maxContentBytes)
+  beginExportRowBudget(admin, maxContentBytes)
   const summary: OrganizationExportSummary = {
     counts: {},
     files: {},
@@ -805,6 +860,7 @@ export async function buildOrganizationExportBundle({
     const logoResult = await downloadFromPublicUrl(logoUrl)
     if (logoResult) {
       const ext = extensionFromContentType(logoResult.contentType)
+      reserveExportBytes(zip, logoResult.buffer.byteLength)
       zip.file(`files/logos/${sanitizeFileName(String(organization.name ?? 'logo'), 'logo')}.${ext}`, logoResult.buffer)
       summary.files['files/logos'] = (summary.files['files/logos'] ?? 0) + 1
     } else {
@@ -868,26 +924,25 @@ export async function buildOrganizationExportBundle({
   const fileName = `${sanitizeFileName(String(organization.name ?? organizationId), 'organisation')}-export-${generatedAt.slice(0, 10)}.zip`
   const bundlePath = `${organizationId}/${generatedAt}/${sanitizeFileName(exportId, 'export')}-${fileName}`
 
-  zip.file(
-    'manifest.json',
-    JSON.stringify(
-      {
-        export_id: exportId,
-        organization_id: organizationId,
-        organization_name: organization.name ?? null,
-        generated_at: generatedAt,
-        retention_days: ORGANIZATION_EXPORT_RETENTION_DAYS,
-        counts: summary.counts,
-        files: summary.files,
-        data_complete: summary.data_complete,
-        invoice_documents_complete: summary.invoice_documents_complete,
-        received_invoice_documents_complete: summary.received_invoice_documents_complete,
-        warnings: summary.warnings,
-      },
-      null,
-      2,
-    ),
+  const manifest = JSON.stringify(
+    {
+      export_id: exportId,
+      organization_id: organizationId,
+      organization_name: organization.name ?? null,
+      generated_at: generatedAt,
+      retention_days: ORGANIZATION_EXPORT_RETENTION_DAYS,
+      counts: summary.counts,
+      files: summary.files,
+      data_complete: summary.data_complete,
+      invoice_documents_complete: summary.invoice_documents_complete,
+      received_invoice_documents_complete: summary.received_invoice_documents_complete,
+      warnings: summary.warnings,
+    },
+    null,
+    2,
   )
+  reserveExportBytes(zip, Buffer.byteLength(manifest))
+  zip.file('manifest.json', manifest)
 
   const uint8Array = await zip.generateAsync({
     type: 'uint8array',

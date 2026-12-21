@@ -247,7 +247,7 @@ describe('quote editor recovery', () => {
   })
 
   it('warns and protects navigation when local recovery storage is unavailable', () => {
-    const storageSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    const storageSpy = vi.spyOn(Object.getPrototypeOf(window.sessionStorage), 'setItem').mockImplementation(() => {
       throw new DOMException('Storage full', 'QuotaExceededError')
     })
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)

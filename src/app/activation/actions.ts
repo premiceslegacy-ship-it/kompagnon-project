@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import {
   activateTrialForCurrentOrganization,
   createSelfServiceCheckout,
-} from '@/lib/data/mutations/subscription-self-service'
+} from '@/lib/data/mutations/subscription-self-service-server'
 import { createOrganizationExport } from '@/lib/data/mutations/organization-exports'
 import { createStripePortalSession } from '@/lib/data/mutations/stripe-portal'
 import { isSellableTier } from '@/lib/subscription-access'
