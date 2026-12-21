@@ -380,8 +380,9 @@ async function assertCutoverComplete(client, worker) {
 }
 
 async function assertAppSchemaComplete(client, worker) {
-  const { error } = await client.rpc('assert_atelier_app_schema_complete')
+  const { data, error } = await client.rpc('assert_atelier_app_schema_complete')
   if (error) fail(`Application schema gate failed for ${worker}: ${safeMessage(error)}.`)
+  if (data !== true) fail(`Application schema gate did not confirm readiness for ${worker}.`)
   console.log(`Application schema gate passed for ${worker}.`)
 }
 

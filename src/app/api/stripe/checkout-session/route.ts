@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
   const successUrl = new URL(returnUrl)
   successUrl.searchParams.set('checkout', 'success')
   successUrl.searchParams.set('session_id', '{CHECKOUT_SESSION_ID}')
+  const successUrlForStripe = successUrl.toString().replace('%7BCHECKOUT_SESSION_ID%7D', '{CHECKOUT_SESSION_ID}')
   const cancelUrl = new URL('/activation?checkout=cancelled', settings.app_url).toString()
 
   type CheckoutReservation = {
@@ -77,55 +78,78 @@ export async function POST(req: NextRequest) {
   let reservation = claimedData as CheckoutReservation
   if (reservation.result === 'existing') {
     if (reservation.tier === tier && reservation.checkout_url && reservation.checkout_session_id) {
+      const { error: preferenceError } = await operator.from('operator_client_subscriptions').update({
+        preferred_tier: tier,
+        updated_at: new Date().toISOString(),
+      }).eq('source_instance', sourceInstance).eq('organization_id', organizationId)
+      if (preferenceError) {
+        console.error('[stripe/checkout-session] preference:', preferenceError.message)
+        return NextResponse.json({ error: 'Impossible de finaliser le paiement sécurisé' }, { status: 500 })
+      }
       return NextResponse.json({ url: reservation.checkout_url })
     }
-    if (!reservation.checkout_session_id || !reservation.tier) {
-      return NextResponse.json({ error: 'Un paiement est déjà en cours de préparation pour cette organisation.' }, { status: 409 })
-    }
-    const previousSessionId = encodeURIComponent(reservation.checkout_session_id)
-    const previousResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}`, {
-      headers: { Authorization: `Bearer ${stripeKey}` },
-    })
-    const previousSession = await previousResponse.json().catch(() => ({})) as { status?: string }
-    if (!previousResponse.ok) {
-      return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
-    }
-    if (previousSession.status === 'open') {
-      const expireResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}/expire`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${stripeKey}` },
-      })
-      if (!expireResponse.ok) {
+    if (!reservation.checkout_session_id) {
+      if (reservation.tier !== tier || !reservation.reservation_id) {
+        return NextResponse.json({ error: 'Un paiement est déjà en cours de préparation pour cette organisation.' }, { status: 409 })
+      }
+      // Reprend une réservation restée sans session après un échec réseau ou
+      // un arrêt entre la réservation et son rattachement. Stripe reçoit la
+      // même clé d’idempotence pour cette reservation_id.
+      reservation = { ...reservation, result: 'reserved' }
+    } else {
+      if (!reservation.tier) {
         return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
       }
-    } else if (previousSession.status !== 'expired') {
-      return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
-    }
-    const { data: replacedData, error: replaceError } = await operator.rpc('replace_subscription_checkout', {
-      p_source_instance: sourceInstance,
-      p_organization_id: organizationId,
-      p_tier: tier,
-      p_previous_session_id: reservation.checkout_session_id,
-      p_previous_tier: reservation.tier,
-    })
-    if (replaceError || !replacedData || typeof replacedData !== 'object') {
-      console.error('[stripe/checkout-session] replacement:', replaceError?.message)
-      return NextResponse.json({ error: 'Impossible de préparer le paiement sécurisé' }, { status: 500 })
-    }
-    reservation = replacedData as CheckoutReservation
-    if (reservation.result !== 'reserved') {
-      return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+      const previousSessionId = encodeURIComponent(reservation.checkout_session_id)
+      const previousResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}`, {
+        headers: { Authorization: `Bearer ${stripeKey}` },
+      })
+      const previousSession = await previousResponse.json().catch(() => ({})) as { id?: string; status?: string }
+      if (!previousResponse.ok || previousSession.id !== reservation.checkout_session_id) {
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+      }
+      if (previousSession.status === 'open') {
+        const expireResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}/expire`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${stripeKey}` },
+        })
+        if (!expireResponse.ok) {
+          return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+        }
+      } else if (previousSession.status !== 'expired') {
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+      }
+      const { data: replacedData, error: replaceError } = await operator.rpc('replace_subscription_checkout', {
+        p_source_instance: sourceInstance,
+        p_organization_id: organizationId,
+        p_tier: tier,
+        p_previous_session_id: reservation.checkout_session_id,
+        p_previous_tier: reservation.tier,
+      })
+      if (replaceError || !replacedData || typeof replacedData !== 'object') {
+        console.error('[stripe/checkout-session] replacement:', replaceError?.message)
+        return NextResponse.json({ error: 'Impossible de préparer le paiement sécurisé' }, { status: 500 })
+      }
+      reservation = replacedData as CheckoutReservation
+      if (reservation.result !== 'reserved') {
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+      }
     }
   }
   if (reservation.result !== 'reserved' || !reservation.reservation_id) {
     return NextResponse.json({ error: 'Impossible de préparer le paiement sécurisé' }, { status: 500 })
+  }
+  const reservationExpiresAt = reservation.expires_at ? Date.parse(reservation.expires_at) : NaN
+  if (!Number.isFinite(reservationExpiresAt) || reservationExpiresAt <= Date.now() + 30 * 60 * 1000) {
+    return NextResponse.json({ error: 'La réservation du paiement a expiré. Réessayez.' }, { status: 409 })
   }
 
   const params = new URLSearchParams({
     mode: 'subscription',
     'line_items[0][price]': priceId,
     'line_items[0][quantity]': '1',
-    success_url: successUrl.toString(),
+    expires_at: String(Math.floor(reservationExpiresAt / 1000)),
+    success_url: successUrlForStripe,
     cancel_url: cancelUrl,
     client_reference_id: organizationId,
     'metadata[source_instance]': sourceInstance,
@@ -165,15 +189,30 @@ export async function POST(req: NextRequest) {
     p_checkout_session_id: stripeData.id,
     p_checkout_url: stripeData.url,
   })
+  let checkoutUrl = stripeData.url
   if (attachError || attached !== true) {
-    console.error('[stripe/checkout-session] attachment:', attachError?.message)
-    return NextResponse.json({ error: 'Impossible de finaliser le paiement sécurisé' }, { status: 502 })
+    const { data: currentData, error: currentError } = await operator.rpc('claim_subscription_checkout', {
+      p_source_instance: sourceInstance,
+      p_organization_id: organizationId,
+      p_tier: tier,
+    })
+    const current = currentData && typeof currentData === 'object' ? currentData as CheckoutReservation & { result?: string } : null
+    if (currentError || current?.result !== 'existing' || current.reservation_id !== reservation.reservation_id
+      || current.checkout_session_id !== stripeData.id || !current.checkout_url) {
+      console.error('[stripe/checkout-session] attachment:', attachError?.message || currentError?.message)
+      return NextResponse.json({ error: 'Impossible de finaliser le paiement sécurisé' }, { status: 502 })
+    }
+    checkoutUrl = current.checkout_url
   }
 
-  await operator.from('operator_client_subscriptions').update({
+  const { error: preferenceError } = await operator.from('operator_client_subscriptions').update({
     preferred_tier: tier,
     updated_at: new Date().toISOString(),
   }).eq('source_instance', sourceInstance).eq('organization_id', organizationId)
+  if (preferenceError) {
+    console.error('[stripe/checkout-session] preference:', preferenceError.message)
+    return NextResponse.json({ error: 'Impossible de finaliser le paiement sécurisé' }, { status: 502 })
+  }
 
-  return NextResponse.json({ url: stripeData.url })
+  return NextResponse.json({ url: checkoutUrl })
 }

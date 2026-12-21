@@ -14,7 +14,10 @@ type Row = Record<string, any>
 const h = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   sendAuthEmail: vi.fn(async (_input: { to: string; subject: string; html: string }) => ({ error: null as string | null })),
-  syncClientQuotaConfig: vi.fn(async (..._args: unknown[]) => ({ status: 'synced' as const, error: null })),
+  syncClientQuotaConfig: vi.fn(async (..._args: unknown[]) => ({
+    status: 'synced' as 'synced' | 'pending_manual' | 'skipped' | 'failed',
+    error: null as string | null,
+  })),
   initializeQuotasForTier: vi.fn(async (..._args: unknown[]) => undefined),
   recordOperatorClientEvent: vi.fn(async (..._args: unknown[]) => undefined),
   stripeSubscriptions: {} as Record<string, Row>,
@@ -41,8 +44,9 @@ function from(name: string) {
     update: (values: Row) => { patch = values; return query },
     maybeSingle: async () => ({ data: matching()[0] ? { ...matching()[0] } : null, error: null }),
     then: (resolve: (value: unknown) => unknown) => {
-      if (patch) matching().forEach((row) => Object.assign(row, patch))
-      return resolve({ data: patch ? null : matching().map((row) => ({ ...row })), error: null })
+      const selected = matching()
+      if (patch) selected.forEach((row) => Object.assign(row, patch))
+      return resolve({ data: selected.map((row) => ({ ...row })), error: null })
     },
   }
   return {
@@ -52,7 +56,10 @@ function from(name: string) {
       if (name === 'webhook_events' && table(name).some((r) => r.provider === row.provider && r.source_id === row.source_id)) {
         return { error: { code: '23505' } }
       }
-      table(name).push({ ...row })
+      table(name).push({
+        ...row,
+        ...(name === 'webhook_events' ? { received_at: row.received_at ?? new Date().toISOString() } : {}),
+      })
       return { error: null }
     },
     upsert: async (row: Row) => {
@@ -66,7 +73,36 @@ function from(name: string) {
 }
 
 vi.mock('@/lib/supabase/operator', () => ({
-  createOperatorAdminClient: () => ({ from }),
+  createOperatorAdminClient: () => ({
+    from,
+    rpc: async (name: string, args: Row) => {
+      if (name !== 'apply_stripe_subscription_event') return { data: null, error: null }
+      const current = table('operator_client_subscriptions').find((row) =>
+        row.source_instance === args.p_source_instance && row.organization_id === args.p_organization_id)
+      const state = args.p_state as Row
+      if (current?.billing_model === 'setup') return { data: 'setup', error: null }
+      const previousTime = current?.stripe_last_event_created_at
+        ? Date.parse(current.stripe_last_event_created_at)
+        : null
+      const incomingTime = Date.parse(String(args.p_event_created_at))
+      if (previousTime !== null && previousTime > incomingTime) return { data: 'stale', error: null }
+      if (current?.stripe_subscription_id && current.stripe_subscription_id !== state.stripe_subscription_id
+        && !['canceled', 'incomplete_expired'].includes(current.stripe_status)) {
+        return { data: 'stale', error: null }
+      }
+      if (current && current.stripe_subscription_id === state.stripe_subscription_id
+        && ['canceled', 'incomplete_expired'].includes(current.stripe_status)
+        && !['canceled', 'incomplete_expired'].includes(state.stripe_status)) {
+        return { data: 'stale', error: null }
+      }
+      if (current) Object.assign(current, state, {
+        trial_converted: current.trial_converted === true || state.trial_converted === true,
+        stripe_last_event_created_at: args.p_event_created_at,
+        stripe_last_event_id: args.p_event_id,
+      })
+      return { data: 'applied', error: null }
+    },
+  }),
   isOperatorModeEnabled: () => true,
 }))
 vi.mock('@/lib/email', () => ({ sendAuthEmail: h.sendAuthEmail }))
@@ -110,8 +146,14 @@ function stripeSubscription(overrides: Row = {}): Row {
   }
 }
 
-async function send(type: string, object: Row, eventId = `evt_${++eventCounter}`, signatureSecret = SECRET) {
-  const body = JSON.stringify({ id: eventId, type, data: { object } })
+async function send(
+  type: string,
+  object: Row,
+  eventId = `evt_${++eventCounter}`,
+  signatureSecret = SECRET,
+  created = NOW + eventCounter,
+) {
+  const body = JSON.stringify({ id: eventId, type, created, data: { object } })
   const timestamp = Math.floor(Date.now() / 1000)
   const signature = createHmac('sha256', signatureSecret).update(`${timestamp}.${body}`).digest('hex')
   const request = new NextRequest('http://localhost/api/webhooks/stripe', {
@@ -179,6 +221,21 @@ describe('webhook Stripe : sécurité', () => {
     expect(await second.json()).toMatchObject({ duplicate: true })
     expect(emails()).toHaveLength(1)
   })
+  it.each(['skipped', 'pending_manual'] as const)('retente quand la synchronisation self-service est %s', async (status) => {
+    const eventId = `evt_sync_${status}`
+    h.syncClientQuotaConfig.mockResolvedValueOnce({ status, error: 'not synchronized' })
+
+    const first = await send('invoice.paid', invoice('subscription_create'), eventId, SECRET, NOW + 500)
+    expect(first.status).toBe(500)
+    expect(table('webhook_events').find((row) => row.source_id === eventId)).toMatchObject({ status: 'failed' })
+
+    const retry = await send('invoice.paid', invoice('subscription_create'), eventId, SECRET, NOW + 500)
+
+    expect(retry.status).toBe(200)
+    expect(subscriptionRow()).toMatchObject({ access_status: 'active', stripe_last_event_id: eventId })
+    expect(h.syncClientQuotaConfig).toHaveBeenCalledTimes(2)
+  })
+
   it('refuse un webhook Stripe tardif sans toucher à un setup payé et demande une revue opérateur', async () => {
     const setup = subscriptionRow()
     Object.assign(setup, { billing_model: 'setup', stripe_subscription_id: SUB, tier: 'setup_only', access_status: 'active', mrr_ht: 0 })
@@ -195,7 +252,7 @@ describe('webhook Stripe : sécurité', () => {
     expect(emails()).toHaveLength(0)
     expect(table('webhook_events').at(-1)).toMatchObject({ status: 'failed', error_msg: expect.stringContaining('manually paid setup') })
   })
-  it('ne répond pas 200 au doublon encore en traitement quand le tenant est setup', async () => {
+  it('renvoie 503 tant qu’une livraison précédente détient la revendication', async () => {
     const setup = subscriptionRow()
     Object.assign(setup, { billing_model: 'setup', stripe_subscription_id: SUB, tier: 'setup_only', access_status: 'active', mrr_ht: 0 })
     const before = { ...setup }
@@ -210,13 +267,10 @@ describe('webhook Stripe : sécurité', () => {
 
     const response = await send('invoice.paid', invoice('subscription_create'), eventId)
 
-    expect(response.status).toBe(500)
-    expect(await response.json()).toEqual({ error: 'Manual setup billing requires operator review' })
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: 'Event processing' })
     expect(subscriptionRow()).toEqual(before)
-    expect(table('webhook_events').find((row) => row.source_id === eventId)).toMatchObject({
-      status: 'failed',
-      error_msg: expect.stringContaining('manually paid setup'),
-    })
+    expect(table('webhook_events').find((row) => row.source_id === eventId)).toMatchObject({ status: 'processing' })
     expect(h.syncClientQuotaConfig).not.toHaveBeenCalled()
     expect(emails()).toHaveLength(0)
   })
@@ -407,6 +461,53 @@ describe('changement de formule et fin d’abonnement', () => {
 
     await send('invoice.paid', invoice('subscription_cycle'))
     expect(subscriptionRow()).toMatchObject({ access_status: 'unpaid', is_active: false })
+  })
+  it('ignore un échec antérieur à l’état déjà appliqué', async () => {
+    h.stripeSubscriptions[SUB] = stripeSubscription()
+    await send('customer.subscription.updated', stripeSubscription(), 'evt_newer', SECRET, NOW + 100)
+    const syncCount = h.syncClientQuotaConfig.mock.calls.length
+    h.stripeSubscriptions[SUB] = stripeSubscription({ status: 'past_due' })
+
+    const response = await send('invoice.payment_failed', invoice('subscription_cycle'), 'evt_older', SECRET, NOW + 99)
+
+    expect(response.status).toBe(200)
+    expect(subscriptionRow()).toMatchObject({ access_status: 'active', stripe_status: 'active', stripe_last_event_id: 'evt_newer' })
+    expect(h.syncClientQuotaConfig).toHaveBeenCalledTimes(syncCount)
+    expect(emails()).toHaveLength(0)
+  })
+
+  it('à timestamp égal accepte l’état Stripe relu, sans ordonner les identifiants d’événement', async () => {
+    const sameSecond = NOW + 200
+    h.stripeSubscriptions[SUB] = stripeSubscription()
+    await send('customer.subscription.updated', stripeSubscription(), 'evt_z', SECRET, sameSecond)
+    h.stripeSubscriptions[SUB] = stripeSubscription({ status: 'past_due' })
+
+    const response = await send('invoice.payment_failed', invoice('subscription_cycle'), 'evt_a', SECRET, sameSecond)
+
+    expect(response.status).toBe(200)
+    expect(subscriptionRow()).toMatchObject({ access_status: 'past_due', stripe_status: 'past_due', stripe_last_event_id: 'evt_a' })
+  })
+
+  it('une notification tardive de l’ancien abonnement ne verrouille pas le nouvel abonnement actif', async () => {
+    const canceled = stripeSubscription({ status: 'canceled' })
+    h.stripeSubscriptions[SUB] = canceled
+    await send('customer.subscription.deleted', canceled, 'evt_old_cancel', SECRET, NOW + 300)
+
+    const renewed = stripeSubscription({ id: 'sub_new', status: 'active' })
+    h.stripeSubscriptions.sub_new = renewed
+    await send('customer.subscription.updated', renewed, 'evt_new_subscription', SECRET, NOW + 301)
+    const syncCount = h.syncClientQuotaConfig.mock.calls.length
+
+    const oldNotice = await send('customer.subscription.deleted', canceled, 'evt_late_old_cancel', SECRET, NOW + 302)
+
+    expect(oldNotice.status).toBe(200)
+    expect(subscriptionRow()).toMatchObject({
+      stripe_subscription_id: 'sub_new',
+      stripe_status: 'active',
+      access_status: 'active',
+      is_active: true,
+    })
+    expect(h.syncClientQuotaConfig).toHaveBeenCalledTimes(syncCount)
   })
 })
 

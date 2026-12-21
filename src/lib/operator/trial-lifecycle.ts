@@ -15,7 +15,7 @@ import {
   normalizeEinvoicingConfigFromDb,
   type EinvoicingConfig,
 } from '@/lib/einvoicing-config'
-import { getSetupEntitlement, type EntitlementSyncPayload } from '@/lib/subscription-access'
+import { getSetupEntitlement, isAccessStatus, isSellableTier, type EntitlementSyncPayload } from '@/lib/subscription-access'
 import { TRIAL_DURATION_DAYS, TRIAL_TIER } from '@/lib/subscription-terms'
 
 const AI_BILLING_MODES = new Set(['orsayn_shared', 'client_owned'])
@@ -182,13 +182,18 @@ export async function syncClientQuotaConfig(
   // abonnement ne doit pas reprendre son payeur ou son état après l'achat setup.
   const { data: current, error: currentError } = await operator
     .from('operator_client_subscriptions')
-    .select('billing_model, access_status, entitlement_revision, einvoicing_mode, einvoicing_provider, einvoicing_environment, einvoicing_annuaire_status, oauth_status, oauth_connected_at, super_pdp_connection_id, super_pdp_emission_enabled, super_pdp_reception_enabled')
+    .select('billing_model, access_status, entitlement_revision, tier, preferred_tier, trial_tier, trial_started_at, trial_ends_at, access_ends_at, ai_billing_mode, overflow_mode, einvoicing_mode, einvoicing_provider, einvoicing_environment, einvoicing_annuaire_status, oauth_status, oauth_connected_at, super_pdp_connection_id, super_pdp_emission_enabled, super_pdp_reception_enabled')
     .eq('source_instance', sourceInstance)
     .eq('organization_id', organizationId)
     .maybeSingle()
-  if (currentError || (current?.billing_model === 'setup' && (
-    !Number.isSafeInteger(current.entitlement_revision) || current.entitlement_revision < 0
-    || !['active', 'locked'].includes(current.access_status)
+  const sendingEntitlement = current?.billing_model === 'setup' || Boolean(entitlement)
+  const currentTier = current?.access_status === 'trialing' ? current.trial_tier ?? current.tier : current?.tier
+  if (currentError || (sendingEntitlement && (
+    !current || !Number.isSafeInteger(current.entitlement_revision) || current.entitlement_revision < 0
+    || (current.billing_model === 'setup'
+      ? !['active', 'locked'].includes(current.access_status)
+      : entitlement?.billing_model !== 'subscription' || current.billing_model !== 'subscription' || !isAccessStatus(current.access_status)
+        || !isSubscriptionTier(currentTier) || !isSellableTier(current.preferred_tier))
   ))) {
     const errorMessage = 'État commercial autoritaire impossible à vérifier'
     await operator.from('operator_client_settings').update({
@@ -201,6 +206,22 @@ export async function syncClientQuotaConfig(
     aiBillingMode = 'client_owned'
     overflowMode = 'block'
     entitlement = getSetupEntitlement(current.access_status === 'active', current.entitlement_revision)
+  } else if (current && entitlement) {
+    // The revision and the access it describes must come from the same read.
+    tier = currentTier
+    aiBillingMode = current.ai_billing_mode === 'client_owned' ? 'client_owned' : 'orsayn_shared'
+    overflowMode = isOverflowMode(current.overflow_mode) ? current.overflow_mode : 'block'
+    entitlement = {
+      billing_model: 'subscription',
+      effective_tier: tier,
+      preferred_tier: current.preferred_tier,
+      access_status: current.access_status,
+      access_ends_at: current.access_ends_at,
+      trial_started_at: current.trial_started_at,
+      trial_ends_at: current.trial_ends_at,
+    }
+  }
+  if (current && sendingEntitlement) {
     einvoicingConfig = normalizeEinvoicingConfigFromDb({
       mode: current.einvoicing_mode,
       provider: current.einvoicing_provider,
@@ -234,7 +255,7 @@ export async function syncClientQuotaConfig(
     overflow_mode: overflowMode,
     ai_billing_mode: aiBillingMode,
     einvoicing_config: einvoicingConfig,
-    ...(entitlement ? { entitlement } : {}),
+    ...(current && entitlement ? { entitlement: { ...entitlement, revision: current.entitlement_revision } } : {}),
   })
   const { signature, timestamp } = signOperatorRequest(body, secret)
 

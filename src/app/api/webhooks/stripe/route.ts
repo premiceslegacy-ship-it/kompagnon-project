@@ -182,8 +182,8 @@ async function applySubscriptionState(input: {
   subscription: StripeObject
   forcedStatus?: AccessStatus
   eventType: string
-  eventId?: string
-  eventCreatedAt?: number
+  eventId: string
+  eventCreatedAt: number
   /** Motif de la facture Stripe (`subscription_create`, `subscription_cycle`, ...). */
   billingReason?: string | null
 }) {
@@ -197,11 +197,8 @@ async function applySubscriptionState(input: {
   if (previous?.billing_model === 'setup') throw new Error(SETUP_BILLING_WEBHOOK_ERROR)
   if (!settings) throw new Error(`Organisation cockpit introuvable: ${sourceInstance}/${organizationId}`)
 
-  const eventCreatedMs = typeof input.eventCreatedAt === 'number' ? input.eventCreatedAt * 1000 : Date.now()
-  const previousCreatedMs = previous?.stripe_last_event_created_at
-    ? Date.parse(String(previous.stripe_last_event_created_at))
-    : 0
-  if (Number.isFinite(previousCreatedMs) && previousCreatedMs > eventCreatedMs) return
+  const eventCreatedMs = input.eventCreatedAt * 1000
+
 
   const metadata = metadataOf(input.subscription)
   const priceId = input.subscription.items?.data?.[0]?.price?.id as string | undefined
@@ -242,30 +239,35 @@ async function applySubscriptionState(input: {
   const renewsAt = periodEndOf(input.subscription)
   const stripeCustomerId = typeof input.subscription.customer === 'string' ? input.subscription.customer : previous?.stripe_customer_id
   const stripeSubscriptionId = String(input.subscription.id || previous?.stripe_subscription_id || '')
-  const { error } = await operator.from('operator_client_subscriptions').upsert({
-    source_instance: sourceInstance,
-    organization_id: organizationId,
-    tier: syncedTier,
-    preferred_tier: preferredTier,
-    access_status: accessStatus,
-    access_ends_at: accessEndsAt,
-    cancel_at: accessStatus === 'canceling' ? accessEndsAt : null,
-    stripe_status: stripeStatus,
-    stripe_customer_id: stripeCustomerId || null,
-    stripe_subscription_id: stripeSubscriptionId || null,
-    mrr_ht: mrr,
-    is_active: ['active', 'past_due', 'canceling', 'trialing'].includes(accessStatus),
-    renews_at: renewsAt,
-    // Une fois converti en abonné, on ne redevient jamais « essai non converti » :
-    // sinon le cron d'expiration d'essai traiterait un abonné résilié ou impayé
-    // comme un essai terminé et lui enverrait « aucun prélèvement n'a été effectué ».
-    trial_converted: previous?.trial_converted === true || ['active', 'past_due', 'canceling'].includes(accessStatus),
-    payment_failed_at: accessStatus === 'past_due' || accessStatus === 'unpaid' ? previous?.payment_failed_at || now : null,
-    stripe_last_event_created_at: new Date(eventCreatedMs).toISOString(),
-    stripe_last_event_id: input.eventId ?? null,
-    updated_at: now,
-  }, { onConflict: 'source_instance,organization_id' })
+  const eventCreatedAt = new Date(eventCreatedMs).toISOString()
+  const { data: applied, error } = await operator.rpc('apply_stripe_subscription_event', {
+    p_source_instance: sourceInstance,
+    p_organization_id: organizationId,
+    p_event_created_at: eventCreatedAt,
+    p_event_id: input.eventId,
+    p_state: {
+      source_instance: sourceInstance,
+      organization_id: organizationId,
+      tier: syncedTier,
+      preferred_tier: preferredTier,
+      access_status: accessStatus,
+      access_ends_at: accessEndsAt,
+      cancel_at: accessStatus === 'canceling' ? accessEndsAt : null,
+      stripe_status: stripeStatus,
+      stripe_customer_id: stripeCustomerId || null,
+      stripe_subscription_id: stripeSubscriptionId || null,
+      mrr_ht: mrr,
+      is_active: ['active', 'past_due', 'canceling', 'trialing'].includes(accessStatus),
+      renews_at: renewsAt,
+      trial_converted: previous?.trial_converted === true || ['active', 'past_due', 'canceling'].includes(accessStatus),
+      payment_failed_at: accessStatus === 'past_due' || accessStatus === 'unpaid' ? previous?.payment_failed_at || now : null,
+      updated_at: now,
+    },
+  })
   if (error) throw new Error(error.message)
+  if (applied === 'setup') throw new Error(SETUP_BILLING_WEBHOOK_ERROR)
+  if (applied === 'stale') return
+  if (applied !== 'applied') throw new Error('Unable to apply ordered Stripe subscription state')
 
   if (['active', 'past_due', 'canceling'].includes(accessStatus)) {
     await initializeQuotasForTier(sourceInstance, organizationId, syncedTier)
@@ -292,10 +294,12 @@ async function applySubscriptionState(input: {
   // `syncClientQuotaConfig` n'échoue jamais par exception : sans ce relais,
   // une instance indisponible laissait le cockpit en `expired` et l'instance
   // avec ses modules payants, sans qu'aucun retry ne soit déclenché.
-  if (sync.status === 'failed') {
-    throw new Error(`config-sync: ${sync.error ?? 'échec inconnu'}`)
+  if (sync.status !== 'synced' && (isSelfServiceTenant || sync.status === 'failed')) {
+    throw new Error(`config-sync (${sync.status}): ${sync.error ?? 'échec inconnu'}`)
   }
-  const effectiveEventType = input.eventType === 'payment_succeeded' && ['past_due', 'unpaid'].includes(previous?.access_status)
+  const effectiveEventType = input.eventType === 'payment_succeeded'
+    && ['past_due', 'unpaid'].includes(previous?.access_status)
+    && ['active', 'canceling', 'trialing'].includes(accessStatus)
     ? 'payment_recovered'
     : input.eventType
   await recordOperatorClientEvent({
@@ -326,11 +330,12 @@ function statusAfterPaidInvoice(subscription: StripeObject): AccessStatus | unde
   const status = String(subscription.status || '')
   if (status === 'canceled' || status === 'incomplete_expired') return 'expired'
   if (status === 'unpaid') return 'unpaid'
-  if (['active', 'trialing', 'past_due'].includes(status)) {
+  if (status === 'past_due') return 'past_due'
+  if (['active', 'trialing'].includes(status)) {
     const cancelAt = typeof subscription.cancel_at === 'number' ? subscription.cancel_at : null
     return cancelAt && cancelAt * 1000 > Date.now() && ['active', 'trialing'].includes(status)
       ? 'canceling'
-      : 'active'
+      : status === 'trialing' ? 'trialing' : 'active'
   }
   return undefined
 }
@@ -338,7 +343,12 @@ function statusAfterPaidInvoice(subscription: StripeObject): AccessStatus | unde
 function statusAfterFailedInvoice(subscription: StripeObject): AccessStatus {
   const status = String(subscription.status || '')
   if (status === 'canceled' || status === 'incomplete_expired') return 'expired'
-  return status === 'unpaid' ? 'unpaid' : 'past_due'
+  if (status === 'unpaid') return 'unpaid'
+  if (status === 'past_due') return 'past_due'
+  if (status === 'active' || status === 'trialing') {
+    return accessStatusFromStripe(status, typeof subscription.cancel_at === 'number' ? subscription.cancel_at : null)
+  }
+  return 'locked'
 }
 
 async function subscriptionForCheckout(session: StripeObject): Promise<StripeObject | null> {
@@ -349,7 +359,7 @@ async function subscriptionForCheckout(session: StripeObject): Promise<StripeObj
 async function recordOrphan(object: StripeObject, reason: string) {
   const operator = createOperatorAdminClient()
   const sourceInstance = `orphan-${String(object.id || Date.now())}`
-  await operator.from('operator_client_settings').upsert({
+  const { error: settingsError } = await operator.from('operator_client_settings').upsert({
     source_instance: sourceInstance,
     organization_id: UNRESOLVED_ORGANIZATION_ID,
     label: '[PAIEMENT ORPHELIN]',
@@ -358,7 +368,8 @@ async function recordOrphan(object: StripeObject, reason: string) {
     config_sync_error: reason,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'source_instance,organization_id' })
-  await operator.from('operator_client_events').insert({
+  if (settingsError) throw new Error('Unable to record orphan payment settings')
+  const { error: eventError } = await operator.from('operator_client_events').insert({
     source_instance: sourceInstance,
     organization_id: null,
     event_category: 'subscription',
@@ -366,20 +377,20 @@ async function recordOrphan(object: StripeObject, reason: string) {
     actor_email: 'stripe@webhook',
     metadata: { reason, stripe_object_id: String(object.id || '') },
   })
+  if (eventError) throw new Error('Unable to record orphan payment event')
 }
 
-async function claimWebhookEvent(eventId: string, eventType: string): Promise<'claimed' | 'duplicate'> {
+async function claimWebhookEvent(eventId: string, eventType: string): Promise<'claimed' | 'duplicate' | 'busy'> {
   const operator = createOperatorAdminClient()
-  const { data: existing } = await operator.from('webhook_events').select('status, received_at').eq('provider', 'stripe').eq('source_id', eventId).maybeSingle()
+  const { data: existing, error: lookupError } = await operator.from('webhook_events')
+    .select('status, received_at').eq('provider', 'stripe').eq('source_id', eventId).maybeSingle()
+  if (lookupError) throw new Error('Unable to inspect Stripe webhook idempotency state')
   if (existing?.status === 'success') return 'duplicate'
   const processingIsFresh = existing?.status === 'processing'
     && new Date(existing.received_at).getTime() > Date.now() - 10 * 60 * 1000
-  if (processingIsFresh) return 'duplicate'
+  if (processingIsFresh) return 'busy'
   if (existing) {
-    // UPDATE conditionnel : sans le filtre sur le statut lu, deux retries
-    // simultanés revendiquaient tous les deux l'événement et dupliquaient
-    // les emails et les écritures.
-    const { data: claimed } = await operator.from('webhook_events').update({
+    let update = operator.from('webhook_events').update({
       status: 'processing',
       error_msg: null,
       processed_at: null,
@@ -388,19 +399,31 @@ async function claimWebhookEvent(eventId: string, eventType: string): Promise<'c
       .eq('provider', 'stripe')
       .eq('source_id', eventId)
       .eq('status', existing.status)
-      .select('source_id')
-    return claimed && claimed.length > 0 ? 'claimed' : 'duplicate'
+    // A stale processing claim keeps the same status, so compare its observed
+    // timestamp too; otherwise simultaneous retries could both take it.
+    if (existing.status === 'processing') update = update.eq('received_at', existing.received_at)
+    const { data: claimed, error: claimError } = await update.select('source_id')
+    if (claimError) throw new Error('Unable to claim Stripe webhook retry')
+    return claimed && claimed.length > 0 ? 'claimed' : 'busy'
   }
-  const { error } = await operator.from('webhook_events').insert({ provider: 'stripe', source_id: eventId, event_type: eventType, status: 'processing' })
-  return error?.code === '23505' ? 'duplicate' : 'claimed'
+  const { error: insertError } = await operator.from('webhook_events').insert({
+    provider: 'stripe',
+    source_id: eventId,
+    event_type: eventType,
+    status: 'processing',
+  })
+  if (insertError?.code === '23505') return 'busy'
+  if (insertError) throw new Error('Unable to claim Stripe webhook event')
+  return 'claimed'
 }
 
 async function finishWebhookEvent(eventId: string, status: 'success' | 'failed', error?: string) {
-  await createOperatorAdminClient().from('webhook_events').update({
+  const { error: finishError } = await createOperatorAdminClient().from('webhook_events').update({
     status,
     error_msg: error?.slice(0, 1000) ?? null,
     processed_at: status === 'success' ? new Date().toISOString() : null,
   }).eq('provider', 'stripe').eq('source_id', eventId)
+  if (finishError) throw new Error('Unable to finish Stripe webhook event')
 }
 const STRIPE_SETUP_EVENTS = new Set([
   'checkout.session.completed',
@@ -615,7 +638,9 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Setup payment verification unavailable' }, { status: 500 })
   }
-  if (await claimWebhookEvent(event.id, event.type) === 'duplicate') {
+  const webhookClaim = await claimWebhookEvent(event.id, event.type)
+  if (webhookClaim === 'busy') return NextResponse.json({ error: 'Event processing' }, { status: 503 })
+  if (webhookClaim === 'duplicate') {
     if (WATCHED_STRIPE_EVENTS[event.type] === true) {
       try {
         const tenant = await resolveTenant(event.data.object)
@@ -657,10 +682,11 @@ export async function POST(req: NextRequest) {
           : await subscriptionForObject(object)
         if (!subscription) throw new Error(`Abonnement Stripe introuvable pour ${event.type}`)
 
-        const eventIdentity = {
-          eventId: event.id,
-          eventCreatedAt: typeof event.created === 'number' ? event.created : undefined,
+        const eventCreatedAt = event.created
+        if (typeof eventCreatedAt !== 'number' || !Number.isSafeInteger(eventCreatedAt) || eventCreatedAt < 0) {
+          throw new Error('Stripe event timestamp is missing or invalid')
         }
+        const eventIdentity = { eventId: event.id, eventCreatedAt }
         if (event.type === 'invoice.payment_failed') {
           await applySubscriptionState({
             tenant,
@@ -670,12 +696,11 @@ export async function POST(req: NextRequest) {
             ...eventIdentity,
           })
         } else if (event.type === 'invoice.paid') {
-          const previousStatus = String(subscription.status || '') === 'past_due'
           await applySubscriptionState({
             tenant,
             subscription,
             forcedStatus: statusAfterPaidInvoice(subscription),
-            eventType: previousStatus ? 'payment_recovered' : 'payment_succeeded',
+            eventType: 'payment_succeeded',
             billingReason: typeof object.billing_reason === 'string' ? object.billing_reason : null,
             ...eventIdentity,
           })

@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   writes: [] as string[],
   reservation: null as Reservation | null,
   reservationCounter: 0,
+  failNextCreate: false,
+  loseAttachResponse: false,
 }))
 const MASTER = 'd'.repeat(64)
 const SOURCE = 'atelier-app'
@@ -47,7 +49,7 @@ vi.mock('@/lib/supabase/operator', () => ({
           tier: String(args.p_tier),
           checkout_session_id: null,
           checkout_url: null,
-          expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+          expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString(),
         }
         mocks.reservation = reservation
         return { data: { result: 'reserved', ...reservation }, error: null }
@@ -58,6 +60,10 @@ vi.mock('@/lib/supabase/operator', () => ({
         }
         current.checkout_session_id = String(args.p_checkout_session_id)
         current.checkout_url = String(args.p_checkout_url)
+        if (mocks.loseAttachResponse) {
+          mocks.loseAttachResponse = false
+          return { data: false, error: null }
+        }
         return { data: true, error: null }
       }
       if (name === 'replace_subscription_checkout') {
@@ -70,7 +76,7 @@ vi.mock('@/lib/supabase/operator', () => ({
           tier: String(args.p_tier),
           checkout_session_id: null,
           checkout_url: null,
-          expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+          expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString(),
         }
         mocks.reservation = reservation
         return { data: { result: 'reserved', ...reservation }, error: null }
@@ -136,6 +142,8 @@ beforeEach(() => {
   mocks.writes.length = 0
   mocks.reservation = null
   mocks.reservationCounter = 0
+  mocks.failNextCreate = false
+  mocks.loseAttachResponse = false
   mocks.from.mockImplementation((table: string) => makeQuery(table))
   mocks.fetch.mockReset()
   const sessions = new Map<string, { id: string; url: string }>()
@@ -156,6 +164,10 @@ beforeEach(() => {
       const headers = new Headers(init.headers)
       const key = headers.get('Idempotency-Key')
       if (!key) throw new Error('Stripe request missing idempotency key')
+      if (mocks.failNextCreate) {
+        mocks.failNextCreate = false
+        return { ok: false, json: async () => ({ error: { message: 'temporary Stripe failure' } }) }
+      }
       if (!sessions.has(key)) {
         sessions.set(key, {
           id: `cs_local_${sessions.size + 1}`,
@@ -183,6 +195,40 @@ describe('cockpit checkout replay protection', () => {
     const firstInit = mocks.fetch.mock.calls[0][1] as RequestInit
     expect(String(firstInit.body)).toContain('line_items%5B0%5D%5Bprice%5D=price_pro_test')
     expect(new Headers(firstInit.headers).get('Idempotency-Key')).toBeTruthy()
+  })
+  it('conserve le placeholder Stripe et synchronise la date d’expiration avec la réservation', async () => {
+    const response = await POST(signedRequest(String(Date.now())))
+    expect(response.status).toBe(200)
+    const creation = mocks.fetch.mock.calls.find(([url, init]) =>
+      String(url).endsWith('/checkout/sessions') && (init as RequestInit).method === 'POST')!
+    const body = new URLSearchParams(String((creation[1] as RequestInit).body))
+    expect(body.get('success_url')).toBe('https://atelier-test.example/activation?checkout=success&session_id={CHECKOUT_SESSION_ID}')
+    expect(Number(body.get('expires_at')) * 1000).toBeLessThanOrEqual(Date.parse(mocks.reservation!.expires_at))
+    expect(Date.parse(mocks.reservation!.expires_at) - Number(body.get('expires_at')) * 1000).toBeLessThan(1000)
+  })
+
+  it('reprend une réservation sans session après une erreur Stripe avec la même clé', async () => {
+    mocks.failNextCreate = true
+    const first = await POST(signedRequest(String(Date.now())))
+    const retry = await POST(signedRequest(String(Date.now() + 1000)))
+
+    expect(first.status).toBe(502)
+    expect(retry.status).toBe(200)
+    expect(mocks.reservation?.checkout_session_id).toBe('cs_local_1')
+    const creations = mocks.fetch.mock.calls.filter(([url, init]) =>
+      String(url).endsWith('/checkout/sessions') && (init as RequestInit).method === 'POST')
+    expect(creations).toHaveLength(2)
+    const keys = creations.map(([, init]) => new Headers((init as RequestInit).headers).get('Idempotency-Key'))
+    expect(keys[0]).toBe(keys[1])
+  })
+
+  it('confirme le résultat quand une autre requête a déjà rattaché la même session', async () => {
+    mocks.loseAttachResponse = true
+
+    const response = await POST(signedRequest(String(Date.now())))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ url: 'https://checkout.example/session-1' })
   })
 
   it('refuse un checkout setup sans appel Stripe ni écriture cockpit', async () => {

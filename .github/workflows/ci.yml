@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'review/**']
 
 permissions:
   contents: read
@@ -80,6 +80,7 @@ jobs:
           export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           npm run test:isolation
           for smoke in \
+            tests/isolation/app-232-schema.sql \
             tests/isolation/account-deletion-fk-erasure.sql \
             tests/isolation/account-deletion-scope.sql \
             tests/isolation/document-issuer.sql \
@@ -127,3 +128,4 @@ jobs:
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-022-setup.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-023-onboarding.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-024-stripe-setup.sql
+          psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-025-subscription.sql

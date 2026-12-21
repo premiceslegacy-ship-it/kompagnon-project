@@ -29,19 +29,21 @@ type BuildOrganizationExportBundleParams = {
 }
 
 type ExportBudget = { usedBytes: number; limitBytes: number }
-const exportBudgets = new WeakMap<JSZip, ExportBudget>()
 
-function beginExportBudget(zip: JSZip, limitBytes = ORGANIZATION_EXPORT_MAX_CONTENT_BYTES): ExportBudget {
-  const budget = { usedBytes: 0, limitBytes }
-  exportBudgets.set(zip, budget)
-  return budget
+export class OrganizationExportTooLargeError extends Error {
+  constructor(limitBytes: number) {
+    super(`Export trop volumineux : la limite de ${Math.ceil(limitBytes / (1024 * 1024))} Mo est dépassée.`)
+    this.name = 'OrganizationExportTooLargeError'
+  }
 }
 
-function reserveExportBytes(zip: JSZip, bytes: number) {
-  const budget = exportBudgets.get(zip)
-  if (!budget) return
+function beginExportBudget(limitBytes = ORGANIZATION_EXPORT_MAX_CONTENT_BYTES): ExportBudget {
+  return { usedBytes: 0, limitBytes }
+}
+
+function reserveExportBytes(budget: ExportBudget, bytes: number) {
   if (budget.usedBytes + bytes > budget.limitBytes) {
-    throw new Error(`Export trop volumineux : la limite de ${Math.ceil(budget.limitBytes / (1024 * 1024))} Mo est dépassée.`)
+    throw new OrganizationExportTooLargeError(budget.limitBytes)
   }
   budget.usedBytes += bytes
 }
@@ -155,11 +157,13 @@ async function downloadFromPublicUrl(url: string): Promise<{ buffer: Buffer; con
 
 async function downloadFromStorage(
   admin: AdminClient,
+  budget: ExportBudget,
   bucket: string,
   storagePath: string,
 ): Promise<{ buffer: Buffer; contentType: string | null } | null> {
   const { data, error } = await admin.storage.from(bucket).download(storagePath)
   if (error || !data) return null
+  reserveExportBytes(budget, data.size)
   return {
     buffer: await blobToBuffer(data),
     contentType: data.type || null,
@@ -171,27 +175,44 @@ const EXPORT_ID_BATCH_SIZE = 100
 const CHANTIER_RECEIPT_MAX_BYTES = 10 * 1024 * 1024
 const CHANTIER_RECEIPTS_BUCKET = 'chantier-photos'
 
-type ExportRowBudget = { usedBytes: number; limitBytes: number }
-const exportRowBudgets = new WeakMap<AdminClient, ExportRowBudget>()
+const EXPORT_READ_CONCURRENCY = 4
 
-function beginExportRowBudget(admin: AdminClient, limitBytes = ORGANIZATION_EXPORT_MAX_CONTENT_BYTES) {
-  exportRowBudgets.set(admin, { usedBytes: 0, limitBytes })
+async function runExportReads<T>(tasks: Array<() => Promise<T>>): Promise<T[]> {
+  const results = new Array<T>(tasks.length)
+  let nextIndex = 0
+  let failed = false
+  let failure: unknown
+
+  await Promise.all(Array.from(
+    { length: Math.min(EXPORT_READ_CONCURRENCY, tasks.length) },
+    async () => {
+      while (!failed) {
+        const index = nextIndex++
+        if (index >= tasks.length) return
+        try {
+          results[index] = await tasks[index]()
+        } catch (error) {
+          failed = true
+          failure = error
+        }
+      }
+    },
+  ))
+
+  if (failed) throw failure
+  return results
 }
 
-function trackExportRows(admin: AdminClient, rows: Array<Record<string, unknown>>) {
-  const budget = exportRowBudgets.get(admin)
-  if (!budget || rows.length === 0) return
+function trackExportRows(budget: ExportBudget, rows: Array<Record<string, unknown>>) {
   for (const row of rows) {
-    budget.usedBytes += Buffer.byteLength(JSON.stringify(row))
-    if (budget.usedBytes > budget.limitBytes) {
-      throw new Error(`Export trop volumineux : la limite de ${Math.ceil(budget.limitBytes / (1024 * 1024))} Mo est dépassée.`)
-    }
+    reserveExportBytes(budget, Buffer.byteLength(JSON.stringify(row) ?? ''))
   }
 }
 
 
 async function fetchOrgRows(
   admin: AdminClient,
+  budget: ExportBudget,
   table: string,
   organizationId: string,
   orderBy: string | undefined,
@@ -211,7 +232,7 @@ async function fetchOrgRows(
       return rows
     }
     const page = data ?? []
-    trackExportRows(admin, page)
+    trackExportRows(budget, page)
     rows.push(...page)
     if (page.length < EXPORT_PAGE_SIZE) return rows
   }
@@ -219,6 +240,7 @@ async function fetchOrgRows(
 
 async function fetchRowsByForeignKey(
   admin: AdminClient,
+  budget: ExportBudget,
   table: string,
   foreignKey: string,
   ids: string[],
@@ -242,7 +264,7 @@ async function fetchRowsByForeignKey(
         return rows
       }
       const page = data ?? []
-      trackExportRows(admin, page)
+      trackExportRows(budget, page)
       rows.push(...page)
       if (page.length < EXPORT_PAGE_SIZE) break
     }
@@ -252,12 +274,13 @@ async function fetchRowsByForeignKey(
 
 function addCsvFile(
   zip: JSZip,
+  budget: ExportBudget,
   path: string,
   rows: Array<Record<string, unknown>>,
   summary: OrganizationExportSummary,
 ) {
   const csv = rowsToCsv(rows)
-  reserveExportBytes(zip, Buffer.byteLength(csv))
+  reserveExportBytes(budget, Buffer.byteLength(csv))
   zip.file(path, csv)
   const key = path.replace(/^csv\//, '').replace(/\.csv$/, '')
   summary.counts[key] = rows.length
@@ -266,6 +289,7 @@ function addCsvFile(
 async function addFileToZip(
   zip: JSZip,
   admin: AdminClient,
+  budget: ExportBudget,
   attachment: ExportAttachment,
   summary: OrganizationExportSummary,
   warnings: string[],
@@ -289,7 +313,7 @@ async function addFileToZip(
   let result: { buffer: Buffer; contentType: string | null } | null = null
 
   if (attachment.storagePath) {
-    result = await downloadFromStorage(admin, attachment.bucket, attachment.storagePath)
+    result = await downloadFromStorage(admin, budget, attachment.bucket, attachment.storagePath)
   }
 
   if (!result) {
@@ -297,13 +321,13 @@ async function addFileToZip(
     return
   }
 
-  reserveExportBytes(zip, result.buffer.byteLength)
   zip.file(attachment.zipPath, result.buffer)
   const folder = attachment.zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
 }
 async function fetchReceivedInvoiceAllocations(
   admin: AdminClient,
+  budget: ExportBudget,
   organizationId: string,
   invoiceIds: string[],
   onError: (message: string) => void,
@@ -326,7 +350,7 @@ async function fetchReceivedInvoiceAllocations(
         return rows
       }
       const page = (data ?? []) as Array<Record<string, unknown>>
-      trackExportRows(admin, page)
+      trackExportRows(budget, page)
       rows.push(...page)
       if (page.length < EXPORT_PAGE_SIZE) break
     }
@@ -337,6 +361,7 @@ async function fetchReceivedInvoiceAllocations(
 async function addReceivedInvoiceSourceFile(
   zip: JSZip,
   admin: AdminClient,
+  budget: ExportBudget,
   invoice: Record<string, unknown>,
   organizationId: string,
   summary: OrganizationExportSummary,
@@ -377,8 +402,8 @@ async function addReceivedInvoiceSourceFile(
     ? invoice.original_source_name
     : null) ?? 'facture-fournisseur.pdf'
   const zipPath = `files/received-invoice-sources/${sanitizeFileName(invoiceId, 'facture')}/${sanitizeFileName(sourceName, 'facture-fournisseur.pdf')}`
+  reserveExportBytes(budget, file.size)
   const sourceBuffer = await blobToBuffer(file)
-  reserveExportBytes(zip, sourceBuffer.byteLength)
   zip.file(zipPath, sourceBuffer)
   const folder = zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
@@ -399,6 +424,7 @@ function isValidChantierExpenseReceiptPath(
 async function addChantierExpenseReceiptFile(
   zip: JSZip,
   admin: AdminClient,
+  budget: ExportBudget,
   expense: Record<string, unknown>,
   organizationId: string,
   ownedChantierIds: Set<string>,
@@ -434,8 +460,8 @@ async function addChantierExpenseReceiptFile(
   }
 
   const zipPath = `files/chantier-expense-receipts/${sanitizeFileName(chantierId, 'chantier')}/${sanitizeFileName(expenseId, 'depense')}-${sanitizeFileName(basename(storagePath), 'justificatif')}`
+  reserveExportBytes(budget, file.size)
   const receiptBuffer = await blobToBuffer(file)
-  reserveExportBytes(zip, receiptBuffer.byteLength)
   zip.file(zipPath, receiptBuffer)
   const folder = zipPath.split('/').slice(0, -1).join('/')
   summary.files[folder] = (summary.files[folder] ?? 0) + 1
@@ -479,11 +505,13 @@ const teamExportProfilesSchema = z.array(z.object({
 
 async function fetchTeamMembers(
   admin: AdminClient,
+  budget: ExportBudget,
   organizationId: string,
   onError: (message: string) => void,
 ): Promise<Array<Record<string, unknown>>> {
   const memberships = await fetchOrgRows(
     admin,
+    budget,
     'memberships',
     organizationId,
     'accepted_at',
@@ -497,6 +525,7 @@ async function fetchTeamMembers(
   if (userIds.length > 0) {
     const profiles = await fetchRowsByForeignKey(
       admin,
+      budget,
       'profiles',
       'id',
       userIds,
@@ -551,11 +580,13 @@ async function fetchOrganizationRecord(
 
 async function fetchCompanyMemoryRows(
   admin: AdminClient,
+  budget: ExportBudget,
   organizationId: string,
   onError: (message: string) => void,
 ): Promise<Array<Record<string, unknown>>> {
   const rows = await fetchOrgRows(
     admin,
+    budget,
     'company_memory',
     organizationId,
     'created_at',
@@ -567,6 +598,7 @@ async function fetchCompanyMemoryRows(
 
 async function fetchPdfArtifacts(
   zip: JSZip,
+  budget: ExportBudget,
   organizationId: string,
   quoteIds: string[],
   invoiceIds: string[],
@@ -581,7 +613,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF du devis ${quoteId}.`)
       continue
     }
-    reserveExportBytes(zip, rendered.buffer.byteLength)
+    reserveExportBytes(budget, rendered.buffer.byteLength)
     zip.file(`pdfs/quotes/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/quotes'] = (summary.files['pdfs/quotes'] ?? 0) + 1
   }
@@ -604,7 +636,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF de la facture ${invoiceId}.`)
       continue
     }
-    reserveExportBytes(zip, rendered.buffer.byteLength)
+    reserveExportBytes(budget, rendered.buffer.byteLength)
     zip.file(`pdfs/invoices/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/invoices'] = (summary.files['pdfs/invoices'] ?? 0) + 1
   }
@@ -612,7 +644,7 @@ async function fetchPdfArtifacts(
   for (const contractId of contractIds) {
     const rendered = await renderContractPdfBufferById(contractId, organizationId)
     if (!rendered) continue
-    reserveExportBytes(zip, rendered.buffer.byteLength)
+    reserveExportBytes(budget, rendered.buffer.byteLength)
     zip.file(`pdfs/contracts/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/contracts'] = (summary.files['pdfs/contracts'] ?? 0) + 1
   }
@@ -623,7 +655,7 @@ async function fetchPdfArtifacts(
       warnings.push(`Impossible de regenerer le PDF du chantier ${chantierId}.`)
       continue
     }
-    reserveExportBytes(zip, rendered.buffer.byteLength)
+    reserveExportBytes(budget, rendered.buffer.byteLength)
     zip.file(`pdfs/chantiers/${rendered.fileName}`, rendered.buffer)
     summary.files['pdfs/chantiers'] = (summary.files['pdfs/chantiers'] ?? 0) + 1
   }
@@ -675,8 +707,22 @@ export async function buildOrganizationExportBundle({
 }: BuildOrganizationExportBundleParams): Promise<BuildOrganizationExportBundleResult> {
   const admin = createAdminClient()
   const zip = new JSZip()
-  beginExportBudget(zip, maxContentBytes)
-  beginExportRowBudget(admin, maxContentBytes)
+  const budget = beginExportBudget(maxContentBytes)
+  const fetchOrgRowsForExport = (
+    table: string,
+    organizationId: string,
+    orderBy: string | undefined,
+    onError: (message: string) => void,
+    select?: string,
+  ) => fetchOrgRows(admin, budget, table, organizationId, orderBy, onError, select)
+  const fetchRowsByForeignKeyForExport = (
+    table: string,
+    foreignKey: string,
+    ids: string[],
+    orderBy: string | undefined,
+    onError: (message: string) => void,
+    select?: string,
+  ) => fetchRowsByForeignKey(admin, budget, table, foreignKey, ids, orderBy, onError, select)
   const summary: OrganizationExportSummary = {
     counts: {},
     files: {},
@@ -697,6 +743,8 @@ export async function buildOrganizationExportBundle({
   if (!organization) {
     throw new Error('Organisation introuvable pour cet export.')
   }
+  trackExportRows(budget, [organization])
+
 
   const [
     roles,
@@ -726,40 +774,40 @@ export async function buildOrganizationExportBundle({
     receivedInvoices,
     paStatusEvents,
     teamMembers,
-  ] = await Promise.all([
-    fetchOrgRows(admin, 'roles', organizationId, 'position', onReadError('roles')),
-    fetchOrgRows(admin, 'invitations', organizationId, 'created_at', onReadError('invitations')),
-    fetchOrgRows(admin, 'clients', organizationId, 'created_at', onReadError('clients')),
-    fetchOrgRows(admin, 'quote_requests', organizationId, 'created_at', onReadError('quote_requests')),
-    fetchOrgRows(admin, 'quotes', organizationId, 'created_at', onReadError('quotes')),
-    fetchOrgRows(admin, 'invoices', organizationId, 'created_at', (errorMessage) => {
+  ] = await runExportReads([
+    () => fetchOrgRowsForExport('roles', organizationId, 'position', onReadError('roles')),
+    () => fetchOrgRowsForExport('invitations', organizationId, 'created_at', onReadError('invitations')),
+    () => fetchOrgRowsForExport('clients', organizationId, 'created_at', onReadError('clients')),
+    () => fetchOrgRowsForExport('quote_requests', organizationId, 'created_at', onReadError('quote_requests')),
+    () => fetchOrgRowsForExport('quotes', organizationId, 'created_at', onReadError('quotes')),
+    () => fetchOrgRowsForExport('invoices', organizationId, 'created_at', (errorMessage) => {
       summary.invoice_documents_complete = false
       recordIncompleteRead('invoices', errorMessage)
     }),
-    fetchOrgRows(admin, 'reminders', organizationId, 'created_at', onReadError('reminders')),
-    fetchOrgRows(admin, 'document_reminder_dispatches', organizationId, 'created_at', onReadError('document_reminder_dispatches')),
-    fetchOrgRows(admin, 'payments', organizationId, 'created_at', onReadError('payments')),
-    fetchOrgRows(admin, 'recurring_invoices', organizationId, 'created_at', onReadError('recurring_invoices')),
-    fetchOrgRows(admin, 'invoice_schedules', organizationId, 'created_at', onReadError('invoice_schedules')),
-    fetchOrgRows(admin, 'contracts', organizationId, 'created_at', onReadError('contracts')),
-    fetchOrgRows(admin, 'chantiers', organizationId, 'created_at', onReadError('chantiers')),
-    fetchOrgRows(admin, 'chantier_expenses', organizationId, 'expense_date', onReadError('chantier_expenses')),
-    fetchOrgRows(admin, 'chantier_equipes', organizationId, 'created_at', onReadError('chantier_equipes')),
-    fetchOrgRows(admin, 'materials', organizationId, 'created_at', onReadError('materials')),
-    fetchOrgRows(admin, 'labor_rates', organizationId, 'created_at', onReadError('labor_rates')),
-    fetchOrgRows(admin, 'prestation_types', organizationId, 'created_at', onReadError('prestation_types')),
-    fetchOrgRows(admin, 'material_price_variants', organizationId, 'position', onReadError('material_price_variants')),
-    fetchOrgRows(admin, 'email_templates', organizationId, 'created_at', onReadError('email_templates')),
-    fetchOrgRows(admin, 'import_jobs', organizationId, 'created_at', onReadError('import_jobs')),
-    fetchOrgRows(admin, 'activity_log', organizationId, 'created_at', onReadError('activity_log')),
-    fetchCompanyMemoryRows(admin, organizationId, onReadError('company_memory')),
-    fetchOrgRows(admin, 'goals', organizationId, 'created_at', onReadError('goals')),
-    fetchOrgRows(admin, 'received_invoices', organizationId, 'created_at', (errorMessage) => {
+    () => fetchOrgRowsForExport('reminders', organizationId, 'created_at', onReadError('reminders')),
+    () => fetchOrgRowsForExport('document_reminder_dispatches', organizationId, 'created_at', onReadError('document_reminder_dispatches')),
+    () => fetchOrgRowsForExport('payments', organizationId, 'created_at', onReadError('payments')),
+    () => fetchOrgRowsForExport('recurring_invoices', organizationId, 'created_at', onReadError('recurring_invoices')),
+    () => fetchOrgRowsForExport('invoice_schedules', organizationId, 'created_at', onReadError('invoice_schedules')),
+    () => fetchOrgRowsForExport('contracts', organizationId, 'created_at', onReadError('contracts')),
+    () => fetchOrgRowsForExport('chantiers', organizationId, 'created_at', onReadError('chantiers')),
+    () => fetchOrgRowsForExport('chantier_expenses', organizationId, 'expense_date', onReadError('chantier_expenses')),
+    () => fetchOrgRowsForExport('chantier_equipes', organizationId, 'created_at', onReadError('chantier_equipes')),
+    () => fetchOrgRowsForExport('materials', organizationId, 'created_at', onReadError('materials')),
+    () => fetchOrgRowsForExport('labor_rates', organizationId, 'created_at', onReadError('labor_rates')),
+    () => fetchOrgRowsForExport('prestation_types', organizationId, 'created_at', onReadError('prestation_types')),
+    () => fetchOrgRowsForExport('material_price_variants', organizationId, 'position', onReadError('material_price_variants')),
+    () => fetchOrgRowsForExport('email_templates', organizationId, 'created_at', onReadError('email_templates')),
+    () => fetchOrgRowsForExport('import_jobs', organizationId, 'created_at', onReadError('import_jobs')),
+    () => fetchOrgRowsForExport('activity_log', organizationId, 'created_at', onReadError('activity_log')),
+    () => fetchCompanyMemoryRows(admin, budget, organizationId, onReadError('company_memory')),
+    () => fetchOrgRowsForExport('goals', organizationId, 'created_at', onReadError('goals')),
+    () => fetchOrgRowsForExport('received_invoices', organizationId, 'created_at', (errorMessage) => {
       summary.received_invoice_documents_complete = false
       recordIncompleteRead('received_invoices', errorMessage)
     }),
-    fetchOrgRows(admin, 'pa_status_events', organizationId, 'created_at', onReadError('pa_status_events')),
-    fetchTeamMembers(admin, organizationId, (errorMessage) => {
+    () => fetchOrgRowsForExport('pa_status_events', organizationId, 'created_at', onReadError('pa_status_events')),
+    () => fetchTeamMembers(admin, budget, organizationId, (errorMessage) => {
       recordIncompleteRead('memberships or profiles', errorMessage)
     }),
   ])
@@ -792,66 +840,66 @@ export async function buildOrganizationExportBundle({
     chantierPlannings,
     prestationTypeItems,
     receivedInvoiceAllocations,
-  ] = await Promise.all([
-    fetchRowsByForeignKey(admin, 'quote_sections', 'quote_id', quoteIds, 'position', onReadError('quote_sections')),
-    fetchRowsByForeignKey(admin, 'quote_items', 'quote_id', quoteIds, 'position', onReadError('quote_items')),
-    fetchRowsByForeignKey(admin, 'invoice_items', 'invoice_id', invoiceIds, 'position', onReadError('invoice_items')),
-    fetchRowsByForeignKey(admin, 'recurring_invoice_items', 'recurring_invoice_id', recurringInvoiceIds, 'position', onReadError('recurring_invoice_items')),
-    fetchRowsByForeignKey(admin, 'chantier_taches', 'chantier_id', chantierIds, 'position', onReadError('chantier_taches')),
-    fetchRowsByForeignKey(admin, 'chantier_pointages', 'chantier_id', chantierIds, 'date', onReadError('chantier_pointages')),
-    fetchRowsByForeignKey(admin, 'chantier_notes', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_notes')),
-    fetchRowsByForeignKey(admin, 'chantier_photos', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_photos')),
-    fetchRowsByForeignKey(admin, 'chantier_equipe_membres', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_membres')),
-    fetchRowsByForeignKey(admin, 'chantier_equipe_chantiers', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_chantiers')),
-    fetchRowsByForeignKey(admin, 'chantier_plannings', 'chantier_id', chantierIds, 'planned_date', onReadError('chantier_plannings')),
-    fetchRowsByForeignKey(admin, 'prestation_type_items', 'prestation_type_id', prestationTypeIds, 'position', onReadError('prestation_type_items')),
-    fetchReceivedInvoiceAllocations(admin, organizationId, receivedInvoiceIds, (errorMessage) => {
+  ] = await runExportReads([
+    () => fetchRowsByForeignKeyForExport('quote_sections', 'quote_id', quoteIds, 'position', onReadError('quote_sections')),
+    () => fetchRowsByForeignKeyForExport('quote_items', 'quote_id', quoteIds, 'position', onReadError('quote_items')),
+    () => fetchRowsByForeignKeyForExport('invoice_items', 'invoice_id', invoiceIds, 'position', onReadError('invoice_items')),
+    () => fetchRowsByForeignKeyForExport('recurring_invoice_items', 'recurring_invoice_id', recurringInvoiceIds, 'position', onReadError('recurring_invoice_items')),
+    () => fetchRowsByForeignKeyForExport('chantier_taches', 'chantier_id', chantierIds, 'position', onReadError('chantier_taches')),
+    () => fetchRowsByForeignKeyForExport('chantier_pointages', 'chantier_id', chantierIds, 'date', onReadError('chantier_pointages')),
+    () => fetchRowsByForeignKeyForExport('chantier_notes', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_notes')),
+    () => fetchRowsByForeignKeyForExport('chantier_photos', 'chantier_id', chantierIds, 'created_at', onReadError('chantier_photos')),
+    () => fetchRowsByForeignKeyForExport('chantier_equipe_membres', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_membres')),
+    () => fetchRowsByForeignKeyForExport('chantier_equipe_chantiers', 'equipe_id', chantierEquipeIds, 'created_at', onReadError('chantier_equipe_chantiers')),
+    () => fetchRowsByForeignKeyForExport('chantier_plannings', 'chantier_id', chantierIds, 'planned_date', onReadError('chantier_plannings')),
+    () => fetchRowsByForeignKeyForExport('prestation_type_items', 'prestation_type_id', prestationTypeIds, 'position', onReadError('prestation_type_items')),
+    () => fetchReceivedInvoiceAllocations(admin, budget, organizationId, receivedInvoiceIds, (errorMessage) => {
       summary.received_invoice_documents_complete = false
       recordIncompleteRead('received_invoice_allocations', errorMessage)
     }),
   ])
 
-  addCsvFile(zip, 'csv/organization.csv', organization ? [organization] : [], summary)
-  addCsvFile(zip, 'csv/team_members.csv', teamMembers, summary)
-  addCsvFile(zip, 'csv/roles.csv', roles, summary)
-  addCsvFile(zip, 'csv/invitations.csv', invitations, summary)
-  addCsvFile(zip, 'csv/clients.csv', clients, summary)
-  addCsvFile(zip, 'csv/quote_requests.csv', quoteRequests, summary)
-  addCsvFile(zip, 'csv/quotes.csv', quotes, summary)
-  addCsvFile(zip, 'csv/quote_sections.csv', quoteSections, summary)
-  addCsvFile(zip, 'csv/quote_items.csv', quoteItems, summary)
-  addCsvFile(zip, 'csv/invoices.csv', invoices, summary)
-  addCsvFile(zip, 'csv/invoice_items.csv', invoiceItems, summary)
-  addCsvFile(zip, 'csv/reminders.csv', reminders, summary)
-  addCsvFile(zip, 'csv/document_reminder_dispatches.csv', reminderDispatches, summary)
-  addCsvFile(zip, 'csv/payments.csv', payments, summary)
-  addCsvFile(zip, 'csv/recurring_invoices.csv', recurringInvoices, summary)
-  addCsvFile(zip, 'csv/recurring_invoice_items.csv', recurringInvoiceItems, summary)
-  addCsvFile(zip, 'csv/invoice_schedules.csv', invoiceSchedules, summary)
-  addCsvFile(zip, 'csv/contracts.csv', contracts, summary)
-  addCsvFile(zip, 'csv/chantiers.csv', chantiers, summary)
-  addCsvFile(zip, 'csv/chantier_expenses.csv', chantierExpenses, summary)
-  addCsvFile(zip, 'csv/chantier_taches.csv', chantierTaches, summary)
-  addCsvFile(zip, 'csv/chantier_pointages.csv', chantierPointages, summary)
-  addCsvFile(zip, 'csv/chantier_notes.csv', chantierNotes, summary)
-  addCsvFile(zip, 'csv/chantier_photos.csv', chantierPhotos, summary)
-  addCsvFile(zip, 'csv/chantier_equipes.csv', chantierEquipes, summary)
-  addCsvFile(zip, 'csv/chantier_equipe_membres.csv', chantierEquipeMembres, summary)
-  addCsvFile(zip, 'csv/chantier_equipe_chantiers.csv', chantierEquipeChantiers, summary)
-  addCsvFile(zip, 'csv/chantier_plannings.csv', chantierPlannings, summary)
-  addCsvFile(zip, 'csv/catalog_materials.csv', materials, summary)
-  addCsvFile(zip, 'csv/catalog_labor_rates.csv', laborRates, summary)
-  addCsvFile(zip, 'csv/catalog_prestation_types.csv', prestationTypes, summary)
-  addCsvFile(zip, 'csv/catalog_prestation_type_items.csv', prestationTypeItems, summary)
-  addCsvFile(zip, 'csv/catalog_material_price_variants.csv', materialPriceVariants, summary)
-  addCsvFile(zip, 'csv/email_templates.csv', emailTemplates, summary)
-  addCsvFile(zip, 'csv/import_jobs.csv', importJobs, summary)
-  addCsvFile(zip, 'csv/activity_log.csv', activityLog, summary)
-  addCsvFile(zip, 'csv/company_memory.csv', companyMemory, summary)
-  addCsvFile(zip, 'csv/goals.csv', goals, summary)
-  addCsvFile(zip, 'csv/received_invoices.csv', receivedInvoices, summary)
-  addCsvFile(zip, 'csv/received_invoice_allocations.csv', receivedInvoiceAllocations, summary)
-  addCsvFile(zip, 'csv/pa_status_events.csv', paStatusEvents, summary)
+  addCsvFile(zip, budget, 'csv/organization.csv', organization ? [organization] : [], summary)
+  addCsvFile(zip, budget, 'csv/team_members.csv', teamMembers, summary)
+  addCsvFile(zip, budget, 'csv/roles.csv', roles, summary)
+  addCsvFile(zip, budget, 'csv/invitations.csv', invitations, summary)
+  addCsvFile(zip, budget, 'csv/clients.csv', clients, summary)
+  addCsvFile(zip, budget, 'csv/quote_requests.csv', quoteRequests, summary)
+  addCsvFile(zip, budget, 'csv/quotes.csv', quotes, summary)
+  addCsvFile(zip, budget, 'csv/quote_sections.csv', quoteSections, summary)
+  addCsvFile(zip, budget, 'csv/quote_items.csv', quoteItems, summary)
+  addCsvFile(zip, budget, 'csv/invoices.csv', invoices, summary)
+  addCsvFile(zip, budget, 'csv/invoice_items.csv', invoiceItems, summary)
+  addCsvFile(zip, budget, 'csv/reminders.csv', reminders, summary)
+  addCsvFile(zip, budget, 'csv/document_reminder_dispatches.csv', reminderDispatches, summary)
+  addCsvFile(zip, budget, 'csv/payments.csv', payments, summary)
+  addCsvFile(zip, budget, 'csv/recurring_invoices.csv', recurringInvoices, summary)
+  addCsvFile(zip, budget, 'csv/recurring_invoice_items.csv', recurringInvoiceItems, summary)
+  addCsvFile(zip, budget, 'csv/invoice_schedules.csv', invoiceSchedules, summary)
+  addCsvFile(zip, budget, 'csv/contracts.csv', contracts, summary)
+  addCsvFile(zip, budget, 'csv/chantiers.csv', chantiers, summary)
+  addCsvFile(zip, budget, 'csv/chantier_expenses.csv', chantierExpenses, summary)
+  addCsvFile(zip, budget, 'csv/chantier_taches.csv', chantierTaches, summary)
+  addCsvFile(zip, budget, 'csv/chantier_pointages.csv', chantierPointages, summary)
+  addCsvFile(zip, budget, 'csv/chantier_notes.csv', chantierNotes, summary)
+  addCsvFile(zip, budget, 'csv/chantier_photos.csv', chantierPhotos, summary)
+  addCsvFile(zip, budget, 'csv/chantier_equipes.csv', chantierEquipes, summary)
+  addCsvFile(zip, budget, 'csv/chantier_equipe_membres.csv', chantierEquipeMembres, summary)
+  addCsvFile(zip, budget, 'csv/chantier_equipe_chantiers.csv', chantierEquipeChantiers, summary)
+  addCsvFile(zip, budget, 'csv/chantier_plannings.csv', chantierPlannings, summary)
+  addCsvFile(zip, budget, 'csv/catalog_materials.csv', materials, summary)
+  addCsvFile(zip, budget, 'csv/catalog_labor_rates.csv', laborRates, summary)
+  addCsvFile(zip, budget, 'csv/catalog_prestation_types.csv', prestationTypes, summary)
+  addCsvFile(zip, budget, 'csv/catalog_prestation_type_items.csv', prestationTypeItems, summary)
+  addCsvFile(zip, budget, 'csv/catalog_material_price_variants.csv', materialPriceVariants, summary)
+  addCsvFile(zip, budget, 'csv/email_templates.csv', emailTemplates, summary)
+  addCsvFile(zip, budget, 'csv/import_jobs.csv', importJobs, summary)
+  addCsvFile(zip, budget, 'csv/activity_log.csv', activityLog, summary)
+  addCsvFile(zip, budget, 'csv/company_memory.csv', companyMemory, summary)
+  addCsvFile(zip, budget, 'csv/goals.csv', goals, summary)
+  addCsvFile(zip, budget, 'csv/received_invoices.csv', receivedInvoices, summary)
+  addCsvFile(zip, budget, 'csv/received_invoice_allocations.csv', receivedInvoiceAllocations, summary)
+  addCsvFile(zip, budget, 'csv/pa_status_events.csv', paStatusEvents, summary)
 
   const warnings = summary.warnings
 
@@ -860,7 +908,7 @@ export async function buildOrganizationExportBundle({
     const logoResult = await downloadFromPublicUrl(logoUrl)
     if (logoResult) {
       const ext = extensionFromContentType(logoResult.contentType)
-      reserveExportBytes(zip, logoResult.buffer.byteLength)
+      reserveExportBytes(budget, logoResult.buffer.byteLength)
       zip.file(`files/logos/${sanitizeFileName(String(organization.name ?? 'logo'), 'logo')}.${ext}`, logoResult.buffer)
       summary.files['files/logos'] = (summary.files['files/logos'] ?? 0) + 1
     } else {
@@ -874,6 +922,7 @@ export async function buildOrganizationExportBundle({
     await addFileToZip(
       zip,
       admin,
+      budget,
       {
         bucket: 'chantier-photos',
         storagePath,
@@ -887,6 +936,7 @@ export async function buildOrganizationExportBundle({
     await addChantierExpenseReceiptFile(
       zip,
       admin,
+      budget,
       expense,
       organizationId,
       ownedChantierIds,
@@ -894,6 +944,7 @@ export async function buildOrganizationExportBundle({
       warnings,
     )
   }
+
 
   for (const quoteRequest of quoteRequests) {
     const rawAttachments = Array.isArray(quoteRequest.attachments) ? quoteRequest.attachments : []
@@ -909,14 +960,14 @@ export async function buildOrganizationExportBundle({
       warnings.push(`Une piece jointe historique de la demande ${String(quoteRequest.id ?? '')} requiert une migration verifiee.`)
     }
     for (const attachment of attachments) {
-      await addFileToZip(zip, admin, attachment, summary, warnings)
+      await addFileToZip(zip, admin, budget, attachment, summary, warnings)
     }
   }
   for (const invoice of receivedInvoices) {
-    await addReceivedInvoiceSourceFile(zip, admin, invoice, organizationId, summary, warnings)
+    await addReceivedInvoiceSourceFile(zip, admin, budget, invoice, organizationId, summary, warnings)
   }
 
-  await fetchPdfArtifacts(zip, organizationId, quoteIds, invoiceIds, contractIds, chantierIds, summary, warnings)
+  await fetchPdfArtifacts(zip, budget, organizationId, quoteIds, invoiceIds, contractIds, chantierIds, summary, warnings)
 
   summary.warnings = warnings
 
@@ -941,7 +992,7 @@ export async function buildOrganizationExportBundle({
     null,
     2,
   )
-  reserveExportBytes(zip, Buffer.byteLength(manifest))
+  reserveExportBytes(budget, Buffer.byteLength(manifest))
   zip.file('manifest.json', manifest)
 
   const uint8Array = await zip.generateAsync({
@@ -950,7 +1001,7 @@ export async function buildOrganizationExportBundle({
     compressionOptions: { level: 6 },
   })
 
-  const buffer = Buffer.from(uint8Array)
+  const buffer = Buffer.from(uint8Array.buffer, uint8Array.byteOffset, uint8Array.byteLength)
   return {
     buffer,
     bundlePath,
