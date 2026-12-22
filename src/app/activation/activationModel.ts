@@ -87,7 +87,7 @@ export const PLAN_COPY: Record<Tier, {
     promise: 'Sarah sans compteur pour les devis et les relances.',
     audience: 'Pour les équipes qui s’en servent tous les jours.',
     benefits: [
-      'Tout Pro, sans compteur à surveiller',
+      'Tout Pro, sans compteur sur l’écrit',
       'Devis, relances et analyses sans quota',
       '5 fois plus de voix en direct qu’en Pro',
     ],
