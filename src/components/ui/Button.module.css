@@ -85,6 +85,7 @@
 .primary {
   background: var(--at-accent);
   color: var(--at-sur-accent);
+  box-shadow: var(--at-relief-plein);
 }
 
 .secondary {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { AI_ASSISTANTS } from '@/lib/brand'
 import styles from './SarahWidget.module.css'
 
@@ -67,13 +68,43 @@ export function ThinkingBlock({ label = 'Sarah prépare une réponse' }: { label
   )
 }
 
-/** Accueil : tant que la conversation vient de commencer, Sarah se présente. */
-export function SarahIntro({ context }: { context: string }) {
+/**
+ * Accueil : tant que la conversation n'a pas commencé, l'écran est une scène.
+ * Sarah au centre, la salutation en titre, ce qu'elle a repéré en liste.
+ * Le texte est lu tel quel par les lecteurs d'écran (c'est le message d'accueil).
+ */
+export function SarahHero({ firstName, context, lead, brief, onPick, disabled }: {
+  firstName: string | null
+  context: string
+  lead: string
+  brief: string[]
+  onPick?: (line: string) => void
+  disabled?: boolean
+}) {
   return (
-    <div className={styles.intro} aria-hidden="true">
-      <SarahOrb size={76} state="idle" />
-      <p>Sarah</p>
-      <span>{context}</span>
+    <div className={styles.hero}>
+      <SarahOrb size={84} state="idle" />
+      <p className={styles.heroTitle}>
+        {firstName ? `Bonjour ${firstName},` : 'Bonjour,'}
+        <br />
+        on prépare quoi aujourd’hui&nbsp;?
+      </p>
+      {lead && <p className={styles.heroLead}>{lead}</p>}
+      {brief.length > 0 && (
+        <ul className={styles.heroBrief}>
+          {brief.map(line => (
+            <li key={line}>
+              {onPick ? (
+                <button type="button" className={styles.heroBriefRow} onClick={() => onPick(line)} disabled={disabled} aria-label={`Demander à Sarah de s’en occuper : ${line}`}>
+                  <span>{line}</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              ) : line}
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className={styles.heroContext}>{context}</span>
     </div>
   )
 }

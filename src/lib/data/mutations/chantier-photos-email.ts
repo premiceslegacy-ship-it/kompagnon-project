@@ -18,7 +18,7 @@ export async function sendChantierPhotosEmail(params: {
 
   const { chantierId, photoIds, message } = params
 
-  if (photoIds.length === 0) return { error: 'Sélectionnez au moins une photo.' }
+  if (photoIds.length === 0) return { error: 'Sélectionne au moins une photo.' }
 
   const orgId = await getCurrentOrganizationId()
   if (!orgId) return { error: 'Organisation introuvable.' }

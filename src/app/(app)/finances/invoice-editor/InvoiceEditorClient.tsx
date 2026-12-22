@@ -89,7 +89,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
             <StatusPill status={status.status}>{status.label}</StatusPill>
           </header>
           <div className={styles.stack} style={{ marginTop: 16 }}>
-            <p>Ce document émis est en lecture seule. Pour le corriger, créez un avoir lié à la facture d’origine.</p>
+            <p>Ce document émis est en lecture seule. Pour le corriger, crée un avoir lié à la facture d’origine.</p>
             {correctedInvoice ? (
               <ListGroup title="Facture corrigée">
                 <ListRow title={correctedInvoice} />
@@ -207,7 +207,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
             )}
           </ListGroup>
 
-          {groups.length === 0 && <p className={styles.notice}>Ajoutez une ligne, une section, ou importez un devis accepté.</p>}
+          {groups.length === 0 && <p className={styles.notice}>Ajoute une ligne, une section, ou importe un devis accepté.</p>}
 
           {groups.map((group, gi) => {
             const subtotal = group.lines.filter(i => !i.is_internal).reduce((s, i) => s + roundMoney(Number(i.qty) * Number(i.pu)), 0)
@@ -294,7 +294,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
             />
             <ListRow
               title="Aide ou subvention"
-              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : 'MaPrimeRénov’, CEE…'}
+              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : 'MaPrimeRénov’, CEE'}
               disabled={q.amountsLocked}
               onClick={() => setPanel('aid')}
             />
@@ -311,7 +311,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
           actionLabel="Valider et envoyer"
           onAction={q.handleSend}
           loading={q.isSending}
-          loadingText="Préparation…"
+          loadingText="Préparation en cours"
           disabled={q.isSaving}
         />
       </div>
@@ -366,7 +366,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
       {q.sendModalOpen && (
         <AttachmentPickerModal
           title="Envoyer la facture"
-          description="Sélectionnez les contrats du même client à joindre en pièces jointes."
+          description="Sélectionne les contrats du même client à joindre en pièces jointes."
           recipientEmail={null}
           groups={q.sendModalGroups}
           loading={q.sendModalLoading}

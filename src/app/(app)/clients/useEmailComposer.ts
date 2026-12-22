@@ -63,7 +63,7 @@ export function useEmailComposer({ allClients, orgEmail, orgName, preselectedCli
 
   const handleAskSarah = async () => {
     if (!object.trim()) {
-      setAiError("Renseignez l'objet avant de demander à Sarah.")
+      setAiError("Renseigne l'objet avant de demander à Sarah.")
       return
     }
     setAiLoading(true)
@@ -83,22 +83,22 @@ export function useEmailComposer({ allClients, orgEmail, orgName, preselectedCli
       })
       const json = await res.json()
       if (!res.ok || json.error) {
-        setAiError(json.error ?? 'Erreur lors de la génération.')
+        setAiError(json.error ?? 'Le brouillon n’a pas été rédigé. Réessaie.')
         return
       }
       setBody(json.draft)
       setTab('manual')
     } catch {
-      setAiError('Erreur réseau. Veuillez réessayer.')
+      setAiError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setAiLoading(false)
     }
   }
 
   const handleSend = async () => {
-    if (!object.trim()) { setSendError("L'objet est requis."); return }
-    if (!body.trim()) { setSendError('Le corps du message est requis.'); return }
-    if (recipientCount === 0) { setSendError('Aucun destinataire sélectionné avec une adresse email.'); return }
+    if (!object.trim()) { setSendError('Ajoute un objet.'); return }
+    if (!body.trim()) { setSendError('Écris ton message.'); return }
+    if (recipientCount === 0) { setSendError('Choisis au moins un destinataire avec une adresse email.'); return }
 
     setSending(true)
     setSendError(null)
@@ -114,12 +114,12 @@ export function useEmailComposer({ allClients, orgEmail, orgName, preselectedCli
       })
       const json = await res.json()
       if (!res.ok || json.error) {
-        setSendError(json.error ?? "Erreur lors de l'envoi.")
+        setSendError(json.error ?? 'L’email n’est pas parti. Réessaie.')
         return
       }
       setSent({ count: json.sent, errors: json.errors })
     } catch {
-      setSendError('Erreur réseau. Veuillez réessayer.')
+      setSendError('L’envoi n’est pas confirmé. Vérifie ta connexion avant de renvoyer.')
     } finally {
       setSending(false)
     }

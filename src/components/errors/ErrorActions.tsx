@@ -20,7 +20,7 @@ export function ErrorRetryButton({ onRetry, children = 'Réessayer' }: { onRetry
         window.setTimeout(() => setBusy(false), 1500)
       }}
     >
-      {busy ? 'Nouvel essai…' : children}
+      {busy ? 'Nouvel essai en cours' : children}
     </button>
   )
 }

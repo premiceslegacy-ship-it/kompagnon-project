@@ -36,7 +36,7 @@ export async function updateProfile(formData: FormData): Promise<ProfileState> {
     const { error: emailError } = await supabase.auth.updateUser({ email })
     if (emailError) {
       console.error('[updateProfile] email:', emailError.message)
-      return { error: 'Impossible de mettre à jour l\'email. Vérifiez le format.' }
+      return { error: 'Impossible de mettre à jour l\'email. Vérifie le format.' }
     }
   }
 
@@ -90,7 +90,7 @@ export async function updatePassword(formData: FormData): Promise<PasswordState>
   // Un simple cookie de session volé suffisait à changer le mot de passe :
   // l'ancien est exigé dès qu'il est fourni par le formulaire.
   if (currentPassword !== null) {
-    if (!currentPassword) return { error: 'Saisissez votre mot de passe actuel.' }
+    if (!currentPassword) return { error: 'Saisis ton mot de passe actuel.' }
 
     const verifier = createClient()
     const { error: verifyError } = await (await verifier).auth.signInWithPassword({

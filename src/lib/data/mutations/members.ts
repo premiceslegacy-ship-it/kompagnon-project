@@ -105,7 +105,7 @@ export async function createIndividualMember(input: {
 
   if (error) {
     console.error('[createIndividualMember]', error)
-    return { error: "Impossible de créer le membre. Veuillez réessayer." }
+    return { error: "Impossible de créer le membre. Réessaie." }
   }
 
   if (input.attachToChantierId && !input.equipeId) {
@@ -322,7 +322,7 @@ export async function sendMemberSpaceInviteUnchecked(memberId: string): Promise<
   if (!member?.email) return { error: 'Aucun email associé à ce membre.' }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const orgName: string = (member as any).organizations?.name ?? 'Votre organisation'
+  const orgName: string = (member as any).organizations?.name ?? 'Ton organisation'
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const orgLogoUrl: string | null = (member as any).organizations?.logo_url ?? null
 
@@ -390,7 +390,7 @@ export async function sendMemberSpaceTokenReminder(oldTokenId: string, memberId:
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const orgName: string = (member as any).organizations?.name ?? 'Votre organisation'
+  const orgName: string = (member as any).organizations?.name ?? 'Ton organisation'
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const orgLogoUrl: string | null = (member as any).organizations?.logo_url ?? null
 
@@ -499,7 +499,7 @@ async function createPointageAsMember(input: {
 }): Promise<Result & { id?: string }> {
   if (!input.memberId) {
     console.error('[createPointageAsMember] memberId manquant ou vide:', JSON.stringify({ memberId: input.memberId, organizationId: input.organizationId }))
-    return { error: 'Session invalide : identifiant membre manquant. Reconnectez-vous via votre lien.' }
+    return { error: 'Session invalide : identifiant membre manquant. Reconnecte-toi via ton lien.' }
   }
 
   const admin = createAdminClient()
@@ -532,7 +532,7 @@ async function createPointageAsMember(input: {
       return { error: 'Créneau introuvable.' }
     }
     if (planning.member_id !== input.memberId && (!member.equipe_id || planning.equipe_id !== member.equipe_id)) {
-      return { error: "Ce créneau ne vous est pas affecté." }
+      return { error: "Ce créneau ne t’est pas affecté." }
     }
 
     const pointageOwnerFilter = member.profile_id ? `member_id.eq.${input.memberId},user_id.eq.${member.profile_id}` : `member_id.eq.${input.memberId}`
@@ -569,7 +569,7 @@ async function createPointageAsMember(input: {
       && (intervention as any).intervenant_id !== input.memberId
       && (!member.profile_id || (intervention as any).intervenant_user_id !== member.profile_id)
     ) {
-      return { error: "Cette intervention ne vous est pas affectée." }
+      return { error: "Cette intervention ne t’est pas affectée." }
     }
 
     const pointageOwnerFilter = member.profile_id ? `member_id.eq.${input.memberId},user_id.eq.${member.profile_id}` : `member_id.eq.${input.memberId}`
@@ -608,7 +608,7 @@ async function createPointageAsMember(input: {
 
   const allowedChantiers = await getMemberAccessibleChantiers(input.memberId, input.organizationId)
   if (!allowedChantiers.some(c => c.id === chantierId)) {
-    return { error: "Ce chantier n'est pas affecté à votre espace." }
+    return { error: "Ce chantier n'est pas affecté à ton espace." }
   }
 
   // Résoudre le taux horaire au moment de la saisie
@@ -765,10 +765,10 @@ export async function pointMyHoursFromSpace(input: {
   maintenanceInterventionId?: string | null
 }): Promise<Result & { id?: string }> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
   if (!session.memberId) {
     console.error('[pointMyHoursFromSpace] session sans memberId:', JSON.stringify({ organizationId: session.organizationId }))
-    return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+    return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
   }
 
   return await createPointageAsMember({
@@ -794,8 +794,8 @@ export async function pointMyHoursFromSpace(input: {
  */
 export async function setPlanningArrivedAtFromSpace(planningId: string): Promise<Result> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
-  if (!session.memberId) return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
+  if (!session.memberId) return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
 
   // Créneaux d'entretien préfixés "maintenance:" côté UI : pas de colonne arrived_at
   // sur maintenance_interventions -> no-op silencieux.
@@ -823,7 +823,7 @@ export async function setPlanningArrivedAtFromSpace(planningId: string): Promise
     return { error: 'Créneau introuvable ou non autorisé.' }
   }
   if (planning.member_id !== session.memberId && (!member.equipe_id || planning.equipe_id !== member.equipe_id)) {
-    return { error: "Ce créneau ne vous est pas affecté." }
+    return { error: "Ce créneau ne t’est pas affecté." }
   }
 
   const { error } = await admin
@@ -855,7 +855,7 @@ export async function sendMyHoursReportFromSpace(
   dateTo: string,
 ): Promise<Result> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
   const { error } = await sendMemberHoursReport(session.memberId, dateFrom, dateTo, { useAdmin: true })
   return { error }
 }
@@ -869,7 +869,7 @@ export async function updateMyTaskFromSpace(
   status: 'a_faire' | 'en_cours' | 'termine',
 ): Promise<Result> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
 
   const admin = createAdminClient()
   const { data: member } = await admin
@@ -907,7 +907,7 @@ export async function updateMyTaskFromSpace(
     .maybeSingle()
 
   isAssigned = isAssigned || !!assignment
-  if (!isAssigned) return { error: "Cette tâche ne vous est pas assignée." }
+  if (!isAssigned) return { error: "Cette tâche ne t’est pas assignée." }
 
   const completedAt = status === 'termine' ? new Date().toISOString() : null
   const { error } = await admin
@@ -970,7 +970,7 @@ async function uploadPhotoAsMember(input: {
   caption?: string | null
   file: File
 }): Promise<MemberPhotoUploadResult> {
-  if (!input.memberId) return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+  if (!input.memberId) return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
 
   const admin = createAdminClient()
 
@@ -993,7 +993,7 @@ async function uploadPhotoAsMember(input: {
 
   const allowedChantiers = await getMemberAccessibleChantiers(input.memberId, input.organizationId)
   if (!allowedChantiers.some(c => c.id === input.chantierId)) {
-    return { error: "Ce chantier n'est pas affecté à votre espace." }
+    return { error: "Ce chantier n'est pas affecté à ton espace." }
   }
 
   const file = input.file
@@ -1002,7 +1002,7 @@ async function uploadPhotoAsMember(input: {
     return { error: 'Photo trop volumineuse (10 Mo maximum).' }
   }
   if (!ALLOWED_MEMBER_PHOTO_MIME.has(file.type)) {
-    return { error: 'Format non supporté. Utilisez une photo JPEG, PNG, WEBP ou HEIC.' }
+    return { error: 'Format non supporté. Utilise une photo JPEG, PNG, WEBP ou HEIC.' }
   }
 
   const ext = file.name.split('.').pop() ?? 'jpg'
@@ -1063,8 +1063,8 @@ async function uploadPhotoAsMember(input: {
 /** Upload d'une photo par le membre depuis son espace. Utilise la session cookie. */
 export async function uploadPhotoFromSpace(formData: FormData): Promise<MemberPhotoUploadResult> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
-  if (!session.memberId) return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
+  if (!session.memberId) return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
 
   const file = formData.get('file') as File | null
   if (!file) return { error: 'Aucun fichier fourni.' }
@@ -1073,7 +1073,7 @@ export async function uploadPhotoFromSpace(formData: FormData): Promise<MemberPh
   const tacheId = (formData.get('tacheId') as string | null) || null
   const maintenanceInterventionId = (formData.get('maintenanceInterventionId') as string | null) || null
 
-  if (!chantierId) return { error: 'Choisissez un chantier.' }
+  if (!chantierId) return { error: 'Choisis un chantier.' }
 
   return await uploadPhotoAsMember({
     memberId: session.memberId,

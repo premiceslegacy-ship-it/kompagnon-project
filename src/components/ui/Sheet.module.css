@@ -24,7 +24,9 @@
   max-height: 92dvh;
   overflow: hidden;
   border-radius: var(--at-rayon-feuille) var(--at-rayon-feuille) 0 0;
-  background: var(--at-fond);
+  background: color-mix(in srgb, var(--at-fond) 86%, transparent);
+  -webkit-backdrop-filter: var(--at-verre-flou);
+  backdrop-filter: var(--at-verre-flou);
   color: var(--at-encre);
   transform: translate3d(0, var(--sheet-drag-y), 0);
   transition: transform var(--at-duree-ressort) var(--at-courbe-surface);

@@ -206,7 +206,7 @@ export function useChantierDetail({
 
   const handleSaveRetention = async (): Promise<boolean> => {
     const val = parseFloat(retentionPct)
-    if (isNaN(val) || val < 0 || val > 100) { setRetentionError('Taux invalide (0-100).'); return false }
+    if (isNaN(val) || val < 0 || val > 100) { setRetentionError('Saisis un taux entre 0 et 100.'); return false }
     setRetentionSaving(true)
     setRetentionError(null)
     const res = await updateChantier(chantier.id, { defaultRetentionPct: val })
@@ -280,7 +280,7 @@ export function useChantierDetail({
     if (!canEditChantier) return false
     const amount = billingAmount.trim() ? parseFloat(billingAmount.replace(',', '.')) : null
     if (amount != null && (Number.isNaN(amount) || amount < 0)) {
-      setBillingError('Montant invalide.')
+      setBillingError('Saisis un montant valide.')
       return false
     }
     setBillingSaving(true)
@@ -305,7 +305,7 @@ export function useChantierDetail({
     const { invoiceId, error } = await generateChantierPeriodInvoice(chantier.id)
     setBillingGenerating(false)
     if (error || !invoiceId) {
-      setBillingError(error ?? 'Facture introuvable.')
+      setBillingError(error ?? 'Facture introuvable. Recharge la page.')
       return
     }
     const returnTo = `/chantiers/${chantier.id}${canViewExpenses ? '?tab=argent&view=facturation' : ''}`
@@ -344,7 +344,7 @@ export function useChantierDetail({
     }
     if (!contactEmail.trim() && !chantier.client) {
       setEmailStatus('error')
-      setEmailError('Ajoutez un email de contact référent ou liez ce chantier à un client.')
+      setEmailError('Ajoute un email de contact référent ou lie ce chantier à un client.')
       setEditContact(true)
       return
     }
@@ -379,7 +379,7 @@ export function useChantierDetail({
     }
     if (!contactEmail.trim() && !chantier.client) {
       setPhotosEmailStatus('error')
-      setPhotosEmailError('Ajoutez un email de contact référent ou liez ce chantier à un client.')
+      setPhotosEmailError('Ajoute un email de contact référent ou lie ce chantier à un client.')
       setEditContact(true)
       return
     }
@@ -624,10 +624,10 @@ export function useChantierDetail({
         const message = res.status === 403
           ? 'L’assistant de tâches n’est pas disponible pour ce compte.'
           : res.status === 429
-            ? 'Trop de demandes. Réessayez dans un instant.'
+            ? 'Trop de demandes. Réessaie dans un instant.'
             : res.status >= 500
-              ? 'Sarah n’a pas pu proposer de tâches pour le moment. Réessayez dans un instant.'
-              : typeof data.error === 'string' ? data.error : 'Erreur lors de la génération.'
+              ? 'Sarah n’a pas pu proposer de tâches pour le moment. Réessaie dans un instant.'
+              : typeof data.error === 'string' ? data.error : 'Les tâches n’ont pas été préparées. Réessaie.'
         setSuggestTasksError(message)
         setSuggestTasksLoading(false)
         return
@@ -640,7 +640,7 @@ export function useChantierDetail({
       })))
       setShowTaskSuggestions(true)
     } catch {
-      setSuggestTasksError('Erreur réseau.')
+      setSuggestTasksError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     }
     setSuggestTasksLoading(false)
   }
@@ -697,7 +697,7 @@ export function useChantierDetail({
   // ── Plannings ──
 
   const handleAddPlanning = async (data: { plannedDate: string; startTime: string; endTime: string; label: string; equipeId: string | null; memberId: string | null; teamSize: number; notes: string }): Promise<string | null> => {
-    if (!canEditChantier) return 'Action non autorisée.'
+    if (!canEditChantier) return 'Ton rôle ne permet pas cette action.'
     const { planningId, error } = await createChantierPlanning(chantier.id, {
       plannedDate: data.plannedDate,
       startTime: data.startTime || null,
@@ -885,7 +885,7 @@ export function useChantierDetail({
       file = await compressImageToJpeg(rawFile)
     } catch (err) {
       setPhotoLoading(false)
-      setPhotoError(err instanceof Error ? err.message : 'Photo illisible, réessayez avec un autre format.')
+      setPhotoError(err instanceof Error ? err.message : 'Photo illisible, réessaie avec un autre format.')
       return
     }
 
@@ -911,7 +911,7 @@ export function useChantierDetail({
     } else {
       setPhotos(prev => prev.filter(p => p.id !== tempId))
       URL.revokeObjectURL(localUrl)
-      setPhotoError(result.error ?? 'Envoi de la photo échoué.')
+      setPhotoError(result.error ?? 'La photo n’est pas partie. Réessaie.')
     }
   }
 

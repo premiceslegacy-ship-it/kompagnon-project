@@ -19,7 +19,7 @@ export async function compressImageToJpeg(
   try {
     bitmap = await createImageBitmap(file)
   } catch {
-    throw new Error('Format de photo non pris en charge. Essayez d\'exporter en JPEG avant d\'importer.')
+    throw new Error('Format de photo non pris en charge. Essaie d\'exporter en JPEG avant d\'importer.')
   }
 
   const ratio = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))

@@ -5,6 +5,7 @@ import { CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import { LinkPending } from '@/components/ui/Pending'
 import { AuthLayout } from '@/components/auth/AuthLayout'
+import { AtelierReadyCard } from '@/components/auth/AtelierReady'
 import { AuthCenter, AuthLink, AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
 import {
   PLAN_COPY, PLAN_ORDER, SETUP_COPY, formatEuros, setupComparison, planAction, planBadge, planCtaLabel, planFootnote,
@@ -19,6 +20,7 @@ type ServerAction = (formData: FormData) => void | Promise<void>
 
 export type ActivationViewProps = {
   mood: ActivationMood
+  companyName?: string
   isOwner: boolean
   canStartTrial: boolean
   showPortal: boolean
@@ -49,23 +51,24 @@ export default function ActivationView(props: ActivationViewProps) {
 
         {props.canStartTrial && (
           <form action={props.startTrialAction}>
-            <AuthSubmit pendingLabel="Activation de votre accès…">Activer 7 jours gratuitement</AuthSubmit>
-            <p className={styles.heroNote}>Sans carte bancaire. Vous choisirez ensuite de continuer ou non.</p>
+            {props.companyName && <AtelierReadyCard companyName={props.companyName} />}
+            <AuthSubmit pendingLabel="Ouverture en cours">Ouvrir mes 7 jours gratuits</AuthSubmit>
+            <p className={styles.heroNote}>Sans carte bancaire.</p>
           </form>
         )}
         {props.showPortal && (
           <form action={props.portalAction}>
-            <AuthSubmit pendingLabel="Ouverture de Stripe…">Régulariser dans Stripe</AuthSubmit>
+            <AuthSubmit pendingLabel="Ouverture en cours">Mettre à jour mon paiement</AuthSubmit>
           </form>
         )}
-        {!props.isOwner && <p className={styles.heroNote}>Seul le dirigeant du compte peut choisir une formule pour toute l’équipe.</p>}
+        {!props.isOwner && <p className={styles.heroNote}>Seul le dirigeant du compte choisit la formule de l’équipe.</p>}
         {props.mood === 'ended' && props.isOwner && (
           <>
             <p className={styles.status}>
               <CheckCircle2 size={20} aria-hidden="true" />
               Essai terminé, aucun débit
             </p>
-            <p className={styles.heroNote}>Données et documents conservés. Reprise immédiate, sans ressaisie.</p>
+            <p className={styles.heroNote}>Tes données et documents sont conservés. Tu reprends sans rien ressaisir.</p>
           </>
         )}
       </div>
@@ -127,7 +130,7 @@ function PlanCard({ tier, props }: { tier: Tier; props: ActivationViewProps }) {
       <div className={styles.planAction}>
         <form action={isTrial ? props.startTrialAction : props.checkoutAction}>
           {!isTrial && <input type="hidden" name="tier" value={tier} />}
-          <AuthSubmit variant="secondary" pendingLabel={isTrial ? 'Activation…' : 'Ouverture de Stripe…'}>
+          <AuthSubmit variant="secondary" pendingLabel={isTrial ? 'Activation en cours' : 'Ouverture du paiement'}>
             {planCtaLabel(tier, trial)}
           </AuthSubmit>
         </form>

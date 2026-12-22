@@ -61,11 +61,11 @@ export const JOB_TITLE_SUGGESTIONS = [
 ] as const
 
 export const INVITE_SETUP_ERRORS: Record<string, string> = {
-  missing_name: 'Veuillez saisir votre nom.',
+  missing_name: 'Saisis ton nom.',
   missing_password: 'Le mot de passe doit contenir au moins 8 caractères.',
-  password_failed: 'Impossible de définir le mot de passe. Veuillez réessayer.',
-  update_failed: 'Une erreur est survenue. Veuillez réessayer.',
-  invalid_invitation: 'Cette invitation n’est plus valide. Demandez un nouveau lien.',
+  password_failed: 'Le mot de passe n’a pas été enregistré. Réessaie.',
+  update_failed: 'Ton profil n’a pas été enregistré. Réessaie.',
+  invalid_invitation: 'Cette invitation n’est plus valide. Demande un nouveau lien.',
 }
 
 /**

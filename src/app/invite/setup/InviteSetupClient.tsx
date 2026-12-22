@@ -37,22 +37,22 @@ function InviteSetupForm({ initialFullName, invitationId, requiresPasswordSetup 
       </datalist>
       <AuthNote>
         {requiresPasswordSetup
-          ? 'Le poste est facultatif. Choisissez un mot de passe d’au moins 8 caractères pour vous reconnecter.'
-          : 'Le poste est facultatif. Votre mot de passe existant reste inchangé.'}
+          ? 'Le poste est facultatif. Ton mot de passe (8 caractères minimum) te servira à te reconnecter.'
+          : 'Le poste est facultatif. Ton mot de passe ne change pas.'}
       </AuthNote>
       <AuthError>{errorMsg}</AuthError>
-      <AuthSubmit pendingLabel="Chargement…">Accéder à mon espace</AuthSubmit>
+      <AuthSubmit pendingLabel="Ouverture en cours">Rejoindre mon équipe</AuthSubmit>
     </form>
   )
 }
 
 export default function InviteSetupClient(props: Props) {
   const subtitle = props.requiresPasswordSetup
-    ? `${props.orgName} vous invite à rejoindre son espace. Choisissez votre mot de passe pour commencer.`
-    : `${props.orgName} vous invite à rejoindre son espace. Complétez votre profil pour continuer.`
+    ? `${props.orgName} t’invite dans son atelier. Choisis ton mot de passe.`
+    : `${props.orgName} t’invite dans son atelier. Complète ton profil.`
 
   return (
-    <AuthLayout title="Bienvenue dans l'équipe" subtitle={subtitle}>
+    <AuthLayout title="Ton équipe t’attend" subtitle={subtitle}>
       <InviteSetupForm {...props} />
     </AuthLayout>
   )

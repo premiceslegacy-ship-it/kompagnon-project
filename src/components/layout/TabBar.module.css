@@ -9,8 +9,8 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  border-top: 0.5px solid var(--at-trait);
-  background: color-mix(in srgb, var(--at-carte) 72%, transparent);
+  background: var(--at-verre-teinte);
+  box-shadow: 0 -0.5px 0 var(--at-trait), var(--at-verre-arete);
   color: var(--at-encre-2);
   backdrop-filter: blur(24px) saturate(1.8);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);

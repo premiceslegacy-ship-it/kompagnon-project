@@ -14,7 +14,13 @@
 }
 
 .trend {
-  margin-bottom: 4px;
+  flex: 1 1 170px;
+}
+
+.titled {
+  display: flex;
+  align-items: center;
+  gap: var(--at-espace-8);
 }
 
 .split {

@@ -31,7 +31,7 @@ export default function ActivityPicker({ q }: { q: OnboardingState }) {
 
   return (
     <>
-      <ListGroup title="Votre activité">
+      <ListGroup title="Ton activité">
         {PRIORITY_FAMILIES.map((candidate) => {
           const selected = candidate === family
           return (
@@ -54,7 +54,7 @@ export default function ActivityPicker({ q }: { q: OnboardingState }) {
         />
       </ListGroup>
       {subChoices && (
-        <ListGroup title="Précisez" description="Vous pourrez ensuite chiffrer plusieurs types de prestations.">
+        <ListGroup title="Précise ton métier" description="Tu pourras aussi chiffrer d’autres prestations.">
           {subChoices.map((activityId) => {
             const activity = getBusinessActivityById(activityId)
             if (!activity) return null

@@ -47,7 +47,7 @@ export async function dispatchDocumentReminder(input: {
     } else {
       await admin.from('document_reminder_dispatches').update({ delivery: 'unknown' }).eq('id', claim)
     }
-    return { error: mail.delivery === 'unknown' ? 'Résultat de l’envoi à vérifier avant toute nouvelle relance.' : 'Relance non envoyée. Vérifiez l’adresse du client et les réglages email.', sent: false, duplicate: false }
+    return { error: mail.delivery === 'unknown' ? 'Résultat de l’envoi à vérifier avant toute nouvelle relance.' : 'Relance non envoyée. Vérifie l’adresse du client et les réglages email.', sent: false, duplicate: false }
   }
 
   const { error: stateError } = await admin.from('document_reminder_dispatches').update({ delivery: 'accepted' }).eq('id', claim)

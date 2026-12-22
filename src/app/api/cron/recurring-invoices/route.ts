@@ -386,11 +386,11 @@ async function notifyArtisan(
     }).format(data.totalHt)
 
     const autoSendNote = data.autoSendDelayDays !== null
-      ? `\n\n⚠️ Si vous ne validez pas dans ${data.autoSendDelayDays} jour${data.autoSendDelayDays > 1 ? 's' : ''}, la facture sera envoyée automatiquement au client.`
+      ? `\n\n⚠️ Si tu ne valides pas dans ${data.autoSendDelayDays} jour${data.autoSendDelayDays > 1 ? 's' : ''}, la facture sera envoyée automatiquement au client.`
       : ''
 
     const subject = `Facture récurrente à valider : ${data.invoiceTitle}`
-    const bodyText = `Bonjour,\n\nUne facture récurrente a été préparée automatiquement et attend votre validation avant envoi.\n\nFacture : ${data.invoiceTitle}\nDate d'envoi prévue : ${fmtDate}\nMontant HT : ${fmtAmount}${autoSendNote}\n\nVous pouvez la vérifier ici :\n${appUrl}/finances/invoice-editor?id=${data.invoiceId}\n\nAu plaisir de vous simplifier le suivi,\n${APP_SIGNATURE}`
+    const bodyText = `Bonjour,\n\nUne facture récurrente a été préparée automatiquement et attend ta validation avant envoi.\n\nFacture : ${data.invoiceTitle}\nDate d'envoi prévue : ${fmtDate}\nMontant HT : ${fmtAmount}${autoSendNote}\n\nTu peux la vérifier ici :\n${appUrl}/finances/invoice-editor?id=${data.invoiceId}\n\nAu plaisir de te simplifier le suivi,\n${APP_SIGNATURE}`
     const bodyHtml = escHtml(bodyText).replace(/\n/g, '<br>')
     const html = renderOrganizationEmail({ subject, orgName: org.name, logoUrl: org.logo_url, bodyHtml: `<div style="line-height:1.7;color:#3b3935;font-size:14px">${bodyHtml}</div>` })
 

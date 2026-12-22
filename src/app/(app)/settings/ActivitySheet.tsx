@@ -63,7 +63,7 @@ export default function ActivitySheet({ q, mode, onClose }: { q: SettingsState; 
         </div>
       )}
       {mode === 'secondary' && (
-        <ListGroup description="Optionnel. Aide Sarah à mieux contextualiser vos devis sur vos autres activités.">
+        <ListGroup description="Optionnel. Aide Sarah à mieux contextualiser tes devis sur tes autres activités.">
           {getSecondaryActivityOptions(current).map(activity => {
             const checked = q.selectedSecondaryActivities.includes(activity.id)
             return (

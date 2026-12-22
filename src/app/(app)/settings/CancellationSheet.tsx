@@ -64,15 +64,15 @@ export default function CancellationSheet({ tier, selfService, open, onClose }: 
           <div role="status">
             <div className={local.avatarRow}><span className={local.logoEmpty}><Check size={22} aria-hidden="true" /></span></div>
             <p className={styles.hint} style={{ textAlign: 'center' }}>
-              Résiliation programmée. Votre accès reste actif jusqu’au {frDate(scheduledAt)}. La dernière période sera calculée au prorata par Stripe.
+              Résiliation programmée. Ton accès reste actif jusqu’au {frDate(scheduledAt)}. La dernière période sera calculée au prorata.
             </p>
           </div>
         ) : step === 'benefits' ? (
-          <ListGroup title={`Ce que vous perdez avec l’offre ${label}`} description="Sans engagement. Après le préavis de 30 jours, l’accès aux fonctions IA est coupé. Vos données restent accessibles et exportables.">
+          <ListGroup title={`Ce que tu perds avec l’offre ${label}`} description="Sans engagement. Après le préavis de 30 jours, l’accès aux fonctions IA est coupé. Tes données restent accessibles et exportables.">
             {(CURRENT_TIER_BENEFITS[tier] ?? []).map(b => <ListRow key={b} title={b} />)}
           </ListGroup>
         ) : step === 'reason' ? (
-          <ListGroup title="Pourquoi résiliez-vous ?" description="Cette information nous aide à améliorer le service.">
+          <ListGroup title="Pourquoi tu résilies ?" description="Cette information nous aide à améliorer le service.">
             {CANCEL_REASONS.map(r => (
               <ListRow key={r} title={r} trailing={reason === r ? <span className={local.tick}><Check size={18} aria-label="Choisi" role="img" /></span> : undefined} onClick={() => setReason(r)} />
             ))}
@@ -80,8 +80,8 @@ export default function CancellationSheet({ tier, selfService, open, onClose }: 
         ) : (
           <>
             <ListGroup
-              title="Ce que vous perdez définitivement"
-              description={`Votre offre ${label} reste active 30 jours à compter d’aujourd’hui (préavis contractuel), puis l’accès aux fonctions IA est suspendu. La résiliation est programmée à J+30 et confirmée par email.`}
+              title="Ce qui s’arrête avec la résiliation"
+              description={`Ton offre ${label} reste active 30 jours à compter d’aujourd’hui (préavis contractuel), puis l’accès aux fonctions IA est suspendu. La résiliation est programmée à J+30 et confirmée par email.`}
             >
               <ListRow title={`L’accès opérationnel à Atelier (${label})`} />
               <ListRow title="Sarah et les assistants métier" />
@@ -89,9 +89,9 @@ export default function CancellationSheet({ tier, selfService, open, onClose }: 
             </ListGroup>
             <div>
               <div className={styles.fields}>
-                <Field type="text" label={`Tapez ${CANCEL_CONFIRM_WORD}`} placeholder={CANCEL_CONFIRM_WORD} autoComplete="off" value={confirmText} onChange={e => setConfirmText(e.target.value)} />
+                <Field type="text" label={`Tape ${CANCEL_CONFIRM_WORD}`} placeholder={CANCEL_CONFIRM_WORD} autoComplete="off" value={confirmText} onChange={e => setConfirmText(e.target.value)} />
               </div>
-              <p className={styles.hint}>Pour confirmer, saisissez le mot « {CANCEL_CONFIRM_WORD} ».</p>
+              <p className={styles.hint}>Pour confirmer, saisis le mot « {CANCEL_CONFIRM_WORD} ».</p>
             </div>
             {error && <p className={screen.error} role="alert">{error}</p>}
           </>

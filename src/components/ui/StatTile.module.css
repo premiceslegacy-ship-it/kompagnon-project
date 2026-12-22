@@ -3,6 +3,7 @@
   padding: 18px;
   border-radius: var(--at-rayon-carte);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-cadre);
 }
 
 .label {

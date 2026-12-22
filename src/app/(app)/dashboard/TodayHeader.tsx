@@ -17,8 +17,8 @@ export default function TodayHeader({ kicker, title }: { kicker: string; title: 
   const decennaleText = days === null
     ? null
     : days < 0
-      ? `Assurance décennale${NB}: elle a expiré il y a ${Math.abs(days)}${NB}jour${Math.abs(days) > 1 ? 's' : ''}. Renouvelez-la dans les Réglages.`
-      : `Assurance décennale${NB}: elle expire dans ${days}${NB}jour${days > 1 ? 's' : ''}. Pensez au renouvellement.`
+      ? `Assurance décennale${NB}: elle a expiré il y a ${Math.abs(days)}${NB}jour${Math.abs(days) > 1 ? 's' : ''}. Renouvelle-la dans les Réglages.`
+      : `Assurance décennale${NB}: elle expire dans ${days}${NB}jour${days > 1 ? 's' : ''}. Pense au renouvellement.`
 
   const decennaleContent = decennaleText ? (
     <>

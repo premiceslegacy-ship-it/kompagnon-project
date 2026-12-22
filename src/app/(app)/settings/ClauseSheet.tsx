@@ -73,7 +73,7 @@ export default function ClauseSheet({ form, onChange, onSaved, onDeleted }: Prop
             <datalist id="clause-categories">
               {CLAUSE_CATEGORIES.map(c => <option key={c} value={c} />)}
             </datalist>
-            <Field type="textarea" rows={6} label="Contenu" placeholder="Texte de la clause…" value={form.body} onChange={e => set({ body: e.target.value })} />
+            <Field type="textarea" rows={6} label="Contenu" placeholder="Texte de la clause" value={form.body} onChange={e => set({ body: e.target.value })} />
             {error && <p className={screen.error} role="alert">{error}</p>}
             {form.id && (
               <ListGroup>

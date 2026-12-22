@@ -142,10 +142,10 @@ export default function CatalogAIPanel({
           fd.append('audio', blob, 'recording.webm')
           const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
           const data = await res.json()
-          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Vous n’avez pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessayez dans un instant.')
+          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Tu n’as pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessaie dans un instant.')
           else setText(data.text ?? '')
         } catch {
-          setError("Impossible de transcrire l'audio.")
+          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
         } finally {
           setIsTranscribing(false)
         }
@@ -154,7 +154,7 @@ export default function CatalogAIPanel({
       recorder.start()
       setIsRecording(true)
     } catch {
-      setError('Accès micro refusé ou non disponible.')
+      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
     }
   }, [])
 
@@ -196,17 +196,17 @@ export default function CatalogAIPanel({
         } else if (data?.code === 'permission_denied' || res.status === 403) {
           setError('L’extraction du catalogue n’est pas disponible pour ce compte.')
         } else if (res.status === 429) {
-          setError('Trop de demandes. Réessayez dans un instant.')
+          setError('Trop de demandes. Réessaie dans un instant.')
         } else {
-          setError('L’analyse du catalogue n’a pas abouti. Réessayez dans un instant.')
+          setError('L’analyse du catalogue n’a pas abouti. Réessaie dans un instant.')
         }
       } else {
         const result = data as CatalogExtractResult
         setItems(result.items ?? [])
-        if ((result.items ?? []).length === 0) setError("L'IA n'a détecté aucun élément de catalogue.")
+        if ((result.items ?? []).length === 0) setError('Aucun article trouvé. Ajoute des noms et des prix, puis réessaie.')
       }
     } catch {
-      setError("Impossible de contacter l'IA. Vérifiez votre connexion.")
+      setError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setIsAnalyzing(false)
     }
@@ -224,15 +224,15 @@ export default function CatalogAIPanel({
     try {
       const result = await bulkCreateFromAI(items)
       if (result.created > 0) {
-        setSuccessMsg(`${result.created} élément${result.created > 1 ? 's' : ''} créé${result.created > 1 ? 's' : ''} avec succès !`)
+        setSuccessMsg(`${result.created} élément${result.created > 1 ? 's' : ''} ajouté${result.created > 1 ? 's' : ''} à ton catalogue.`)
         onCreated(result.created)
         setItems([])
       }
       if (result.errors.length > 0) {
-        setError(`${result.errors.length} erreur(s) : ${result.errors.map(e => e.error).join(', ')}`)
+        setError(`${result.errors.length} élément(s) non ajouté(s) : ${result.errors.map(e => e.error).join(', ')}`)
       }
     } catch {
-      setError('Erreur lors de la création.')
+      setError('Les éléments n’ont pas été créés. Réessaie.')
     } finally {
       setIsCreating(false)
     }
@@ -244,8 +244,8 @@ export default function CatalogAIPanel({
   const bundleSingularLower = bundleTemplateLabel.toLowerCase()
   const bundlePluralLower = bundlePlural.toLowerCase()
   const activitySentence = activityLabel
-    ? ` pour votre activité : ${activityLabel.toLowerCase()}`
-    : ' pour votre activité'
+    ? ` pour ton activité : ${activityLabel.toLowerCase()}`
+    : ' pour ton activité'
 
   if (!open) return null
 
@@ -282,7 +282,7 @@ export default function CatalogAIPanel({
       open
       onOpenChange={next => { if (!next) onClose() }}
       title={`${AI_NAME}, catalogue`}
-      description="Dictez, écrivez ou importez un document : l’assistante prépare les fiches."
+      description="Dicte, écris ou importe un document : l’assistante prépare les fiches."
       cancelLabel="Fermer"
       onConfirm={onConfirm}
       confirmLabel={confirmLabel}
@@ -302,9 +302,9 @@ export default function CatalogAIPanel({
 
             {mode === 'voice' && (
               <>
-                {note(`Décrivez vos produits, matières, services, ressources ou fournisseurs. ${AI_NAME} les range dans le bon onglet.`)}
+                {note(`Décris tes produits, matières, services, ressources ou fournisseurs. ${AI_NAME} les range dans le bon onglet.`)}
                 <div className={styles.inline}>
-                  <Button variant="secondary" size="lg" onClick={isRecording ? stopRecording : startRecording} loading={isTranscribing} loadingText="Transcription…">
+                  <Button variant="secondary" size="lg" onClick={isRecording ? stopRecording : startRecording} loading={isTranscribing} loadingText="Transcription en cours">
                     {isRecording ? 'Arrêter l’enregistrement' : 'Parler'}
                   </Button>
                 </div>
@@ -318,7 +318,7 @@ export default function CatalogAIPanel({
                   type="textarea"
                   label="Contenu"
                   rows={8}
-                  placeholder="Tôle acier S235 2 mm, plaque 1 m × 1 m, 25,50 € à l’achat, marge 40 %. Service découpe laser au ml à 8 €. Fournisseur ArcelorMittal…"
+                  placeholder="Tôle acier S235 2 mm, plaque 1 m × 1 m, 25,50 € à l’achat, marge 40 %. Service découpe laser au ml à 8 €. Fournisseur ArcelorMittal."
                   value={text}
                   onChange={e => setText(e.target.value)}
                 />
@@ -335,7 +335,7 @@ export default function CatalogAIPanel({
                       label="Description"
                       hint="Facultatif."
                       rows={3}
-                      placeholder="Surtout des rénovations de salles de bain et des dépannages plomberie urgents…"
+                      placeholder="Surtout des rénovations de salles de bain et des dépannages plomberie urgents"
                       value={presetsDescription}
                       onChange={e => setPresetsDescription(e.target.value)}
                     />
@@ -349,9 +349,9 @@ export default function CatalogAIPanel({
                   <div className={styles.fields}>
                     <Field
                       type="textarea"
-                      label={`Décrivez le ${bundleSingularLower}`}
+                      label={`Décris le ${bundleSingularLower}`}
                       rows={6}
-                      placeholder="Pose d’un tableau électrique 13 modules avec remplacement des disjoncteurs, environ 4 h de main-d’œuvre…"
+                      placeholder="Pose d’un tableau électrique 13 modules avec remplacement des disjoncteurs, environ 4 h de main-d’œuvre"
                       value={presetsDescription}
                       onChange={e => setPresetsDescription(e.target.value)}
                     />
@@ -362,7 +362,7 @@ export default function CatalogAIPanel({
 
             {mode === 'pdf' && (
               <>
-                {note('PDF, PNG ou JPEG : cahier des charges, catalogue fournisseur, modèle papier scanné…')}
+                {note('PDF, PNG ou JPEG : cahier des charges, catalogue fournisseur, modèle papier scanné')}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -413,7 +413,7 @@ export default function CatalogAIPanel({
 
         {reviewing && (
           <>
-            {note(`${items.length} ${mode === 'presets' ? bundleSingularLower : 'élément'}${items.length > 1 ? 's' : ''} ${mode === 'presets' ? 'proposé' : 'détecté'}${items.length > 1 ? 's' : ''}. Relisez, corrigez, supprimez ce qui ne convient pas.`)}
+            {note(`${items.length} ${mode === 'presets' ? bundleSingularLower : 'élément'}${items.length > 1 ? 's' : ''} ${mode === 'presets' ? 'proposé' : 'détecté'}${items.length > 1 ? 's' : ''}. Relis, corrige, supprime ce qui ne convient pas.`)}
             <div className={styles.inline}>
               <Button variant="text" size="sm" onClick={() => { setItems([]); setCurrentPage(0); setError(null) }}>Recommencer</Button>
               {mode === 'presets' && (

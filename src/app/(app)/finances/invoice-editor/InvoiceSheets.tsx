@@ -72,14 +72,14 @@ export function InvoiceLineSheet({ q, itemId, onClose, onSaveToCatalog }: { q: Q
           <div className={styles.areas}>
             {equipmentMeta ? (
               <Field type="textarea" label="Équipement" rows={1} controlClassName={styles.areaCompact}
-                value={equipmentMeta.name} placeholder="Nom de l'équipement..."
+                value={equipmentMeta.name} placeholder="Nom de l'équipement"
                 onChange={e => q.handleEquipmentAmortizationChange(itemId, 'name', e.target.value)} />
             ) : (
               <Field type="textarea" label="Désignation"
                 rows={Math.min(6, Math.max(2, item.desc.split('\n').length))}
                 controlClassName={styles.areaCompact}
                 value={item.desc}
-                placeholder={item.is_internal ? 'Coût interne (non visible client)...' : 'Description...'}
+                placeholder={item.is_internal ? 'Coût interne (non visible client)' : 'Description'}
                 onChange={e => set('desc', e.target.value)} />
             )}
           </div>
@@ -213,7 +213,7 @@ export function InvoiceLineSheet({ q, itemId, onClose, onSaveToCatalog }: { q: Q
               </div>
             </>
           ) : (
-            <p className={styles.hint}>La quantité se calcule d&apos;après le mode choisi. Libre : vous saisissez la quantité vous-même.</p>
+            <p className={styles.hint}>La quantité se calcule d&apos;après le mode choisi. Libre : tu saisis la quantité toi-même.</p>
           )}
         </div>
       </Sheet>
@@ -287,7 +287,7 @@ export function InvoiceAddSheet({ q, afterId, onClose, onAdding }: { q: Q; after
             onClick={() => { onClose(); q.setIsCatalogModalOpen(true) }}
           />
         </ListGroup>
-        <ListGroup title="Coûts internes" description="Ces lignes comptent dans votre marge mais n'apparaissent pas sur la facture du client.">
+        <ListGroup title="Coûts internes" description="Ces lignes comptent dans ta marge mais n'apparaissent pas sur la facture du client.">
           <ListRow title="Transport" description="Distance et carburant" onClick={() => { onClose(); q.setShowTransport(true) }} />
           <ListRow title="Équipement amorti" description="Coût par usage d'un outil"
             onClick={() => { onClose(); q.setEquipmentName(''); q.setEquipmentPurchase(0); q.setEquipmentUses(100); q.setShowEquipment(true) }} />
@@ -335,9 +335,9 @@ export function InvoiceCatalogSheet({ q }: { q: Q }) {
           value={q.catalogSearch}
           onChange={q.setCatalogSearch}
           label="Rechercher dans le catalogue"
-          placeholder={`Rechercher ${labels.material.singular.toLowerCase()}, ${labels.laborRate.singular.toLowerCase()}, ${labels.bundleTemplate.singular.toLowerCase()}…`}
+          placeholder={`Rechercher ${labels.material.singular.toLowerCase()}, ${labels.laborRate.singular.toLowerCase()}, ${labels.bundleTemplate.singular.toLowerCase()}`}
         />
-        {empty && <p className={styles.hint}>{q.catalogSearch ? 'Aucun résultat.' : 'Catalogue vide. Ajoutez des éléments dans le catalogue pour les utiliser ici.'}</p>}
+        {empty && <p className={styles.hint}>{q.catalogSearch ? 'Aucun résultat.' : 'Catalogue vide. Ajoute des éléments dans le catalogue pour les utiliser ici.'}</p>}
         {q.filteredMaterials.length > 0 && (
           <ListGroup title={labels.material.plural}>
             {q.filteredMaterials.map(m => (
@@ -478,7 +478,7 @@ export function ScheduleSheet({ q, open, onClose }: { q: Q; open: boolean; onClo
                 action={!locked ? <Button variant="text" size="sm" onClick={() => q.removeScheduleLine(s.id)}>Retirer</Button> : undefined}>
                 <li className={styles.panel}>
                   <div className={styles.fields}>
-                    <Field type="text" label="Libellé" placeholder="Acompte, solde…" value={s.label} disabled={locked}
+                    <Field type="text" label="Libellé" placeholder="Acompte, solde" value={s.label} disabled={locked}
                       onChange={e => q.updateScheduleLine(s.id, 'label', e.target.value)} />
                     <div className={styles.fieldRow}>
                       <label htmlFor={`due-${s.id}`}>Date</label>
@@ -508,7 +508,7 @@ export function ScheduleSheet({ q, open, onClose }: { q: Q; open: boolean; onClo
           <Button variant="secondary" size="lg" loading={q.scheduleSaving} disabled={!q.invoiceId} onClick={() => void q.handleSaveSchedule()}>
             Enregistrer l&apos;échéancier
           </Button>
-          {!q.invoiceId && <p className={styles.hint}>Enregistrez d&apos;abord la facture (menu ⋯, « Enregistrer le brouillon ») pour sauvegarder l&apos;échéancier.</p>}
+          {!q.invoiceId && <p className={styles.hint}>Enregistre d&apos;abord la facture (menu ⋯, « Enregistrer le brouillon ») pour sauvegarder l&apos;échéancier.</p>}
           <ListGroup>
             <li className={styles.destructiveRow}><button type="button" onClick={() => setConfirmRemove(true)}>Retirer l&apos;échéancier</button></li>
           </ListGroup>

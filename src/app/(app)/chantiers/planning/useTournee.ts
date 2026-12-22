@@ -358,7 +358,7 @@ export function useTournee({  dayPlannings,
   }
 
   async function handleSubmitModal() {
-    if (!formChantier) { setFormError('Sélectionnez un chantier.'); return }
+    if (!formChantier) { setFormError('Sélectionne un chantier.'); return }
     if (formDuration <= 0) { setFormError('La durée doit être supérieure à 0.'); return }
 
     // pendingNewRouteId = nouvelle tournée en cours de création (pas encore dans routeGroups)

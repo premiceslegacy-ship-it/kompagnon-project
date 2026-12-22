@@ -3,7 +3,7 @@
 
 import { useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, CheckCircle2, FileText, HardHat, Inbox, Mail, Pencil, Send } from 'lucide-react'
+import { Calendar, CalendarClock, Check, CheckCircle2, Clock, Euro, FileText, HardHat, Inbox, Mail, Pencil, Receipt, Repeat, Send, TrendingDown, type LucideIcon } from 'lucide-react'
 import type { UrgentItem } from '@/lib/data/queries/dashboard'
 import { markQuoteAccepted } from '@/lib/data/mutations/reminders'
 import { markInvoicePaid } from '@/lib/data/mutations/invoices'
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { useNavigationAccess } from '@/components/layout/NavigationAccess'
 import { Hud } from '@/components/ui/Hud'
+import { IconTile, type IconTileTone } from '@/components/ui/IconTile'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { Sheet } from '@/components/ui/Sheet'
 import { StatusPill, type StatusPillStatus } from '@/components/ui/StatusPill'
@@ -34,6 +35,23 @@ function daysSince(iso: string | null): number | null {
 const SENT_TYPES = new Set<UrgentItem['type']>(['recently_sent', 'task_completed'])
 const CHANTIER_TYPES = new Set<UrgentItem['type']>(['task_due', 'planning_slot', 'missing_pointage', 'chantier_profitability'])
 const REMINDABLE = new Set<UrgentItem['type']>(['overdue_invoice', 'invoice_to_follow_up', 'pending_quote', 'installment_due'])
+
+/** Nature de la ligne, en pastille au coin de l'avatar. */
+const KINDS: Record<UrgentItem['type'], { icon: LucideIcon; tone: IconTileTone }> = {
+  overdue_invoice: { icon: Receipt, tone: 'red' },
+  invoice_to_follow_up: { icon: Receipt, tone: 'orange' },
+  pending_quote: { icon: FileText, tone: 'orange' },
+  pending_recurring: { icon: Repeat, tone: 'purple' },
+  balance_due: { icon: Euro, tone: 'green' },
+  installment_due: { icon: CalendarClock, tone: 'green' },
+  task_due: { icon: Check, tone: 'blue' },
+  task_completed: { icon: Check, tone: 'green' },
+  planning_slot: { icon: Calendar, tone: 'blue' },
+  missing_pointage: { icon: Clock, tone: 'red' },
+  chantier_profitability: { icon: TrendingDown, tone: 'red' },
+  new_request: { icon: Inbox, tone: 'purple' },
+  recently_sent: { icon: Send, tone: 'teal' },
+}
 
 /** Libellé court de l'état, à droite de la ligne. */
 function statusOf(item: UrgentItem): { text: string; status: StatusPillStatus } {
@@ -243,7 +261,10 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
                     onClick={hasActions ? () => open(item) : undefined}
                     aria-haspopup={hasActions ? 'dialog' : undefined}
                   >
-                    <span aria-hidden="true"><Avatar name={name} size={34} /></span>
+                    <span aria-hidden="true" className={styles.badged}>
+                      <Avatar name={name} size={34} />
+                      {KINDS[item.type] && <IconTile icon={KINDS[item.type].icon} tone={KINDS[item.type].tone} size={18} />}
+                    </span>
                     <span className={styles.mid}>
                       <span className={styles.rowTitle}>{name}</span>
                       <span className={styles.rowSub}>{detailOf(item)}</span>
@@ -257,7 +278,7 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
               )
             })}
           </ul>
-          <p className={styles.note}>Touchez une ligne pour agir : relancer, encaisser ou ouvrir.</p>
+          <p className={styles.note}>Touche une ligne pour agir : relancer, encaisser ou ouvrir.</p>
         </section>
       ) : null}
 

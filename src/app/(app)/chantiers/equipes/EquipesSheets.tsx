@@ -14,7 +14,7 @@ import styles from '../../finances/quote-editor/QuoteEditor.module.css'
 import fiche from '../[chantierId]/ChantierFiche.module.css'
 
 function RoleField({ value, onChange, roles }: { value: string; onChange: (v: string) => void; roles: OrgRole[] }) {
-  if (roles.length === 0) return <Field type="text" label="Rôle" placeholder="Chef d’équipe…" value={value} onChange={e => onChange(e.target.value)} />
+  if (roles.length === 0) return <Field type="text" label="Rôle" placeholder="Chef d’équipe" value={value} onChange={e => onChange(e.target.value)} />
   const custom = value && !roles.some(r => r.name === value)
   return (
     <Field type="select" label="Rôle" value={value} onChange={e => onChange(e.target.value)}>
@@ -88,8 +88,8 @@ export function EquipeSheet({ q }: { q: EquipesState }) {
     >
       <div className={styles.stack}>
         <div className={styles.fields}>
-          <Field type="text" label="Nom" placeholder="Équipe Nettoyage…" value={q.fEquipeName} onChange={e => q.setFEquipeName(e.target.value)} />
-          <Field type="text" label="Description" placeholder="Spécialité, zone géographique…" value={q.fEquipeDesc} onChange={e => q.setFEquipeDesc(e.target.value)} />
+          <Field type="text" label="Nom" placeholder="Équipe Nettoyage" value={q.fEquipeName} onChange={e => q.setFEquipeName(e.target.value)} />
+          <Field type="text" label="Description" placeholder="Spécialité, zone géographique" value={q.fEquipeDesc} onChange={e => q.setFEquipeDesc(e.target.value)} />
         </div>
         <fieldset className={styles.fields} style={{ border: 0, margin: 0, padding: '12px 16px' }}>
           <legend className={fiche.kpiLabel}>Couleur</legend>
@@ -127,7 +127,7 @@ export function ExistingSheet({ q, equipeId, available }: { q: EquipesState; equ
     >
       <div className={styles.stack}>
         <Field type="select" label="Intervenant" value={q.selectedExistant} onChange={e => q.setSelectedExistant(e.target.value)}>
-          <option value="">Choisir un intervenant…</option>
+          <option value="">Choisir un intervenant</option>
           {available.map(m => <option key={m.id} value={m.id}>{fullName(m)}{m.equipe_name ? ` (${m.equipe_name})` : ' (solo)'}</option>)}
         </Field>
         {q.error && <p className={screen.error} role="alert">{q.error}</p>}

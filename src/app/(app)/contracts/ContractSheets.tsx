@@ -122,7 +122,7 @@ export function ContractFormSheet({ contract, clients, chantiers, templates, quo
 
         <SegmentedControl fullWidth label="Type de contrat" value={form.contractType} options={TYPE_OPTIONS} onChange={v => f.changeType(v as ContractType)} />
 
-        <ListGroup description="Choisissez le modèle de base ou un modèle personnalisé.">
+        <ListGroup description="Choisis le modèle de base ou un modèle personnalisé.">
           <li className={styles.fieldItem}>
             <Field type="select" label="Modèle" value={form.templateKey} onChange={e => f.changeTemplate(e.target.value)}>
               {f.availableTemplates.map(t => <option key={t.key} value={t.key}>{t.title}{t.isCustom ? ' - personnalisé' : ''}</option>)}
@@ -196,7 +196,7 @@ export function TemplatesSheet({ templates, canCreate, canDelete, onClose, onSav
   const target = t.customTemplates.find(x => x.key === confirmKey)
   return (
     <>
-      <Sheet open onOpenChange={open => { if (!open) onClose() }} title="Modèles de contrat" description="Créez et gérez vos modèles réutilisables." cancelLabel="Fermer">
+      <Sheet open onOpenChange={open => { if (!open) onClose() }} title="Modèles de contrat" description="Crée et gère tes modèles réutilisables." cancelLabel="Fermer">
         <div className={styles.detail}>
           {t.error && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{t.error}</p>}
           <ListGroup title="Mes modèles">

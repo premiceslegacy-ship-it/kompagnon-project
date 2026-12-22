@@ -39,10 +39,10 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
     return (
       <div className={local.detail}>
         <div className={local.sections}>
-          <ListGroup title="Mise en place accompagnée" description="Paiement unique. Le montant réglé figure sur votre facture.">
+          <ListGroup title="Mise en place accompagnée" description="Paiement unique. Le montant réglé figure sur ta facture.">
             <ListRow title="Accès Atelier" description={[setupAccessText(q.subscriptionAccessStatus), q.subscriptionAccessEndsAt ? `Accès jusqu’au ${frDate(q.subscriptionAccessEndsAt)}.` : null].filter(Boolean).join(' ')} />
             <ListRow title="Montant mensuel" description="0 € par mois pour Atelier, hors consommation IA." />
-            <ListRow title="Votre budget IA" description="Vous réglez votre consommation à part. La conversation vocale en direct n’est pas incluse." />
+            <ListRow title="Ton budget IA" description="Tu règles ta consommation à part. La conversation vocale en direct n’est pas incluse." />
           </ListGroup>
           <OpenRouterKeyGroup />
         </div>
@@ -65,14 +65,14 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
           />
           {q.subscriptionAccessStatus === 'canceling' && q.subscriptionAccessEndsAt && <ListRow title="Accès maintenu" description={`Jusqu’au ${frDate(q.subscriptionAccessEndsAt)}.`} />}
           {q.selfService && tier !== 'setup_only' && (
-            <ListRow title={portalPending ? 'Ouverture…' : 'Gérer ma formule et mon moyen de paiement'} className={styles.accentRow} disabled={portalPending} onClick={openPortal} />
+            <ListRow title={portalPending ? 'Ouverture en cours' : 'Gérer ma formule et mon moyen de paiement'} className={styles.accentRow} disabled={portalPending} onClick={openPortal} />
           )}
           <ListRow title="Conditions générales de vente" href="/terms" target="_blank" rel="noopener noreferrer" />
         </ListGroup>
         {portalError && <p className={screen.error} role="alert">{portalError}</p>}
 
         {benefits.length > 0 && (
-          <ListGroup title="Ce que vous avez avec cette offre">
+          <ListGroup title="Ce que tu as avec cette offre">
             {benefits.map(b => <ListRow key={b} title={b} />)}
           </ListGroup>
         )}
@@ -95,7 +95,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
         <OpenRouterKeyGroup />
 
         {tier !== 'setup_only' && (
-          <ListGroup description="Sans engagement. Un préavis de 30 jours est requis. Vos données restent exportables à tout moment.">
+          <ListGroup description="Sans engagement. Un préavis de 30 jours est requis. Tes données restent exportables à tout moment.">
             <li className={styles.destructiveRow}><button type="button" onClick={() => { setCancelKey(k => k + 1); setCancelOpen(true) }}>Résilier mon abonnement</button></li>
           </ListGroup>
         )}

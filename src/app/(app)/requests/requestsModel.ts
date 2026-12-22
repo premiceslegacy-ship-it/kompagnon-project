@@ -40,8 +40,8 @@ export function replyMailto(request: Pick<QuoteRequest, 'email' | 'subject'>): s
 
 /** Libellé du bouton de conversion selon le type de demande. */
 export function convertLabel(request: Pick<QuoteRequest, 'type' | 'freeform_notes'>): string {
-  if (request.type !== 'catalog') return 'Convertir en lead + devis'
-  return request.freeform_notes?.trim() ? 'Créer client + devis (catalogue + IA)' : 'Créer client + devis catalogue'
+  if (request.type !== 'catalog') return 'Créer le lead et le devis'
+  return request.freeform_notes?.trim() ? 'Créer le client et le devis avec Sarah' : 'Créer le client et le devis'
 }
 
 export function formatRequestDate(iso: string, long = true): string {

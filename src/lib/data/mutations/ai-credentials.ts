@@ -49,7 +49,7 @@ export async function saveOpenRouterKey(formData: FormData): Promise<{ error: st
 
   const key = String(formData.get('openrouterKey') ?? '').trim()
   if (!key.startsWith('sk-or-')) {
-    return { error: 'Cette clé ne fonctionne pas. Copiez-la en entier depuis votre compte partenaire.' }
+    return { error: 'Cette clé ne fonctionne pas. Copie-la en entier depuis ton compte partenaire.' }
   }
 
   try {

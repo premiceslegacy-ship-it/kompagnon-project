@@ -22,7 +22,7 @@ export function ActivationCheckoutStatus({ active }: { active: boolean }) {
 
   return (
     <AuthNotice tone="warning">
-      Activation en cours. Nous vérifions votre abonnement Stripe… Si l’accès n’apparaît pas dans quelques instants, relancez la vérification ou écrivez à contact@orsayn.fr.
+      On vérifie ton abonnement. Ton atelier s’ouvre dès que c’est confirmé. Rien ne bouge ? Écris à contact@orsayn.fr.
       {attempts >= 8 && (
         <>
           {' '}

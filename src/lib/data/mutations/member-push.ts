@@ -15,8 +15,8 @@ export async function subscribeMemberToPush(input: {
   keys: { p256dh: string; auth: string }
 }): Promise<Result> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
-  if (!session.memberId) return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
+  if (!session.memberId) return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
 
   if (!input.endpoint || !input.keys?.p256dh || !input.keys?.auth) {
     return { error: 'Abonnement invalide.' }

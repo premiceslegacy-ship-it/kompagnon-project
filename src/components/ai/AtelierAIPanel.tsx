@@ -82,10 +82,10 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
           fd.append('audio', blob, 'recording.webm')
           const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
           const data = await res.json()
-          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Vous n’avez pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessayez dans un instant.')
+          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Tu n’as pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessaie dans un instant.')
           else setText(data.text ?? '')
         } catch {
-          setError('Impossible de transcrire l\'audio.')
+          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
         } finally {
           setIsTranscribing(false)
         }
@@ -95,7 +95,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
       recorder.start()
       setIsRecording(true)
     } catch {
-      setError('Accès micro refusé ou non disponible.')
+      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
     }
   }, [])
 
@@ -137,21 +137,21 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
         } else if (data?.code === 'permission_denied' || res.status === 403) {
           setError('L’assistance à la création de devis n’est pas disponible pour ce compte.')
         } else if (res.status === 401) {
-          setError('Votre session a expiré. Rechargez la page pour vous reconnecter.')
+          setError('Ta session a expiré. Recharge la page pour te reconnecter.')
         } else if (res.status === 402 && typeof data?.error === 'string' && data.error.toLowerCase().includes('quota')) {
           setError(data.error)
         } else if (res.status === 402) {
-          setError('Sarah est indisponible pour le moment. Vérifiez l’offre ou le crédit de l’entreprise.')
+          setError('Sarah est indisponible pour le moment. Vérifie l’offre ou le crédit de l’entreprise.')
         } else if (res.status === 429) {
-          setError('Trop de demandes. Réessayez dans un instant.')
+          setError('Trop de demandes. Réessaie dans un instant.')
         } else {
-          setError('L’analyse du devis n’a pas abouti. Réessayez dans un instant.')
+          setError('L’analyse du devis n’a pas abouti. Réessaie dans un instant.')
         }
       } else {
         setResults((data as { quotes: AIQuoteResult[] }).quotes ?? [])
       }
     } catch {
-      setError('Impossible de contacter l\'IA. Vérifiez votre connexion.')
+      setError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setIsAnalyzing(false)
     }
@@ -234,7 +234,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
       open
       onOpenChange={open => { if (!open) onClose() }}
       title={`${AI_NAME}, devis`}
-      description="Décrivez les travaux, l’assistante prépare les lignes."
+      description="Décris les travaux, l’assistante prépare les lignes."
       cancelLabel="Fermer"
       onConfirm={onConfirm}
       confirmLabel={confirmLabel}
@@ -257,14 +257,14 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
 
             {mode === 'voice' && (
               <>
-                {hint(`Décrivez les travaux à voix haute. ${AI_NAME} structure votre devis.`)}
+                {hint(`Décris les travaux à voix haute. ${AI_NAME} structure ton devis.`)}
                 <div className={styles.inline}>
                   <Button variant="secondary" size="lg" onClick={isRecording ? stopRecording : startRecording} disabled={isTranscribing}>
                     {isRecording ? 'Arrêter l’enregistrement' : 'Parler'}
                   </Button>
                 </div>
-                {isRecording && hint('Enregistrement en cours…')}
-                {isTranscribing && hint('Transcription en cours…')}
+                {isRecording && hint('Enregistrement en cours')}
+                {isTranscribing && hint('Transcription en cours')}
                 {text && (
                   <ListGroup title="Transcription">
                     <ListRow title={text} />
@@ -278,9 +278,9 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
                 <Field
                   type="textarea"
                   label="Travaux"
-                  hint="Décrivez librement, l’assistante s’occupe de la structure."
+                  hint="Décris librement, l’assistante s’occupe de la structure."
                   rows={10}
-                  placeholder="Salle de bain de 8 m² : dépose du carrelage, pose de carrelage 60×60, douche à l’italienne, nouveau lavabo…"
+                  placeholder="Salle de bain de 8 m² : dépose du carrelage, pose de carrelage 60×60, douche à l’italienne, nouveau lavabo"
                   value={text}
                   onChange={e => setText(e.target.value)}
                 />
@@ -289,7 +289,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
 
             {mode === 'pdf' && (
               <>
-                {hint(`Importez un PDF ou une image (photo, plan scanné). ${AI_NAME} en extrait les postes. 10 Mo au plus.`)}
+                {hint(`Importe un PDF ou une image (photo, plan scanné). ${AI_NAME} en extrait les postes. 10 Mo au plus.`)}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -333,7 +333,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
                         label={`Précisions pour ${AI_NAME}`}
                         hint="Facultatif."
                         rows={5}
-                        placeholder="Se concentrer sur l’électricité, ignorer les annexes, TVA à 10 % (rénovation de logement existant)…"
+                        placeholder="Se concentrer sur l’électricité, ignorer les annexes, TVA à 10 % (rénovation de logement existant)"
                         value={pdfDescription}
                         onChange={e => setPdfDescription(e.target.value)}
                       />

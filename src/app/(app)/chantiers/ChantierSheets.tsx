@@ -17,7 +17,7 @@ export function CreateChoiceSheet({ onClose, onSelectChantier, onSelectEntretien
   onSelectEntretien: () => void
 }) {
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Créer un suivi" description="Choisissez le bon type de dossier à ouvrir.">
+    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Créer un suivi" description="Choisis le bon type de dossier à ouvrir.">
       <ListGroup description="Un entretien récurrent regroupe contrat, interventions, équipements et facturation périodique.">
         <ListRow
           title="Chantier / travaux"
@@ -49,7 +49,7 @@ export function NewChantierSheet({ clients, linkableQuotes, onClose, onCreated }
       open
       onOpenChange={o => { if (!o) onClose() }}
       title="Nouveau chantier"
-      description="Choisissez un devis pour reprendre son budget et ses coordonnées, ou saisissez ces informations. Après création, vous pourrez ajouter tâches, heures et achats."
+      description="Choisis un devis pour reprendre son budget et ses coordonnées, ou saisis ces informations. Après création, tu pourras ajouter tâches, heures et achats."
       confirmLabel="Créer le chantier"
       confirmLoading={f.loading}
       confirmDisabled={!form.title.trim()}

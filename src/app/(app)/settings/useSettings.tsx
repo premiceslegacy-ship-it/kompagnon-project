@@ -373,7 +373,7 @@ export function useSettings({ initialFullName, initialEmail, members, roles, joi
             errors.late_penalty_rate = 'Le taux de pénalités doit être compris entre 0 et 100 %.'
         }
         if (vatConfig.is_vat_subject && !LEGAL_VAT_RATES.includes(vatConfig.default_vat_rate as typeof LEGAL_VAT_RATES[number])) {
-            errors.default_vat_rate = 'Choisissez un taux de TVA légal : 0, 5,5, 10 ou 20 %.'
+            errors.default_vat_rate = 'Choisis un taux de TVA légal : 0, 5,5, 10 ou 20 %.'
         }
         return errors
     }
@@ -450,7 +450,7 @@ export function useSettings({ initialFullName, initialEmail, members, roles, joi
             }
 
             setExportSaveStatus('saved')
-            setExportFeedback(result.warning ?? "L'export a été généré. Un lien sécurisé est disponible ci-dessous et un email a été envoyé à l'owner.")
+            setExportFeedback(result.warning ?? "Ton export est prêt. Le lien est ci-dessous et le propriétaire l’a reçu par email.")
             router.refresh()
             setTimeout(() => setExportSaveStatus('idle'), 3000)
         })
@@ -634,7 +634,7 @@ export function useSettings({ initialFullName, initialEmail, members, roles, joi
         if (Object.keys(clientErrors).length > 0) {
             setOrgFieldErrors(clientErrors);
             setOrgSaveStatus('error');
-            setOrgErrorMessage('Corrigez les champs indiqués avant de sauvegarder.');
+            setOrgErrorMessage('Corrige les champs indiqués avant de sauvegarder.');
             focusFirstOrgError(clientErrors);
             setTimeout(() => setOrgSaveStatus('idle'), 3000);
             return;
@@ -759,7 +759,7 @@ export function useSettings({ initialFullName, initialEmail, members, roles, joi
     function handleSavePassword() {
         setPasswordError(null);
         if (!passwordFields.current) {
-            setPasswordError('Saisissez votre mot de passe actuel.');
+            setPasswordError('Saisis ton mot de passe actuel.');
             return;
         }
         if (!passwordFields.password || passwordFields.password.length < 8) {

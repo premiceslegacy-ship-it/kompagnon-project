@@ -98,7 +98,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
     <>
       {r.actionError && <p className={screen.error} role="alert">{r.actionError}</p>}
 
-      {own && <p className={screen.note}>Vous voyez uniquement vos propres dépenses. Les indicateurs financiers du chantier ne sont pas accessibles avec votre rôle.</p>}
+      {own && <p className={screen.note}>Tu vois uniquement tes propres dépenses. Les indicateurs financiers du chantier ne sont pas accessibles avec ton rôle.</p>}
 
       {views.length > 0 && (
         <div className={fiche.argentViews}>
@@ -118,7 +118,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
             <section className={fiche.kpi} aria-label="Marge sur budget">
               <p className={fiche.kpiLabel}>Marge sur budget</p>
               <p className={fiche.kpiValue}>{budgetMargin && r.costTotal > 0 ? fmtPct(budgetMargin.marginPct) : '-'}</p>
-              <p className={fiche.kpiSub}>{budgetMargin && r.costTotal > 0 ? <StatusPill status={tone}>{fmtMoney(budgetMargin.marginEur)}</StatusPill> : r.budgetHt > 0 ? 'Ajoutez vos achats et heures' : 'Renseignez le budget'}</p>
+              <p className={fiche.kpiSub}>{budgetMargin && r.costTotal > 0 ? <StatusPill status={tone}>{fmtMoney(budgetMargin.marginEur)}</StatusPill> : r.budgetHt > 0 ? 'Ajoute tes achats et heures' : 'Renseigne le budget'}</p>
             </section>
             <section className={fiche.kpi} aria-label="Budget">
               {r.canEditChantier ? (
@@ -138,11 +138,11 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
           </div>
 
           {a.targetMarginAlert && budgetMargin ? (
-            <p className={screen.alert} data-expired="true"><span>Les coûts saisis ramènent la marge sur budget à {fmtPct(budgetMargin.marginPct)}, sous votre cible de {r.targetMarginPct}{NB}%. Vérifiez les dépenses et le prix des travaux supplémentaires.</span></p>
+            <p className={screen.alert} data-expired="true"><span>Les coûts saisis ramènent la marge sur budget à {fmtPct(budgetMargin.marginPct)}, sous ta cible de {r.targetMarginPct}{NB}%. Vérifie les dépenses et le prix des travaux supplémentaires.</span></p>
           ) : a.budgetAlert ? (
-            <p className={screen.alert}><span>Vous approchez du plafond de coûts de {fmtMoney(a.costBudget)} HT pour votre cible de {r.targetMarginPct}{NB}% de marge.</span></p>
+            <p className={screen.alert}><span>Tu approches du plafond de coûts de {fmtMoney(a.costBudget)} HT pour ta cible de {r.targetMarginPct}{NB}% de marge.</span></p>
           ) : null}
-          {a.subcontractAlert && <p className={screen.alert}><span>La sous-traitance représente {fmtPct(a.subcontractPct)} du budget du chantier. Vérifiez les montants rattachés au chantier.</span></p>}
+          {a.subcontractAlert && <p className={screen.alert}><span>La sous-traitance représente {fmtPct(a.subcontractPct)} du budget du chantier. Vérifie les montants rattachés au chantier.</span></p>}
 
           <section className={fiche.kpi} aria-label="Où part le budget">
             <p className={fiche.kpiLabel}>Où part le budget</p>
@@ -238,7 +238,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
           {r.canCreateExpenses && (
             <div className={fiche.argentActions}>
               <Button type="button" onClick={() => { r.setScanError(null); r.setExpenseSheet({ expense: null, override: null }) }}>Ajouter une dépense</Button>
-              <Button type="button" variant="secondary" loading={r.scanning} loadingText="Analyse du ticket…" onClick={() => scanInputRef.current?.click()}>
+              <Button type="button" variant="secondary" loading={r.scanning} loadingText="Lecture du ticket" onClick={() => scanInputRef.current?.click()}>
                 <ScanLine size={18} aria-hidden="true" /> Scanner un ticket
               </Button>
             </div>
@@ -247,7 +247,7 @@ function ProfitSection({ q, onOpenDetails }: { q: ChantierDetailState; onOpenDet
 
           <ListGroup
             title="Dépenses"
-            description={r.expenses.length === 0 ? 'Aucune dépense. Ajoutez matériaux, sous-traitance ou autres frais, ou photographiez un ticket.' : undefined}
+            description={r.expenses.length === 0 ? 'Aucune dépense. Ajoute matériaux, sous-traitance ou autres frais, ou photographie un ticket.' : undefined}
             action={r.expenses.length > 0 ? (
               <Menu
                 title="Catégorie"

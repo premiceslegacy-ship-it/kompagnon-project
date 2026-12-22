@@ -69,7 +69,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
       if (res.error) setError(res.error)
       else setGoals(res.data ?? [])
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erreur de chargement.')
+      setError(e instanceof Error ? e.message : 'Les objectifs ne se chargent pas. Réessaie.')
     } finally {
       setLoadingGoals(false)
     }
@@ -150,7 +150,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
       return
     }
     if (!bulkAll && selected.kind === 'none') {
-      setError('Choisissez un membre.')
+      setError('Choisis un membre.')
       return
     }
     setError(null)
@@ -218,7 +218,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
   return (
     <div className={styles.detail}>
       <p className={styles.hint} style={{ marginTop: 0 }}>
-        Fixez des objectifs mensuels par membre : heures terrain, tâches, chantiers.
+        Fixe des objectifs mensuels par membre : heures terrain, tâches, chantiers.
       </p>
 
       {hasAnyMember ? (
@@ -227,7 +227,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
         </div>
       ) : (
         <p className={styles.hint} style={{ marginTop: 0 }}>
-          Aucun membre dans l’organisation. Ajoutez des intervenants ou invitez des membres pour leur fixer des objectifs.
+          Aucun membre dans l’organisation. Ajoute des intervenants ou invite des membres pour leur fixer des objectifs.
         </p>
       )}
 
@@ -243,7 +243,7 @@ export default function MemberGoalsSettings({ intervenants, orgMembers, initialG
       {error && !showForm && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{error}</p>}
 
       {loadingGoals ? (
-        <p className={styles.hint} role="status" style={{ marginTop: 0 }}>Chargement des objectifs…</p>
+        <p className={styles.hint} role="status" style={{ marginTop: 0 }}>Chargement des objectifs</p>
       ) : goals.length === 0 ? (
         <p className={styles.hint} style={{ marginTop: 0 }}>Aucun objectif pour {MONTHS[filterMonth - 1]} {filterYear}.</p>
       ) : (

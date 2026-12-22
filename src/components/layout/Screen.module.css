@@ -12,6 +12,35 @@
   margin: 0 auto;
 }
 
+/* Apparition des blocs d'un écran : 240 ms, 8 points, en cascade courte. */
+.page > * {
+  animation: appear var(--at-duree-apparition) cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
+}
+
+.page > :nth-child(2) { animation-delay: 0.04s; }
+.page > :nth-child(3) { animation-delay: 0.08s; }
+.page > :nth-child(n + 4) { animation-delay: 0.12s; }
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page > :nth-child(n) {
+    animation-name: appear-fade;
+    animation-delay: 0s;
+  }
+}
+
+@keyframes appear-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .header {
   display: flex;
   align-items: flex-end;
@@ -217,6 +246,7 @@
   overflow: hidden;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   list-style: none;
 }
 
@@ -326,6 +356,7 @@
   padding: 18px;
   border-radius: 24px;
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .label {
@@ -368,6 +399,50 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
+}
+
+/* Double bordure : les chiffres secondaires sont encadrés. */
+.duo {
+  gap: 18px;
+  padding-inline: 6px;
+}
+
+.duo > .card {
+  box-shadow: var(--at-matiere-cadre);
+}
+
+/* Une carte qui s'ouvre : elle se soulève au survol et s'enfonce au toucher. */
+.tappable {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale var(--at-duree-ressort) var(--at-courbe-ressort-vif),
+    translate var(--at-duree-ressort) var(--at-courbe-ressort);
+}
+
+.tappable:active {
+  scale: 0.97;
+  transition-duration: var(--at-duree-appui);
+}
+
+.tappable:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 6px;
+}
+
+@media (hover: hover) {
+  .tappable:hover {
+    translate: 0 -2px;
+  }
+}
+
+/* Avec l'icône, le titre d'une petite carte passe à la ligne au lieu d'être coupé. */
+.duo .label > span:first-child {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .duo .big {
@@ -511,6 +586,7 @@
   padding: 6px 16px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   list-style: none;
 }
 
@@ -596,6 +672,7 @@
   padding: 22px 16px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   color: var(--at-encre-2);
   font: 400 15px/20px var(--font-inter);
   text-align: center;
@@ -651,4 +728,34 @@
   .row {
     transition-duration: var(--at-duree-reduit);
   }
+}
+
+/* Avatar avec sa pastille de nature au coin. */
+.badged {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.badged > :last-child:not(:first-child) {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  outline: 2px solid var(--at-carte);
+}
+
+.withRing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.badged {
+  transition: scale var(--at-duree-ressort) var(--at-courbe-ressort-vif);
+}
+
+.row:active .badged {
+  scale: 0.92;
+  transition-duration: var(--at-duree-appui);
 }

@@ -37,14 +37,14 @@ describe('onboardingModel', () => {
 
   it("exige un nom et une activité", () => {
     expect(validateCompany({ companyName: '', activity: '' }).name).toBe("Le nom de l'entreprise est obligatoire.")
-    expect(validateCompany({ companyName: 'Dupont', activity: '' }).name).toBe('Choisissez une activité de référence.')
+    expect(validateCompany({ companyName: 'Dupont', activity: '' }).name).toBe('Choisis ton activité principale.')
     expect(hasErrors(validateCompany({ companyName: 'Dupont', activity: 'renovation' }))).toBe(false)
   })
 
   it("exige un email valide et, en essai, un SIRET de 14 chiffres", () => {
     expect(validateContact({ email: '', siret: '', selfService: false }).email).toBeTruthy()
     expect(validateContact({ email: 'pas-un-email', siret: '', selfService: false }).email).toBeTruthy()
-    expect(validateContact({ email: 'a@b.fr', siret: '', selfService: true }).siret).toBe('Le SIRET est obligatoire pour activer votre essai.')
+    expect(validateContact({ email: 'a@b.fr', siret: '', selfService: true }).siret).toBe('Ajoute ton SIRET pour activer ton essai.')
     expect(validateContact({ email: 'a@b.fr', siret: '123', selfService: true }).siret).toBeTruthy()
     expect(hasErrors(validateContact({ email: 'a@b.fr', siret: '', selfService: false }))).toBe(false)
     expect(hasErrors(validateContact({ email: 'a@b.fr', siret: '123 456 789 00012', selfService: true }))).toBe(false)

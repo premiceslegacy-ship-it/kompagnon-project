@@ -298,7 +298,7 @@ export default function ReceivedInvoiceAllocation({
     if (!file) return
     if ((file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) || file.size === 0 || file.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES) {
       setPendingFile(null)
-      setUploadError(file.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES ? 'Le PDF ne doit pas dépasser 10 Mo.' : file.size === 0 ? 'Ce fichier est vide.' : 'Choisissez un fichier PDF.')
+      setUploadError(file.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES ? 'Le PDF ne doit pas dépasser 10 Mo.' : file.size === 0 ? 'Ce fichier est vide.' : 'Choisis un fichier PDF.')
       setUploadSucceeded(false)
       return
     }
@@ -332,7 +332,7 @@ export default function ReceivedInvoiceAllocation({
                 aria-describedby={`${idPrefix}-source-hint`}
               />
               <p className={styles.help} id={`${idPrefix}-source-hint`}>PDF facultatif de 10 Mo maximum, conservé avec la facture pour contrôle.</p>
-              {uploading && <p className={styles.status} role="status">Envoi du PDF en cours…</p>}
+              {uploading && <p className={styles.status} role="status">Envoi du PDF en cours</p>}
               {uploadError && (
                 <div className={styles.inlineError}>
                   <p className={styles.error} role="alert">{uploadError}</p>
@@ -353,7 +353,7 @@ export default function ReceivedInvoiceAllocation({
         description={editing
           ? 'Une ligne par chantier, avec son montant HT et son taux de TVA.'
           : canEdit
-            ? 'Lecture seule. Choisissez « Modifier la répartition » pour corriger.'
+            ? 'Lecture seule. Choisis « Modifier la répartition » pour corriger.'
             : 'Montants répartis par chantier.'}
         action={!isLoading && !currentLoadError && canEdit && editing ? (
           <Button variant="text" size="sm" onClick={addAllocation} disabled={saving || allocations.length >= RECEIVED_INVOICE_MAX_LINES}>
@@ -362,7 +362,7 @@ export default function ReceivedInvoiceAllocation({
         ) : undefined}
       >
         {isLoading ? (
-          <li className={styles.state} role="status">Chargement de la répartition…</li>
+          <li className={styles.state} role="status">Chargement de la répartition</li>
         ) : currentLoadError ? (
           <li className={styles.state}>
             <p className={styles.error} role="alert">{currentLoadError}</p>
@@ -454,7 +454,7 @@ export default function ReceivedInvoiceAllocation({
                   value={allocation.vatRate === null ? '' : String(allocation.vatRate)}
                   onChange={(event) => updateAllocation(index, { vatRate: event.target.value === '' ? null : Number(event.target.value) })}
                   disabled={!canEdit || saving}
-                  error={allocation.vatRate !== null && !VAT_RATES.includes(allocation.vatRate) ? 'Taux non pris en charge, choisissez un autre taux.' : undefined}
+                  error={allocation.vatRate !== null && !VAT_RATES.includes(allocation.vatRate) ? 'Taux non pris en charge, choisis un autre taux.' : undefined}
                   required
                   id={`${idPrefix}-${allocation.clientKey}-vat`}
                 >
@@ -476,7 +476,7 @@ export default function ReceivedInvoiceAllocation({
           <p className={allocationBalanced ? styles.status : styles.help}>
             {allocationBalanced
               ? totalTva === undefined ? 'Total HT équilibré.' : 'HT et TVA équilibrés.'
-              : canEdit ? 'Ajustez les lignes avant d’enregistrer.' : 'Répartition à vérifier.'}
+              : canEdit ? 'Ajuste les lignes avant d’enregistrer.' : 'Répartition à vérifier.'}
           </p>
           <p><span>Total réparti</span><strong>{money(allocatedCents)}</strong></p>
           <p className={remainingCents === 0 ? undefined : styles.over}>
@@ -512,8 +512,8 @@ export default function ReceivedInvoiceAllocation({
         editing ? (
           <>
             {saveError && <p className={styles.error} role="alert">{saveError}</p>}
-            {saveError && <p className={styles.help}>Votre répartition reste saisie. Corrigez les lignes si nécessaire, puis réessayez.</p>}
-            <Button className={styles.saveButton} onClick={() => void save()} loading={saving} loadingText="Enregistrement…" disabled={!canSave}>
+            {saveError && <p className={styles.help}>Ta répartition reste saisie. Corrige les lignes si nécessaire, puis réessaie.</p>}
+            <Button className={styles.saveButton} onClick={() => void save()} loading={saving} loadingText="Enregistrement en cours" disabled={!canSave}>
               Enregistrer la répartition
             </Button>
             <Button variant="text" onClick={discardChanges} disabled={saving || uploading}>

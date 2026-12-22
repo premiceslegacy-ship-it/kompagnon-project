@@ -95,7 +95,7 @@ export function LineSheet({ q, sectionId, itemId, onClose, onSaveToCatalog }: Pr
                 rows={1}
                 controlClassName={styles.areaCompact}
                 value={equipmentMeta.name}
-                placeholder="Nom de l'équipement..."
+                placeholder="Nom de l'équipement"
                 onChange={e => q.handleEquipmentAmortizationChange(sectionId, itemId, 'name', e.target.value)}
               />
             ) : (
@@ -106,7 +106,7 @@ export function LineSheet({ q, sectionId, itemId, onClose, onSaveToCatalog }: Pr
                   rows={Math.min(4, Math.max(1, titleVal.split('\n').length))}
                   controlClassName={styles.areaCompact}
                   value={titleVal}
-                  placeholder="Désignation..."
+                  placeholder="Désignation"
                   onChange={e => setTitleValue(e.target.value)}
                 />
                 <Field
@@ -151,7 +151,7 @@ export function LineSheet({ q, sectionId, itemId, onClose, onSaveToCatalog }: Pr
                   decimals={2}
                   value={item.unit_price}
                   onChange={v => change('unit_price', v ?? 0)}
-                  hint={item.price_pending ? 'Prix à valider par le fournisseur' : item.is_estimated ? "Prix estimé par l'IA" : undefined}
+                  hint={item.price_pending ? 'Prix à valider par le fournisseur' : item.is_estimated ? "Prix estimé par Sarah" : undefined}
                 />
                 {isFreeLine && (
                   <Field
@@ -360,7 +360,7 @@ export function LineSheet({ q, sectionId, itemId, onClose, onSaveToCatalog }: Pr
             </>
           ) : (
             <p className={styles.hint}>
-              La quantité se calcule d&apos;après le mode choisi. Libre : vous saisissez la quantité vous-même.
+              La quantité se calcule d&apos;après le mode choisi. Libre : tu saisis la quantité toi-même.
             </p>
           )}
         </div>

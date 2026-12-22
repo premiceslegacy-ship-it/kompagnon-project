@@ -92,7 +92,7 @@ function validatePlanningAssigneeLabel(data: {
   const label = data.label?.trim()
   if (!label) return 'Libellé du créneau requis.'
   if (!data.memberId && !data.equipeId && GENERIC_UNASSIGNED_PLANNING_LABELS.has(normalizePlanningLabel(label))) {
-    return 'Choisissez un membre, une équipe existante, ou saisissez un libellé précis pour ce créneau.'
+    return 'Choisis un membre, une équipe existante, ou saisis un libellé précis pour ce créneau.'
   }
   return null
 }
@@ -140,7 +140,7 @@ async function findAbsentMemberError(
     if (!slot.memberId) continue
     const hit = absences.find(a => a.member_id === slot.memberId && a.start_date <= slot.plannedDate && a.end_date >= slot.plannedDate)
     if (hit) {
-      return `Membre absent le ${slot.plannedDate}${hit.reason ? ` (${hit.reason})` : ''}. Supprimez son absence ou choisissez un autre membre.`
+      return `Membre absent le ${slot.plannedDate}${hit.reason ? ` (${hit.reason})` : ''}. Supprime son absence ou choisis un autre membre.`
     }
   }
   return null
@@ -1579,11 +1579,11 @@ Retourne UNIQUEMENT ce JSON (sans markdown) :
       return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Module IA planning désactivé.' }
     }
     if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') {
-      return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }
+      return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }
     }
 
     console.error('[planWeekWithAI]', error)
-    return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Réponse IA invalide. Reformulez votre demande.' }
+    return { slots: [], deletions: [], unknownPeople: [], tours: [], summary: '', error: 'Réponse IA invalide. Reformule ta demande.' }
   }
 }
 

@@ -204,7 +204,7 @@ export function useQuoteEditor({ clients: initialClients, initialQuote, material
     setNewClientError(null)
     startNewClientTransition(async () => {
       const res = await createClientInline({ type: newClientType, ...newClientForm })
-      if (res.error || !res.id) { setNewClientError(res.error ?? 'Erreur inconnue'); return }
+      if (res.error || !res.id) { setNewClientError(res.error ?? 'Le client n’a pas été créé. Réessaie.'); return }
       setClients(prev => [...prev, {
         id: res.id!, organization_id: '', type: newClientType,
         company_name: newClientType === 'company' ? newClientForm.company_name || null : null,
@@ -378,7 +378,7 @@ export function useQuoteEditor({ clients: initialClients, initialQuote, material
     setVariantLabel(header.variantLabel)
     setSectionsSynced(draft.sections)
     setSaveStatus('error')
-    setErrorMsg('Un brouillon local a été récupéré. Enregistrez-le pour le synchroniser.')
+    setErrorMsg('Un brouillon local a été récupéré. Enregistre-le pour le synchroniser.')
     setRecoveryRevision(1)
   }, [])
 
@@ -523,7 +523,7 @@ export function useQuoteEditor({ clients: initialClients, initialQuote, material
 
   function recordWriteFailure(key: string, message: string) {
     const error = /an unexpected response was received from the server/i.test(message)
-      ? 'La sauvegarde a échoué. Votre saisie reste dans cet onglet. Vérifiez votre connexion ou reconnectez-vous, puis réessayez.'
+      ? 'La sauvegarde a échoué. Ta saisie reste dans cet onglet. Vérifie ta connexion ou reconnecte-toi, puis réessaie.'
       : message || 'Impossible d’enregistrer les modifications.'
     writeFailuresRef.current.set(key, error)
     requiresExplicitSaveRef.current = true
@@ -567,7 +567,7 @@ export function useQuoteEditor({ clients: initialClients, initialQuote, material
       if (changed || previousScope.quoteId !== scope.quoteId) {
         saved = writeQuoteEditorRecoveryDraft(storage, scope, draft)
         recoveryUnavailableRef.current = !saved
-        setRecoveryWarning(saved ? null : 'Le navigateur n’a pas pu enregistrer ce brouillon local. Gardez cette page ouverte et enregistrez le devis avant de partir.')
+        setRecoveryWarning(saved ? null : 'Le navigateur n’a pas pu enregistrer ce brouillon local. Garde cette page ouverte et enregistre le devis avant de partir.')
       }
     } else {
       clearQuoteEditorRecoveryDraft(storage, scope)
@@ -853,7 +853,7 @@ export function useQuoteEditor({ clients: initialClients, initialQuote, material
         .map(item => ({ sectionTempId: section._tempId, itemTempId: item._tempId, item })),
     )
     if (visibleEntries.length === 0) {
-      setErrorMsg('Ajoutez au moins une ligne visible avec quantité pour répartir les coûts internes.')
+      setErrorMsg('Ajoute au moins une ligne visible avec quantité pour répartir les coûts internes.')
       return
     }
 
@@ -1562,12 +1562,12 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
   async function handleMetalGridSelect(grid: MetalPriceGrid) {
     const manualPrice = Number(grid.manual_price_eur_kg)
     if (grid.source_type !== 'manual' || !Number.isFinite(manualPrice) || manualPrice <= 0) {
-      setErrorMsg('Renseignez un prix manuel valide pour cette grille.')
+      setErrorMsg('Renseigne un prix manuel valide pour cette grille.')
       return
     }
     const proposedPrice = roundCurrency(manualPrice)
     if (!Number.isFinite(proposedPrice) || proposedPrice <= 0) {
-      setErrorMsg('Ce prix est trop faible pour un tarif de devis au centime. Choisissez une unité adaptée.')
+      setErrorMsg('Ce prix est trop faible pour un tarif de devis au centime. Choisis une unité adaptée.')
       return
     }
     const qId = await ensureQuote()
@@ -1994,16 +1994,16 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
     if (sectionsRef.current.some(section => section.items.some(item =>
       !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 9_999_999.999
       || Math.abs(item.quantity * 1000 - Math.round(item.quantity * 1000)) > 0.000001))) {
-      setErrorMsg('Quantité invalide. Choisissez une unité adaptée et une quantité positive, avec trois décimales maximum.')
+      setErrorMsg('Quantité invalide. Choisis une unité adaptée et une quantité positive, avec trois décimales maximum.')
       return
     }
     if (!clientId) {
-      setErrorMsg('Veuillez sélectionner un client avant d\'envoyer le devis.')
+      setErrorMsg('Sélectionne un client avant d\'envoyer le devis.')
       return
     }
     const selectedClient = getSelectedClientForSend()
     if (!selectedClient) {
-      setErrorMsg('Client introuvable. Sélectionnez à nouveau le client.')
+      setErrorMsg('Client introuvable. Sélectionne à nouveau le client.')
       return
     }
     if (!skipEmailCheck && !selectedClient.email?.trim()) {
@@ -2054,7 +2054,7 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
       const contracts = await fetchClientContractsForAttachment(clientId)
       setSendModalGroups([{ key: 'contracts', label: 'Contrats du client', items: contracts }])
     } catch (err) {
-      setSendModalError(err instanceof Error ? err.message : 'Erreur de chargement des contrats.')
+      setSendModalError(err instanceof Error ? err.message : 'Les contrats ne se chargent pas. Réessaie.')
     } finally {
       setSendModalLoading(false)
     }
@@ -2092,7 +2092,7 @@ function buildEquipmentDescription(name: string, purchasePrice: number | null, l
   async function handlePreviewPdf() {
     if (requiresExplicitSaveRef.current || writeFailuresRef.current.size > 0) {
       setSaveStatus('error')
-      setErrorMsg(getWriteFailure() ?? 'Enregistrez ou réessayez les modifications avant de continuer.')
+      setErrorMsg(getWriteFailure() ?? 'Enregistre ou réessaie les modifications avant de continuer.')
       return
     }
     const qId = await ensureQuote()

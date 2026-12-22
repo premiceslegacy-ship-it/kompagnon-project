@@ -21,7 +21,7 @@ export default function RequestsClient({ initialRequests }: { initialRequests: Q
       <div className={screen.page}>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>Reçues par votre formulaire public</p>
+            <p className={screen.kicker}>Reçues par ton formulaire public</p>
             <h1 className={screen.title}>{q.newCount > 0 ? `${q.newCount} nouvelle${q.newCount > 1 ? 's' : ''} demande${q.newCount > 1 ? 's' : ''}` : 'Demandes de devis'}</h1>
           </div>
         </header>
@@ -41,7 +41,7 @@ export default function RequestsClient({ initialRequests }: { initialRequests: Q
               title={q.filter === 'new' ? 'Aucune nouvelle demande' : 'Aucune demande pour le moment'}
               description={q.filter === 'new'
                 ? 'Toutes les demandes ont été traitées.'
-                : 'Partagez le lien de votre formulaire à vos prospects pour recevoir des demandes ici.'}
+                : 'Partage le lien de ton formulaire à tes prospects pour recevoir des demandes ici.'}
             />
           ) : (
             <ListGroup>

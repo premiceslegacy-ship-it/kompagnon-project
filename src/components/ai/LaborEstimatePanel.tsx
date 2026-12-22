@@ -149,7 +149,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
   async function handleEstimate() {
     const profiles = getAllProfiles()
     if (!description.trim() || profiles.length === 0) {
-      setAiError('Renseignez la description et sélectionnez au moins un profil.')
+      setAiError('Décris le chantier et choisis au moins un profil.')
       return
     }
     setAiLoading(true)
@@ -167,7 +167,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
       })
       const data = await res.json()
       if (!res.ok || data.error) {
-        setAiError(data.error ?? "Erreur lors de l'estimation")
+        setAiError(data.error ?? 'L’estimation n’a pas abouti. Réessaie.')
         return
       }
       const estResults: EstimateResult[] = (data as LaborEstimateItem[]).map(item => {
@@ -184,7 +184,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
       })
       setEstimates(estResults)
     } catch {
-      setAiError('Erreur réseau. Vérifiez votre connexion.')
+      setAiError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setAiLoading(false)
     }
@@ -259,7 +259,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
 
         {laborRates.length === 0 ? (
           <p className={styles.hint} style={{ marginTop: 0 }}>
-            Aucune ressource interne dans le catalogue. Ajoutez un profil libre ci-dessous.
+            Aucune ressource interne dans le catalogue. Ajoute un profil libre ci-dessous.
           </p>
         ) : (
           <>
@@ -341,7 +341,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
             size="md"
             onClick={handleEstimate}
             loading={aiLoading}
-            loadingText={`${AI_NAME} calcule…`}
+            loadingText={`${AI_NAME} calcule`}
             disabled={profiles.length === 0 || !description.trim()}
           >
             {`Demander à ${AI_NAME}`}
@@ -352,7 +352,7 @@ export default function LaborEstimatePanel({ laborRates, quoteTitle, onInsert, o
 
         {estimates && (
           <>
-            <p className={styles.hint} style={{ marginTop: 0 }}>Estimation de {AI_NAME} : ajustez les quantités si besoin.</p>
+            <p className={styles.hint} style={{ marginTop: 0 }}>Estimation de {AI_NAME} : ajuste les quantités si besoin.</p>
             <div className={styles.fields}>
               {estimates.map((est, i) => (
                 <Field

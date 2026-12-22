@@ -79,7 +79,7 @@ export function useInvoiceEditor({
     setNewClientError(null)
     startNewClientTransition(async () => {
       const res = await createClientInline({ type: newClientType, ...newClientForm })
-      if (res.error || !res.id) { setNewClientError(res.error ?? 'Erreur inconnue'); return }
+      if (res.error || !res.id) { setNewClientError(res.error ?? 'Le client n’a pas été créé. Réessaie.'); return }
       setClients(prev => [...prev, {
         id: res.id!, organization_id: '', type: newClientType,
         company_name: newClientType === 'company' ? newClientForm.company_name || null : null,
@@ -167,7 +167,7 @@ export function useInvoiceEditor({
   }
 
   async function handleSaveSchedule() {
-    if (!invoiceId) { setScheduleError('Enregistrez d\'abord la facture.'); return }
+    if (!invoiceId) { setScheduleError('Enregistre d\'abord la facture.'); return }
     setScheduleSaving(true)
     setScheduleError(null)
     const res = await savePaymentSchedule(
@@ -653,7 +653,7 @@ export function useInvoiceEditor({
   async function ensureInvoiceId(): Promise<string | null> {
     if (invoiceId) return invoiceId
     const res = await createInvoice({ clientId: clientId || null, title: title || 'Facture', quoteId: importedQuoteId, chantierId: chantierId || null })
-    if (res.error || !res.invoiceId) { setError(res.error ?? 'Erreur création facture'); return null }
+    if (res.error || !res.invoiceId) { setError(res.error ?? 'La facture n’a pas été créée. Réessaie.'); return null }
     setInvoiceId(res.invoiceId)
     return res.invoiceId
   }
@@ -688,10 +688,10 @@ export function useInvoiceEditor({
   }
 
   function prepareInvoiceSend(skipEmailCheck = false) {
-    if (!clientId) { setError('Sélectionnez un client avant d\'envoyer.'); return }
+    if (!clientId) { setError('Sélectionne un client avant d\'envoyer.'); return }
     const selectedClient = getSelectedClientForSend()
     if (!selectedClient) {
-      setError('Client introuvable. Sélectionnez à nouveau le client.')
+      setError('Client introuvable. Sélectionne à nouveau le client.')
       return
     }
     if (!skipEmailCheck && !selectedClient.email?.trim()) {
@@ -715,7 +715,7 @@ export function useInvoiceEditor({
         const contracts = await fetchClientContractsForAttachment(clientId)
         setSendModalGroups([{ key: 'contracts', label: 'Contrats du client', items: contracts }])
       } catch (err) {
-        setSendModalError(err instanceof Error ? err.message : 'Erreur de chargement des contrats.')
+        setSendModalError(err instanceof Error ? err.message : 'Les contrats ne se chargent pas. Réessaie.')
       } finally {
         setSendModalLoading(false)
       }

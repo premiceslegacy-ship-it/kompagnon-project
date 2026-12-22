@@ -26,8 +26,8 @@ export default function MetalPriceBanner({ grids, onGridSelect }: Props) {
     <div className={styles.stack}>
       {manualGrids.length > 0 && (
         <ListGroup
-          title="Vos prix matières"
-          description="Vos prix fournisseur HT servent de référence. Les tarifs de devis sont arrondis au centime. Les quantités en tonnes se saisissent manuellement, avec trois décimales maximum."
+          title="Tes prix matières"
+          description="Tes prix fournisseur HT servent de référence. Les tarifs de devis sont arrondis au centime. Les quantités en tonnes se saisissent manuellement, avec trois décimales maximum."
         >
           {manualGrids.map(grid => {
             const description = `${METAL_LABELS[grid.metal_code]} - ${formatter.format(grid.manual_price_eur_kg!)} €/${grid.unit} - prix manuel`
@@ -50,7 +50,7 @@ export default function MetalPriceBanner({ grids, onGridSelect }: Props) {
           Certaines grilles nécessitent un prix manuel valide. Les cours automatiques ne sont plus utilisés.
         </p>
       )}
-      <ListGroup description={manualGrids.length === 0 ? 'Saisissez vos prix matières pour pré-remplir vos lignes de devis.' : undefined}>
+      <ListGroup description={manualGrids.length === 0 ? 'Saisis tes prix matières pour pré-remplir tes lignes de devis.' : undefined}>
         <ListRow
           title="Configurer les prix matières"
           href="/settings?tab=devis#metal-prices"

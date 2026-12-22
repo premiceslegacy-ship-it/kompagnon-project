@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
 
     if (!org || !orgFromAddress) {
       return NextResponse.json({
-        error: "L'adresse email expéditeur n'est pas configurée. Allez dans Paramètres > Email.",
+        error: "L'adresse email expéditeur n'est pas configurée. Va dans Paramètres > Email.",
       }, { status: 422 })
     }
 

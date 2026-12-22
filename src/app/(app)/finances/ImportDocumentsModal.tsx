@@ -168,15 +168,15 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
         const data = await res.json()
         if (!res.ok || data.error) {
           if (res.status === 402) { setAiCreditsError(true); setAiLoading(false); return }
-          setParseError(data.error ?? "Impossible d'analyser le PDF."); setAiLoading(false); return
+          setParseError(data.error ?? 'Le PDF n’a pas été lu. Importe plutôt un CSV ou un Excel.'); setAiLoading(false); return
         }
         const rows: ImportDocumentRow[] = data.rows
-        if (!rows || rows.length === 0) { setParseError('Aucune ligne extraite du PDF.'); setAiLoading(false); return }
+        if (!rows || rows.length === 0) { setParseError('Aucune ligne trouvée dans ce PDF. Essaie le modèle CSV.'); setAiLoading(false); return }
         setPdfRows(rows)
         setPreview(null)
         setStep(2)
       } catch {
-        setParseError("Erreur lors de l'envoi du fichier.")
+        setParseError('Le fichier n’est pas parti. Vérifie ta connexion, puis réessaie.')
       } finally {
         setAiLoading(false)
       }
@@ -186,18 +186,18 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
 
     try {
       const parsed = await parseFileToRows(file)
-      if (parsed.headers.length === 0) { setParseError('Fichier vide ou format non reconnu.'); return }
+      if (parsed.headers.length === 0) { setParseError('Fichier vide ou illisible. Choisis un CSV ou un Excel.'); return }
       const required = ['client_nom', 'date_emission', 'designation', 'prix_unitaire_ht']
       const missing = required.filter(h => !parsed.headers.includes(h))
       if (missing.length > 0) {
-        setParseError(`Colonnes manquantes : ${missing.join(', ')}. Téléchargez le modèle pour voir la structure attendue.`)
+        setParseError(`Colonnes manquantes : ${missing.join(', ')}. Télécharge le modèle pour voir la structure attendue.`)
         return
       }
       setPreview(parsed)
       setPdfRows(null)
       setStep(2)
     } catch {
-      setParseError('Impossible de lire le fichier.')
+      setParseError('Fichier illisible. Enregistre-le en CSV ou Excel, puis réessaie.')
     }
     e.target.value = ''
   }
@@ -231,7 +231,7 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
         open
         onOpenChange={open => { if (!open && !isPending) handleClose() }}
         title={`Importer des ${label}`}
-        description={step === 1 ? 'Reprenez vos documents existants depuis un tableur ou un PDF.' : undefined}
+        description={step === 1 ? 'Reprends tes documents existants depuis un tableur ou un PDF.' : undefined}
         cancelLabel={step === 3 ? 'Fermer' : step === 2 ? 'Retour' : 'Annuler'}
         onCancel={step === 2 ? () => { setStep(1); setPdfRows(null); setPreview(null) } : undefined}
         onConfirm={step === 2 ? handleImport : undefined}
@@ -249,10 +249,10 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
                 onChange={v => setDocType(v as DocType)}
               />
               {parseError && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{parseError}</p>}
-              {aiLoading && <p className={styles.hint} role="status" style={{ marginTop: 0 }}>L’assistante lit votre PDF. Cela prend quelques secondes.</p>}
+              {aiLoading && <p className={styles.hint} role="status" style={{ marginTop: 0 }}>L’assistante lit ton PDF. Cela prend quelques secondes.</p>}
               <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls,.pdf" hidden onChange={handleFile} disabled={aiLoading} aria-label="Fichier à importer" />
               <div className={styles.inline}>
-                <Button variant="primary" size="md" onClick={() => fileRef.current?.click()} loading={aiLoading} loadingText="Lecture…">
+                <Button variant="primary" size="md" onClick={() => fileRef.current?.click()} loading={aiLoading} loadingText="Lecture en cours">
                   Choisir un fichier
                 </Button>
                 <Button variant="secondary" size="md" onClick={() => downloadTemplate(docType)}>
@@ -272,9 +272,9 @@ export default function ImportDocumentsModal({ isOpen, onClose, defaultType = 'i
             <>
               <p className={styles.hint} style={{ marginTop: 0 }}>
                 {pdfRows ? `${plural(validRows, 'ligne')} lue${validRows > 1 ? 's' : ''} dans le PDF.` : `${plural(validRows, 'ligne')} détectée${validRows > 1 ? 's' : ''} dans le fichier.`}
-                {' '}Les clients absents de votre base seront créés. Chaque document importé nourrit aussi la mémoire de l’entreprise pour l’assistante.
+                {' '}Les clients absents de ta base seront créés. Chaque document importé nourrit aussi la mémoire de l’entreprise pour l’assistante.
               </p>
-              <ListGroup title="Aperçu" description={previewRows.length > 5 ? `… et ${plural(previewRows.length - 5, 'ligne')} de plus` : undefined}>
+              <ListGroup title="Aperçu" description={previewRows.length > 5 ? `Et ${plural(previewRows.length - 5, 'ligne')} de plus` : undefined}>
                 {previewRows.slice(0, 5).map((row, i) => (
                   <ListRow
                     key={i}

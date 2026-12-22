@@ -68,7 +68,7 @@ export function slotWhere(p: GlobalPlanning): string {
 export function slotHours(p: Pick<GlobalPlanning, 'start_time' | 'end_time'>): string {
   if (!p.start_time) return 'Journée'
   const s = p.start_time.slice(0, 5).replace(':', 'h')
-  return p.end_time ? `${s} – ${p.end_time.slice(0, 5).replace(':', 'h')}` : s
+  return p.end_time ? `${s} à ${p.end_time.slice(0, 5).replace(':', 'h')}` : s
 }
 
 /** Durée prévue en heures (0 sans horaires). */

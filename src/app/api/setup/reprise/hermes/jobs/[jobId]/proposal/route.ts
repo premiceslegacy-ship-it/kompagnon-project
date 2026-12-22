@@ -37,28 +37,28 @@ function ensureRecordQuestions(record: RepriseProposalRecord): RepriseProposalRe
   }
   if (record.kind === 'client') {
     if (!record.data.company_name?.trim() && !record.data.first_name?.trim() && !record.data.last_name?.trim()) {
-      ask('company_name', 'Le nom du client manque. Renseignez-le depuis le document ou excluez la fiche.')
+      ask('company_name', 'Le nom du client manque. Renseigne-le depuis le document ou exclus la fiche.')
     }
   } else if (record.kind === 'quote') {
-    if (!record.data.number?.trim()) ask('number', 'Le numéro d’origine du devis manque. Renseignez-le depuis le document ou excluez le devis.')
-    if (!record.data.title?.trim()) ask('title', 'Le titre du devis manque. Renseignez-le depuis le document ou excluez le devis.')
-    if (!record.data.issue_date?.trim()) ask('issue_date', 'La date d’émission manque. Renseignez-la depuis le document ou excluez le devis.')
-    if (!record.data.client.name?.trim()) ask('client.name', 'Le nom du client manque. Renseignez-le depuis le document ou excluez le devis.')
-    if (!record.data.client.type) ask('client.type', 'Le type de client n’est pas établi. Choisissez entreprise ou particulier, ou excluez le devis.')
-    if (!record.data.status) ask('status', 'Le statut historique du devis n’est pas établi. Choisissez-le depuis la source ou excluez le devis.')
-    if (!record.data.items.length) ask('items', 'Aucune ligne détaillée n’a été extraite. Vérifiez le devis et excluez-le si les lignes ne sont pas lisibles.')
+    if (!record.data.number?.trim()) ask('number', 'Le numéro d’origine du devis manque. Renseigne-le depuis le document ou exclus le devis.')
+    if (!record.data.title?.trim()) ask('title', 'Le titre du devis manque. Renseigne-le depuis le document ou exclus le devis.')
+    if (!record.data.issue_date?.trim()) ask('issue_date', 'La date d’émission manque. Renseigne-la depuis le document ou exclus le devis.')
+    if (!record.data.client.name?.trim()) ask('client.name', 'Le nom du client manque. Renseigne-le depuis le document ou exclus le devis.')
+    if (!record.data.client.type) ask('client.type', 'Le type de client n’est pas établi. Choisis entreprise ou particulier, ou exclus le devis.')
+    if (!record.data.status) ask('status', 'Le statut historique du devis n’est pas établi. Choisis-le depuis la source ou exclus le devis.')
+    if (!record.data.items.length) ask('items', 'Aucune ligne détaillée n’a été extraite. Vérifie le devis et exclus-le si les lignes ne sont pas lisibles.')
     record.data.items.forEach((item, index) => {
-      if (!item.description?.trim()) ask(`items.${index}.description`, 'La désignation de cette ligne manque. Renseignez-la depuis le document ou excluez le devis.')
-      if (item.quantity === null || item.quantity === undefined || item.quantity <= 0) ask(`items.${index}.quantity`, 'La quantité de cette ligne manque. Renseignez-la depuis le document ou excluez le devis.')
-      if (!item.unit?.trim()) ask(`items.${index}.unit`, 'L’unité de cette ligne manque. Renseignez-la depuis le document ou excluez le devis.')
-      if (item.unit_price === null || item.unit_price === undefined) ask(`items.${index}.unit_price`, 'Le prix HT manque. N’inventez pas de prix : renseignez la valeur d’origine ou excluez le devis.')
-      if (item.vat_rate === null || item.vat_rate === undefined) ask(`items.${index}.vat_rate`, 'Le taux de TVA manque. Renseignez-le depuis la source ou excluez le devis.')
+      if (!item.description?.trim()) ask(`items.${index}.description`, 'La désignation de cette ligne manque. Renseigne-la depuis le document ou exclus le devis.')
+      if (item.quantity === null || item.quantity === undefined || item.quantity <= 0) ask(`items.${index}.quantity`, 'La quantité de cette ligne manque. Renseigne-la depuis le document ou exclus le devis.')
+      if (!item.unit?.trim()) ask(`items.${index}.unit`, 'L’unité de cette ligne manque. Renseigne-la depuis le document ou exclus le devis.')
+      if (item.unit_price === null || item.unit_price === undefined) ask(`items.${index}.unit_price`, 'Le prix HT manque. N’invente pas de prix : renseigne la valeur d’origine ou exclus le devis.')
+      if (item.vat_rate === null || item.vat_rate === undefined) ask(`items.${index}.vat_rate`, 'Le taux de TVA manque. Renseigne-le depuis la source ou exclus le devis.')
     })
   } else if (record.kind === 'catalog_material') {
-    if (!record.data.name?.trim()) ask('name', 'La désignation manque. Renseignez-la depuis la source ou excluez cette ligne.')
-    if (!record.data.item_kind) ask('item_kind', 'Le type de catalogue manque. Choisissez article ou service, ou excluez cette ligne.')
+    if (!record.data.name?.trim()) ask('name', 'La désignation manque. Renseigne-la depuis la source ou exclus cette ligne.')
+    if (!record.data.item_kind) ask('item_kind', 'Le type de catalogue manque. Choisis article ou service, ou exclus cette ligne.')
   } else if (!record.data.designation?.trim()) {
-    ask('designation', 'La désignation manque. Renseignez-la depuis la source ou excluez cette ligne.')
+    ask('designation', 'La désignation manque. Renseigne-la depuis la source ou exclus cette ligne.')
   }
   return { ...record, questions }
 }

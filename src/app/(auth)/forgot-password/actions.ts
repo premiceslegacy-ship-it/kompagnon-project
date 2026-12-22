@@ -14,7 +14,7 @@ export type ForgotPasswordState = {
   success: boolean
 }
 
-const SEND_FAILURE_MESSAGE = "Impossible d'envoyer le code pour le moment. Réessayez dans quelques instants."
+const SEND_FAILURE_MESSAGE = 'Le code n’est pas parti. Réessaie dans quelques instants.'
 
 /**
  * Envoie un code OTP de réinitialisation de mot de passe.
@@ -30,7 +30,7 @@ export async function forgotPassword(
   formData: FormData
 ): Promise<ForgotPasswordState> {
   const email = (formData.get('email') as string)?.trim().toLowerCase()
-  if (!email) return { error: 'Veuillez saisir votre adresse email.', success: false }
+  if (!email) return { error: 'Saisis ton adresse email.', success: false }
 
   // Sans limite, une boucle épuise le quota Resend de l'instance et noie la
   // boîte de la victime. Deux clés : par email et par IP.
@@ -40,7 +40,7 @@ export async function forgotPassword(
     checkRateLimit({ scope: 'auth:forgot-ip', identifier: ip, limit: 10, windowSeconds: 60 * 60 }),
   ])
   if (!byEmail.allowed || !byIp.allowed) {
-    return { error: 'Trop de demandes de réinitialisation. Réessayez dans une heure.', success: false }
+    return { error: 'Trop de demandes de réinitialisation. Réessaie dans une heure.', success: false }
   }
 
   const admin = createAdminClient()

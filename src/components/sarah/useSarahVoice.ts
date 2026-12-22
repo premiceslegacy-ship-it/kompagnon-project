@@ -229,10 +229,12 @@ export function useSarahVoice(options: SarahVoiceOptions = {}) {
             })
             const data = await res.json().catch(() => ({}))
             if (!res.ok || !data.action?.id) {
-              return "Je n'ai pas réussi à préparer la carte d'action. Dites à l'utilisateur que le mode texte pourra le faire."
+              return typeof data.message === 'string'
+                ? `Carte non préparée. Explique-lui ceci avec tes mots : ${data.message}`
+                : "Carte non préparée. Dis-lui que tu n'as pas réussi et qu'il suffit de le demander à l'écrit."
             }
             window.dispatchEvent(new CustomEvent('sarah-actions-updated', { detail: { actionId: data.action.id } }))
-            return "Carte d'action Sarah préparée. Dites à l'utilisateur qu'elle l'attend dans Sarah pour validation."
+            return "Carte préparée. Dis-lui qu'elle l'attend à l'écran et que rien n'est fait avant sa validation."
           },
         },
         onStatusChange: ({ status }: { status: Status }) => {

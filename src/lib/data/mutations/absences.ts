@@ -129,8 +129,8 @@ export async function declareMyAbsenceFromSpace(input: {
   reason?: string | null
 }): Promise<Result & { id?: string; conflictingSlots?: ConflictingSlot[] }> {
   const session = await getMemberSession()
-  if (!session) return { error: 'Session expirée. Reconnectez-vous via votre lien.' }
-  if (!session.memberId) return { error: 'Session invalide. Reconnectez-vous via votre lien.' }
+  if (!session) return { error: 'Session expirée. Reconnecte-toi via ton lien.' }
+  if (!session.memberId) return { error: 'Session invalide. Reconnecte-toi via ton lien.' }
 
   if (input.endDate < input.startDate) {
     return { error: 'La date de fin doit être postérieure à la date de début.' }

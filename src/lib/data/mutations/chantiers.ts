@@ -639,7 +639,7 @@ export async function updateMyAssignedTaskStatus(
     isAssigned = !!assignment
   }
 
-  if (!isAssigned) return { error: "Cette tâche ne vous est pas assignée." }
+  if (!isAssigned) return { error: "Cette tâche ne t’est pas assignée." }
 
   const completedAt = status === 'termine' ? new Date().toISOString() : null
   const { error } = await supabase
@@ -868,7 +868,7 @@ export async function createPointage(
     return { error: 'Chantier introuvable ou non autorisé.' }
   }
   if (!await userCanPointOnChantier(user.id, orgId, chantierId)) {
-    return { error: "Ce chantier ne vous est pas affecté." }
+    return { error: "Ce chantier ne t’est pas affecté." }
   }
 
   if (data.hours <= 0 || data.hours > 24) {
@@ -1509,12 +1509,12 @@ export async function generateChantierPeriodInvoiceForOrg(
   if (!chantier) return { invoiceId: null, error: 'Chantier introuvable.' }
 
   const amountHt = roundMoney(chantier.montant_periode_ht ?? 0)
-  if (amountHt <= 0) return { invoiceId: null, error: 'Renseignez un montant périodique HT avant de générer la facture.' }
+  if (amountHt <= 0) return { invoiceId: null, error: 'Renseigne un montant périodique HT avant de générer la facture.' }
   if (!chantier.periode_facturation || chantier.periode_facturation === 'none') {
-    return { invoiceId: null, error: 'Choisissez une période de facturation avant de générer la facture.' }
+    return { invoiceId: null, error: 'Choisis une période de facturation avant de générer la facture.' }
   }
   if (!chantier.prochaine_facturation) {
-    return { invoiceId: null, error: 'Choisissez la prochaine date de facturation.' }
+    return { invoiceId: null, error: 'Choisis la prochaine date de facturation.' }
   }
 
   const window = computeBillingWindow(

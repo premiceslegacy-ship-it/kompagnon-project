@@ -32,7 +32,7 @@ export async function updateMemberRole(membershipId: string, newRoleId: string):
     .single()
 
   if (!target) return { error: 'Membre introuvable.' }
-  if (target.user_id === user.id) return { error: 'Vous ne pouvez pas modifier votre propre rôle.' }
+  if (target.user_id === user.id) return { error: 'Tu ne peux pas modifier ton propre rôle.' }
 
   const roles = target.roles as { slug: string } | { slug: string }[] | null
   const targetRole = Array.isArray(roles) ? roles[0] : roles
@@ -51,7 +51,7 @@ export async function updateMemberRole(membershipId: string, newRoleId: string):
 
   if (error) {
     console.error('[updateMemberRole]', error.message)
-    return { error: 'Impossible de modifier le rôle. Veuillez réessayer.' }
+    return { error: 'Impossible de modifier le rôle. Réessaie.' }
   }
 
   logAuditEvent({
@@ -95,7 +95,7 @@ export async function sendTeamInvite(email: string, roleId: string): Promise<{ e
     userExists = await authUserExistsByEmail(admin, normalizedEmail)
   } catch (error) {
     console.error('[sendTeamInvite] user lookup failed:', error)
-    return { error: "Impossible de vérifier le compte invité. Veuillez réessayer." }
+    return { error: "Impossible de vérifier le compte invité. Réessaie." }
   }
 
   const { data: profile } = await supabase
@@ -128,7 +128,7 @@ export async function sendTeamInvite(email: string, roleId: string): Promise<{ e
 
   if (insertError || !invitation) {
     console.error('[sendTeamInvite] insert error:', insertError?.message)
-    return { error: "Impossible de créer l'invitation. Veuillez réessayer." }
+    return { error: "Impossible de créer l'invitation. Réessaie." }
   }
 
   const verificationType = userExists ? 'magiclink' : 'invite'
@@ -140,7 +140,7 @@ export async function sendTeamInvite(email: string, roleId: string): Promise<{ e
   if (linkError || !linkData?.properties?.hashed_token) {
     console.error('[sendTeamInvite] generateLink error:', linkError?.message)
     await admin.from('invitations').delete().eq('id', invitation.id).eq('organization_id', organizationId)
-    return { error: "Impossible de générer le lien d'invitation. Veuillez réessayer." }
+    return { error: "Impossible de générer le lien d'invitation. Réessaie." }
   }
 
   let inviteUrl: string
@@ -153,13 +153,13 @@ export async function sendTeamInvite(email: string, roleId: string): Promise<{ e
   } catch (error) {
     console.error('[sendTeamInvite] callback URL error:', error)
     await admin.from('invitations').delete().eq('id', invitation.id).eq('organization_id', organizationId)
-    return { error: "Impossible de générer le lien d'invitation. Veuillez réessayer." }
+    return { error: "Impossible de générer le lien d'invitation. Réessaie." }
   }
 
   const { subject, html } = buildInviteEmail({
     orgName: org.name,
     logoUrl: org.logo_url,
-    inviterName: profile?.full_name || user.email || 'Votre responsable',
+    inviterName: profile?.full_name || user.email || 'Ton responsable',
     inviteUrl,
   })
 
@@ -286,7 +286,7 @@ export async function removeMember(membershipId: string): Promise<{ error: strin
 
   if (error) {
     console.error('[removeMember]', error.message)
-    return { error: "Impossible de retirer ce membre. Veuillez réessayer." }
+    return { error: "Impossible de retirer ce membre. Réessaie." }
   }
 
   // Un accès retiré doit le être réellement : sans cela le refresh token

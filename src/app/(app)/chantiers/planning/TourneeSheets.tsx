@@ -69,7 +69,7 @@ export function SiteFormSheet({ q }: { q: TourneeState }) {
           </Field>
           {!q.formMemberId && <Field type="number" label="Personnes" min={1} decimals={0} value={q.formTeamSize} onChange={v => q.setFormTeamSize(v ?? 1)} />}
         </div>
-        <Field type="textarea" label="Notes" placeholder="Consignes, accès, matériel…" value={q.formNotes} onChange={e => q.setFormNotes(e.target.value)} />
+        <Field type="textarea" label="Notes" placeholder="Consignes, accès, matériel" value={q.formNotes} onChange={e => q.setFormNotes(e.target.value)} />
         {q.formError && <p className={screen.error} role="alert">{q.formError}</p>}
       </div>
     </Sheet>
@@ -133,7 +133,7 @@ export function SiteSheet({ q, slot, onClose }: { q: TourneeState; slot: Tournee
       result = await createMemberPointageAdmin(slot.chantier_id, slot.member_id, payload)
     } else if (members.length > 0) {
       const presentMembers = members.filter(m => present.has(m.id))
-      if (presentMembers.length === 0) { setPointing(false); setError('Sélectionnez au moins une personne présente.'); return }
+      if (presentMembers.length === 0) { setPointing(false); setError('Sélectionne au moins une personne présente.'); return }
       for (const member of presentMembers) {
         result = await createMemberPointageAdmin(slot.chantier_id, member.id, { ...payload, description: `Tournée : ${slot.chantier_title} (${member.fullName})` })
         if (result.error) break
@@ -169,7 +169,7 @@ export function SiteSheet({ q, slot, onClose }: { q: TourneeState; slot: Tournee
                 {members.length > 1 && members.map(m => (
                   <CheckRow key={m.id} title={m.fullName} description={m.roleLabel ?? undefined} checked={present.has(m.id)} onCheckedChange={() => setPresent(prev => { const next = new Set(prev); if (next.has(m.id)) next.delete(m.id); else next.add(m.id); return next })} />
                 ))}
-                <ListRow title={pointing ? 'Enregistrement…' : 'Départ du site'} onClick={depart} disabled={pointing} />
+                <ListRow title={pointing ? 'Enregistrement en cours' : 'Départ du site'} onClick={depart} disabled={pointing} />
               </ListGroup>
             </>
           )}

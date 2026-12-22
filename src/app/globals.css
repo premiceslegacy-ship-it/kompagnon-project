@@ -318,9 +318,39 @@
     --at-pouce: #fff;
     --at-ombre-pouce: 0 2px 4px rgb(0 0 0 / 0.25);
     --at-ombre-segment: 0 1px 3px rgb(0 0 0 / 0.12);
-    --at-ombre-dock: 0 0 0 0.5px var(--at-trait), 0 8px 30px -10px rgb(0 0 0 / 0.25);
-    --at-ombre-menu: 0 0 0 0.5px var(--at-trait), 0 18px 44px -12px rgb(0 0 0 / 0.3);
-    --at-ombre-hud: 0 0 0 0.5px var(--at-trait), 0 12px 36px -10px rgb(0 0 0 / 0.35);
+    /*
+     * Matières : quatre traitements, toujours les mêmes, partout.
+     * 1. Arête (double bordure) : un filet extérieur d'un demi-point + une lumière intérieure
+     *    d'un point. Sur les cartes de contenu, presque invisible : elle « finit » le bord.
+     * 2. Verre : la couche des commandes (dock, barre d'onglets, menu, retour d'action, champ Sarah).
+     *    Arête claire en haut, plus faible en bas, aucun halo coloré.
+     * 3. Relief plein (verre de couleur) : l'action principale. Deux bandes de lumière
+     *    haut et bas, flancs à peine assombris, ombre neutre de 5 %.
+     * 4. Bordure magique : le dégradé Atelier sur un seul élément par écran, celui qui déclenche Sarah.
+     */
+    --at-filet-ext: 0 0 0 0.5px rgb(0 0 0 / 0.07);
+    --at-arete: inset 0 0 0 1px rgb(255 255 255 / 0.7);
+    --at-matiere-carte: var(--at-filet-ext), var(--at-arete), 0 1px 2px rgb(0 0 0 / 0.03);
+    --at-verre-teinte: color-mix(in srgb, var(--at-carte) 72%, transparent);
+    --at-verre-flou: blur(20px) saturate(1.8);
+    --at-verre-arete: inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -0.5px 0 rgb(255 255 255 / 0.35), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+    --at-relief-plein:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      inset 0 -1px 0 rgb(255 255 255 / 0.18),
+      inset 0 8px 10px -8px rgb(255 255 255 / 0.2),
+      inset 0 -8px 10px -8px rgb(255 255 255 / 0.12),
+      inset 0.5px 0 0 rgb(0 0 0 / 0.08),
+      inset -0.5px 0 0 rgb(0 0 0 / 0.08),
+      0 8px 15px -6px rgb(0 0 0 / 0.1);
+    --at-bordure-magique: linear-gradient(120deg, var(--at-aura-1), var(--at-aura-2) 40%, var(--at-aura-3) 72%, var(--at-aura-4));
+    --at-lavis:
+      radial-gradient(75% 45% at 8% 12%, rgb(255 159 10 / 0.24), transparent 72%),
+      radial-gradient(65% 42% at 96% 30%, rgb(255 100 130 / 0.18), transparent 72%),
+      radial-gradient(90% 50% at 50% 104%, rgb(191 90 242 / 0.16), transparent 72%);
+
+    --at-ombre-dock: var(--at-verre-arete), 0 8px 30px -10px rgb(0 0 0 / 0.22);
+    --at-ombre-menu: var(--at-verre-arete), 0 18px 44px -12px rgb(0 0 0 / 0.28);
+    --at-ombre-hud: var(--at-verre-arete), 0 12px 36px -10px rgb(0 0 0 / 0.32);
     --at-ombre-alerte: 0 24px 60px -12px rgb(0 0 0 / 0.4);
     --at-ia-rose: #ff5e7e;
     --at-ia-violet: #8f6cff;
@@ -474,6 +504,15 @@
     --at-danger-texte-remplissage: color-mix(in srgb, var(--at-baisse) 55%, var(--at-encre));
     --at-encre-aide: var(--at-encre-2);
     --at-sens-texte-badge: 55%;
+    --at-filet-ext: 0 0 0 0.5px rgb(255 255 255 / 0.08);
+    --at-arete: inset 0 0.5px 0 rgb(255 255 255 / 0.1);
+    --at-matiere-carte: var(--at-filet-ext), var(--at-arete);
+    --at-verre-arete: inset 0 0.5px 0 rgb(255 255 255 / 0.22), inset 0 -0.5px 0 rgb(255 255 255 / 0.06), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+    --at-reflet: rgb(255 255 255 / 0.12);
+    --at-lavis:
+      radial-gradient(70% 42% at 12% 8%, rgb(255 159 10 / 0.16), transparent 72%),
+      radial-gradient(60% 38% at 92% 22%, rgb(255 100 130 / 0.1), transparent 72%),
+      radial-gradient(80% 46% at 50% 108%, rgb(191 90 242 / 0.12), transparent 72%);
     --at-s1-rgb: var(--at-accent-rgb);
     --at-s2-rgb: 91 141 239;
     --at-s3-rgb: 52 199 89;
@@ -1091,4 +1130,73 @@
       align-items: flex-end;
     }
   }
+}
+
+/*
+ * Matières de relief, en plus de l'arête (`--at-matiere-carte`, listes) :
+ * cadre = double bordure, pour les chiffres ; feutre = noir mat, pour ce qui compte le plus
+ * sur l'écran ; verre = ce qui flotte (champ sur feutre, feuilles).
+ */
+:root {
+  --at-matiere-cadre:
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 0 0 5px rgb(255 255 255 / 0.65),
+    0 0 0 6px rgb(0 0 0 / 0.08),
+    0 16px 30px -20px rgb(0 0 0 / 0.35);
+  --at-feutre-fond: #121214;
+  --at-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+.dark {
+  --at-matiere-cadre:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.14),
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 0 0 5px rgb(255 255 255 / 0.035),
+    0 0 0 6px rgb(255 255 255 / 0.09);
+  --at-feutre-fond: #17171a;
+}
+
+/* Feutre noir : grain mat et surpiqûre. Les jetons sont redéfinis pour tout ce qui est posé dessus. */
+:root .at-feutre {
+  --at-encre: #f5f5f7;
+  --at-encre-2: rgb(235 235 245 / 0.72);
+  --at-encre-3: rgb(235 235 245 / 0.48);
+  --at-carte: #222226;
+  --at-fond: var(--at-feutre-fond);
+  --at-trait: rgb(255 255 255 / 0.16);
+  --at-remplissage: rgb(255 255 255 / 0.12);
+  --at-accent-texte: var(--at-accent);
+  background: var(--at-grain), var(--at-feutre-fond);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 0 0 1px rgb(0 0 0 / 0.5),
+    0 20px 40px -24px rgb(0 0 0 / 0.55);
+  color: var(--at-encre);
+  outline: 1px dashed rgb(255 255 255 / 0.16);
+  outline-offset: -7px;
+}
+
+.dark .at-feutre {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+:root .at-verre {
+  background: color-mix(in srgb, var(--at-carte) 68%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 0 0 0.5px rgb(255 255 255 / 0.16);
+  backdrop-filter: var(--at-verre-flou);
+  -webkit-backdrop-filter: var(--at-verre-flou);
+}
+
+/* Pastilles d'icônes (façon Réglages) : dégradé court, glyphe blanc dans les deux thèmes. */
+:root {
+  --at-tuile-orange: linear-gradient(#ffad33, #f5820a);
+  --at-tuile-green: linear-gradient(#4cd964, #27ae49);
+  --at-tuile-blue: linear-gradient(#4aa8ff, #0a6fe8);
+  --at-tuile-purple: linear-gradient(#bb78f5, #8b45d9);
+  --at-tuile-red: linear-gradient(#ff6b60, #e8342a);
+  --at-tuile-teal: linear-gradient(#52cbd9, #1798a8);
+  --at-tuile-gray: linear-gradient(#a7a7ad, #77777e);
+  --at-tuile-glyphe: #fff;
+  --at-tuile-relief: inset 0 0.5px 0 rgb(255 255 255 / 0.45), 0 1px 2px rgb(0 0 0 / 0.14);
 }

@@ -52,7 +52,7 @@ export default function RecurringClient(props: RecurringProps) {
 
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {q.schedules.length > 0 && (
-            <ListGroup title="À vérifier" description="Le brouillon est prêt. Vérifiez-le avant l'envoi.">
+            <ListGroup title="À vérifier" description="Le brouillon est prêt. Vérifie-le avant l'envoi.">
               {q.schedules.map(s => (
                 <ListRow
                   key={s.id}
@@ -85,7 +85,7 @@ export default function RecurringClient(props: RecurringProps) {
           ) : q.invoices.length === 0 ? (
             <EmptyState
               title="Aucun modèle récurrent"
-              description="Créez un modèle pour automatiser vos factures mensuelles."
+              description="Crée-en un : la prochaine facture se prépare toute seule, prête à vérifier."
               actionLabel="Nouveau modèle"
               onAction={openForm}
             />

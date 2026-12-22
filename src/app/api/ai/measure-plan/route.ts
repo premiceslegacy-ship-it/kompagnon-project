@@ -376,7 +376,7 @@ export async function POST(req: NextRequest) {
   let pdfParserPlugins: PdfParserPlugin[] | undefined
 
   if (mimeType === 'application/pdf') {
-    const validation = await validatePdfForVision(fileBuffer, 'Envoyez un extrait ciblé sur le plan à mesurer.')
+    const validation = await validatePdfForVision(fileBuffer, 'Envoie un extrait ciblé sur le plan à mesurer.')
     if (!validation.ok) {
       return NextResponse.json({ error: validation.message, code: validation.code }, { status: validation.code === 'pdf_images_too_heavy' ? 422 : 400 })
     }
@@ -423,8 +423,8 @@ export async function POST(req: NextRequest) {
     }
     if (!result.ok) {
       const message = result.reason === 'unreadable'
-        ? 'Le plan n’a pas pu être analysé (image illisible ou trop basse résolution). Réessayez avec un fichier plus net.'
-        : 'Aucune pièce détectée sur ce plan après deux analyses. Vérifiez qu’il s’agit bien d’un plan de distribution intérieure avec des pièces cotées, ou réessayez.'
+        ? 'Le plan n’a pas pu être analysé (image illisible ou trop basse résolution). Réessaie avec un fichier plus net.'
+        : 'Aucune pièce détectée sur ce plan après deux analyses. Vérifie qu’il s’agit bien d’un plan de distribution intérieure avec des pièces cotées, ou réessaie.'
       return NextResponse.json({ error: message, code: result.reason }, { status: 422 })
     }
     const facts = result.facts
@@ -441,13 +441,13 @@ export async function POST(req: NextRequest) {
     if (error instanceof AIQuotaExceededError) return NextResponse.json({ error: 'Quota mensuel d’analyses de devis atteint.' }, { status: 402 })
     if (error instanceof AIModuleDisabledError) return NextResponse.json({ error: 'Module IA devis désactivé pour cette organisation.' }, { status: 403 })
     if (error instanceof AIRateLimitError) return NextResponse.json({ error: error.message }, { status: 429 })
-    if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+    if (error instanceof AIProviderCreditError && error.aiBillingMode === 'client_owned') return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     const timedOut = error?.name === 'AbortError' || /aborted|timeout/i.test(error instanceof Error ? error.message : String(error))
     console.error('[ai/measure-plan]', error)
     return NextResponse.json({
       error: timedOut
-        ? 'L’analyse a dépassé 55 secondes. Réduisez la résolution du plan ou recadrez-le, puis relancez.'
-        : 'Erreur lors de l’analyse du plan. Vous pouvez relancer sans perdre vos paramètres.',
+        ? 'L’analyse a dépassé 55 secondes. Réduis la résolution du plan ou recadre-le, puis relance.'
+        : 'Erreur lors de l’analyse du plan. Tu peux relancer sans perdre tes paramètres.',
     }, { status: timedOut ? 504 : 500 })
   }
 }

@@ -44,7 +44,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
   const statusLabel = STATUSES.find(([v]) => v === q.filterStatus)?.[1] ?? 'Statut'
 
   const menuItems: MenuItem[] = [
-    ...(q.planningAiEnabled && q.canManage ? [{ label: q.checkingSarahBrief ? 'Vérification…' : `Planifier avec ${AI_NAME}`, onSelect: q.openAiModal, disabled: q.checkingSarahBrief }] : []),
+    ...(q.planningAiEnabled && q.canManage ? [{ label: q.checkingSarahBrief ? 'Vérification en cours' : `Planifier avec ${AI_NAME}`, onSelect: q.openAiModal, disabled: q.checkingSarahBrief }] : []),
     ...(q.canManage ? [{ label: 'Dupliquer la semaine', onSelect: q.openDuplicateWeek }] : []),
     ...(q.canManage && q.individualMembers.length > 0 ? [{ label: 'Déclarer une absence', onSelect: () => q.openAbsenceModal('', '') }] : []),
     ...(q.icalUrl ? [{ label: 'Synchroniser le calendrier', onSelect: () => q.setShowIcalModal(true) }] : []),
@@ -66,7 +66,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
 
   const dayBody = (ds: string) => {
     const xs = byDayWeek(ds)
-    return xs.length ? <ListGroup>{xs.map(row)}</ListGroup> : empty('Aucun créneau ce jour', 'Planifiez les passages de vos équipes.')
+    return xs.length ? <ListGroup>{xs.map(row)}</ListGroup> : empty('Aucun créneau ce jour', 'Planifie les passages de tes équipes.')
   }
 
   const strip = (
@@ -209,7 +209,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
           )}
 
           {view === 'liste' && (weekSlots.length === 0 ? (
-            empty('Aucun créneau cette semaine', 'Planifiez les passages de vos équipes sur vos chantiers.')
+            empty('Aucun créneau cette semaine', 'Planifie les passages de tes équipes sur tes chantiers.')
           ) : (
             <div className={styles.stack}>
               {weekDays.filter(d => byDayWeek(getLocalDateStr(d)).length > 0).map(d => (

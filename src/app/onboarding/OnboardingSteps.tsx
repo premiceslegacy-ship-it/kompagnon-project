@@ -4,17 +4,17 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
-import { ChevronRight, ClipboardPaste, FileUp, Mic } from 'lucide-react'
+import { ChevronRight, Mic } from 'lucide-react'
 import { AlertDialog } from '@/components/ui/AlertDialog'
 import { Field } from '@/components/ui/Field'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { Switch } from '@/components/ui/Switch'
 import { AuthLayout } from '@/components/auth/AuthLayout'
+import { AtelierReadyCard, MagicRing } from '@/components/auth/AtelierReady'
 import {
-  AuthCenter, AuthError, AuthFields, AuthLinkButton, AuthNote, AuthSection, AuthSubmit, AuthSuccessMark,
+  AuthCenter, AuthError, AuthFields, AuthLinkButton, AuthNote, AuthSection, AuthSubmit,
 } from '@/components/auth/AuthParts'
 import formStyles from '@/components/auth/Auth.module.css'
-import { APP_NAME } from '@/lib/brand'
 import { JOB_TITLE_SUGGESTIONS, formatJoinCode } from '@/lib/auth-ui'
 import { completeOnboarding, joinViaCode, skipInvites } from './actions'
 import ActivityPicker from './ActivityPicker'
@@ -25,7 +25,7 @@ import styles from './Onboarding.module.css'
 
 export function WelcomeStep({ q }: { q: OnboardingState }) {
   return (
-    <AuthLayout hideLogo title={welcomeTitle(q.firstName)} subtitle="Votre compte est prêt. Comment souhaitez-vous continuer ?">
+    <AuthLayout hideLogo title={welcomeTitle(q.firstName)} subtitle="Tu crées ton atelier ou tu rejoins ton équipe ?">
       <ListGroup>
         <ListRow
           title="Je crée mon entreprise"
@@ -35,7 +35,7 @@ export function WelcomeStep({ q }: { q: OnboardingState }) {
         />
         <ListRow
           title="Je rejoins une entreprise"
-          description="Avec le code donné par votre responsable."
+          description="Avec le code donné par ton responsable."
           trailing={<ChevronRight size={20} className={styles.chevron} aria-hidden="true" />}
           onClick={() => q.setStep('join')}
         />
@@ -49,8 +49,8 @@ export function CompanyStep({ q }: { q: OnboardingState }) {
     <AuthLayout
       onBack={() => q.setStep(0)}
       steps={stepProgress(1)}
-      title="Votre entreprise"
-      subtitle="Ces infos apparaîtront sur vos documents."
+      title="Ton entreprise"
+      subtitle="Son nom apparaîtra sur tes devis."
     >
       <div className={formStyles.form}>
         <AuthFields>
@@ -67,7 +67,7 @@ export function CompanyStep({ q }: { q: OnboardingState }) {
         <AuthError>{q.fieldErrors.name}</AuthError>
         <ActivityPicker q={q} />
         <AuthSubmit disabled={!q.companyName.trim() || !q.selectedActivity} onClick={q.submitCompany}>
-          Continuer
+          Ajouter mes coordonnées
         </AuthSubmit>
       </div>
     </AuthLayout>
@@ -79,8 +79,8 @@ export function ContactStep({ q }: { q: OnboardingState }) {
     <AuthLayout
       onBack={() => q.setStep(1)}
       steps={stepProgress(2)}
-      title="Ouvrons votre espace"
-      subtitle="Deux informations, puis vous obtenez votre premier résultat avec Sarah."
+      title="Plus qu’une étape"
+      subtitle="Ton atelier s’ouvre juste après."
     >
       <form
         className={formStyles.form}
@@ -114,38 +114,33 @@ export function ContactStep({ q }: { q: OnboardingState }) {
           />
         </AuthFields>
         <AuthNote>
-          Le SIRET complète vos mentions légales sur les devis et les factures. Le logo, l’adresse, la TVA, le RIB, la signature et l’équipe restent disponibles dans les réglages.
+          Le SIRET complète tes mentions légales. Le reste se règle plus tard.
         </AuthNote>
-        <AuthSubmit>Continuer</AuthSubmit>
+        <AuthSubmit>Ouvrir mon atelier</AuthSubmit>
       </form>
     </AuthLayout>
   )
 }
 
-const FIRST_RESULTS = [
-  { icon: Mic, title: 'Dicter', detail: 'Parlez comme sur le chantier.' },
-  { icon: ClipboardPaste, title: 'Coller', detail: 'Un email ou un message client.' },
-  { icon: FileUp, title: 'Importer', detail: 'PDF, photo, plan ou CCTP.' },
-]
-
 export function LaunchStep({ q }: { q: OnboardingState }) {
   return (
-    <AuthLayout hideLogo onBack={() => q.setStep(2)} title="Votre espace est prêt" subtitle="On prépare votre premier devis ?">
-      <AuthSuccessMark />
+    <AuthLayout hideLogo onBack={() => q.setStep(2)} title="Ton atelier est prêt" subtitle={'Dis les travaux avec tes mots\u00a0: ton devis s’écrit devant toi.'}>
+      <AtelierReadyCard companyName={q.companyName.trim() || 'Ton atelier'} trade={q.resolvedSelection?.sectorLabel} />
       <form action={skipInvites} className={formStyles.form}>
         <LaunchFields q={q} />
-        <ListGroup description="Comptez environ 2 minutes. Le logo, le RIB et la signature pourront être complétés plus tard dans les réglages.">
-          {FIRST_RESULTS.map(({ icon: Icon, title, detail }) => (
-            <ListRow key={title} title={title} description={detail} leading={<Icon size={20} className={styles.lead} aria-hidden="true" />} />
-          ))}
-        </ListGroup>
-        <AuthSubmit name="onboarding_destination" value="atelier-ia" pendingLabel="Ouverture…">
-          Créer mon premier devis
+        <MagicRing>
+          <AuthSubmit name="onboarding_destination" value="premier-devis" pendingLabel="Ouverture en cours">
+            <Mic size={18} aria-hidden="true" />
+            Faire mon premier devis
+          </AuthSubmit>
+        </MagicRing>
+        <AuthSubmit variant="secondary" name="onboarding_destination" value="atelier-ia" pendingLabel="Ouverture en cours">
+          Importer un devis existant
         </AuthSubmit>
       </form>
       <AuthCenter>
         <AuthLinkButton quiet onClick={() => q.setStep(3)}>
-          Passer cette étape
+          Finir mes réglages d’abord
         </AuthLinkButton>
       </AuthCenter>
     </AuthLayout>
@@ -158,13 +153,13 @@ export function EinvoicingStep({ q }: { q: OnboardingState }) {
       onBack={() => q.setStep('launch')}
       steps={stepProgress(3)}
       title="Factures électroniques"
-      subtitle="La loi impose ce nouveau format à toutes les entreprises françaises, progressivement."
+      subtitle="La loi impose ce format aux entreprises françaises, par étapes."
     >
       <div className={formStyles.form}>
-        <ListGroup description="Recevoir est obligatoire depuis le 1er septembre 2026 pour toutes les entreprises ; émettre le sera à partir du 1er septembre 2027. Vous pourrez changer ces choix dans les réglages, quand vous serez prêt à connecter votre compte.">
+        <ListGroup description="Recevoir est obligatoire depuis le 1er septembre 2026, émettre à partir du 1er septembre 2027. Tu peux changer ces choix dans les réglages.">
           <ListRow
             title="Recevoir les factures de mes fournisseurs"
-            description="Elles arrivent directement dans Documents, sans ressaisie."
+            description="Elles arrivent dans Documents, sans ressaisie."
             trailing={
               <Switch
                 checked={q.einvoicingWantsReception}
@@ -175,7 +170,7 @@ export function EinvoicingStep({ q }: { q: OnboardingState }) {
           />
           <ListRow
             title="Envoyer mes propres factures"
-            description="Vos factures partent au format Factur-X."
+            description="Tes factures partent au format Factur-X."
             trailing={
               <Switch
                 checked={q.einvoicingWantsEmission}
@@ -186,14 +181,14 @@ export function EinvoicingStep({ q }: { q: OnboardingState }) {
           />
         </ListGroup>
         <AuthSubmit onClick={() => q.setStep(4)}>
-          Continuer
+          Inviter mon équipe
         </AuthSubmit>
       </div>
       <AlertDialog
         open={q.showReceptionInfo}
         onOpenChange={q.setShowReceptionInfo}
-        title="Vous restez libre, mais la loi s'applique"
-        description="Recevoir les factures de vos fournisseurs dans ce format est une obligation légale depuis le 1er septembre 2026, pour toutes les entreprises, sans exception. Ne pas l'activer ici ne vous dispense pas de cette obligation : vous pourrez toujours changer d'avis plus tard dans vos réglages."
+        title="La loi t’oblige à les recevoir"
+        description="Recevoir les factures fournisseurs dans ce format est obligatoire depuis le 1er septembre 2026, pour toutes les entreprises. Désactiver ici ne change pas cette obligation. Tu pourras réactiver dans les réglages."
         confirmLabel="Désactiver"
         cancelLabel="Garder activé"
         onConfirm={q.confirmReceptionOff}
@@ -226,7 +221,7 @@ function SkipInvites() {
   return (
     <div className={styles.skip}>
       <AuthLinkButton type="submit" quiet formAction={skipInvites} disabled={pending}>
-        Passer cette étape
+        Inviter plus tard
       </AuthLinkButton>
     </div>
   )
@@ -237,15 +232,15 @@ export function TeamStep({ q }: { q: OnboardingState }) {
     <AuthLayout
       onBack={() => q.setStep(3)}
       steps={stepProgress(4)}
-      title="Inviter votre équipe"
-      subtitle="Optionnel, vous pourrez le faire plus tard."
+      title="Invite ton équipe"
+      subtitle="Tu pourras aussi le faire plus tard."
     >
       <form action={completeOnboarding} className={formStyles.form}>
         <CompleteFields q={q} />
         {q.joinCode && (
           <ListGroup
             title="Code entreprise"
-            description="Pour les équipes nombreuses : vos collaborateurs rejoignent directement à leur inscription avec ce code, sans invitation individuelle."
+            description="Tes collègues saisissent ce code à l’inscription et rejoignent ton atelier."
           >
             <ListRow title={q.joinCode} className={styles.code} />
             <CopyCodeRow code={q.joinCode} />
@@ -297,9 +292,9 @@ export function TeamStep({ q }: { q: OnboardingState }) {
             </div>
           </AuthSection>
         )}
-        <AuthError>{q.hasInvalidEmail ? 'Certaines adresses email ne sont pas valides.' : q.errorMsg}</AuthError>
-        <AuthSubmit pendingLabel="Chargement…" disabled={q.hasInvalidEmail}>
-          Démarrer {APP_NAME}
+        <AuthError>{q.hasInvalidEmail ? 'Une adresse email n’est pas valide. Corrige-la.' : q.errorMsg}</AuthError>
+        <AuthSubmit pendingLabel="Ouverture en cours" disabled={q.hasInvalidEmail}>
+          Entrer dans mon atelier
         </AuthSubmit>
         <SkipInvites />
       </form>
@@ -309,7 +304,7 @@ export function TeamStep({ q }: { q: OnboardingState }) {
 
 export function JoinStep({ q }: { q: OnboardingState }) {
   return (
-    <AuthLayout onBack={() => q.setStep(0)} title="Rejoindre une entreprise" subtitle="Saisissez le code fourni par votre responsable.">
+    <AuthLayout onBack={() => q.setStep(0)} title="Rejoins ton équipe" subtitle="Saisis le code donné par ton responsable.">
       <form action={joinViaCode} className={formStyles.form}>
         <AuthFields>
           <Field
@@ -333,7 +328,7 @@ export function JoinStep({ q }: { q: OnboardingState }) {
         </datalist>
         <AuthNote>Le poste est facultatif.</AuthNote>
         <AuthError>{q.errorMsg}</AuthError>
-        <AuthSubmit pendingLabel="Connexion…">Rejoindre</AuthSubmit>
+        <AuthSubmit pendingLabel="Connexion en cours">Rejoindre l’équipe</AuthSubmit>
       </form>
     </AuthLayout>
   )

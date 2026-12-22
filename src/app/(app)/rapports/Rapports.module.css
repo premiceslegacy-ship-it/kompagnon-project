@@ -56,6 +56,7 @@
   padding: 16px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .chartTitle {
@@ -133,6 +134,7 @@
   padding: 16px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .heroLabel {
@@ -263,4 +265,17 @@
   opacity: 0.6;
   pointer-events: none;
   transition: opacity 150ms;
+}
+
+.titled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
 }

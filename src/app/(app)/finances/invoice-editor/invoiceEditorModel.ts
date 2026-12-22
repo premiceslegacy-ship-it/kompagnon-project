@@ -205,7 +205,7 @@ export function computeInvoiceTotals(items: LocalItem[], context: {
     totals.totalHt !== monetaryTotals.totalHt
     || roundMoney(totals.totalHt + totals.totalTva) !== totals.totalTtc
     || roundMoney(Object.values(totals.vatByRate).reduce((sum, amount) => sum + amount, 0)) !== totals.totalTva
-  )) throw new Error('Le décompte du brouillon ne correspond pas à ses lignes. Recréez-le depuis le document source.')
+  )) throw new Error('Le décompte du brouillon ne correspond pas à ses lignes. Recrée-le depuis le document source.')
   const { totalHt, totalTva, totalTtc, vatByRate } = totals
   const totalInternalHt = items.reduce((acc, i) => acc + getInternalCostTotal(i), 0)
   const margeHt = totalHt - totalInternalHt

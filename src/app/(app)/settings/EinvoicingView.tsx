@@ -52,7 +52,7 @@ export default function EinvoicingView({ q }: { q: SettingsState }) {
     <div className={local.detail}>
       <div className={local.sections}>
         <p className={styles.hint} style={{ margin: '0 16px' }}>
-          Cette option reste votre choix dans Atelier : activez-la ici lorsque vous souhaitez transmettre et recevoir vos factures électroniques.
+          Cette option reste ton choix dans Atelier : active-la ici quand tu souhaites transmettre et recevoir tes factures électroniques.
         </p>
 
         {config.environment === 'sandbox' && (
@@ -62,7 +62,7 @@ export default function EinvoicingView({ q }: { q: SettingsState }) {
         )}
         {q.oauthResult === 'success' && <p className={screen.ok} role="status">Connexion Super PDP réussie.</p>}
         {q.oauthResult === 'error' && (
-          <p className={screen.error} role="alert">La connexion a échoué{q.oauthDetail ? ` (${q.oauthDetail})` : ''}. Réessayez, ou contactez le support si le problème persiste.</p>
+          <p className={screen.error} role="alert">La connexion a échoué{q.oauthDetail ? ` (${q.oauthDetail})` : ''}. Réessaie, ou contacte le support si le problème persiste.</p>
         )}
 
         <ListGroup title="Super PDP" description={!canConfigure ? 'Seul un titulaire des droits de configuration peut activer la facturation électronique.' : undefined}>
@@ -72,17 +72,17 @@ export default function EinvoicingView({ q }: { q: SettingsState }) {
             trailing={<StatusPill status={oauthPill(config.oauth_status)}>{OAUTH_STATUS_LABELS[config.oauth_status]}</StatusPill>}
           />
           {canConfigure && !connected && (
-            <ListRow title={pending ? 'Ouverture…' : activateLabel(config.environment)} className={styles.accentRow} disabled={pending} onClick={activate} />
+            <ListRow title={pending ? 'Ouverture en cours' : activateLabel(config.environment)} className={styles.accentRow} disabled={pending} onClick={activate} />
           )}
         </ListGroup>
         {canConfigure && !connected && config.onboarding_intent === 'activate' && (
-          <p className={styles.hint} style={{ margin: '0 16px' }}>Lors de votre inscription, vous aviez indiqué vouloir activer la facturation électronique dès que possible : c’est le moment.</p>
+          <p className={styles.hint} style={{ margin: '0 16px' }}>Lors de ton inscription, tu avais indiqué vouloir activer la facturation électronique dès que possible : c’est le moment.</p>
         )}
         {error && <p className={screen.error} role="alert">{error}</p>}
 
         {canConfigure && connected && (
           <>
-            <ListGroup description="Obligatoire par la loi depuis le 1er septembre 2026, sans dérogation possible. Vous restez libre de désactiver ce réglage, mais cela ne vous dispense pas de l’obligation légale.">
+            <ListGroup description="Obligatoire par la loi depuis le 1er septembre 2026, sans dérogation possible. Tu restes libre de désactiver ce réglage, mais cela ne te dispense pas de l’obligation légale.">
               <ListRow
                 title="Recevoir mes factures fournisseurs"
                 description={config.reception_enabled ? 'Activé' : 'Désactivé'}
@@ -90,7 +90,7 @@ export default function EinvoicingView({ q }: { q: SettingsState }) {
               />
             </ListGroup>
             {receptionError && <p className={screen.error} role="alert">{receptionError}</p>}
-            <ListGroup description="Facultatif jusqu’au 1er septembre 2027. Activez-la dès maintenant si vous souhaitez être prêt en avance.">
+            <ListGroup description="Facultatif jusqu’au 1er septembre 2027. Active-la dès maintenant si tu souhaites être prêt en avance.">
               <ListRow
                 title="Transmettre mes factures émises"
                 description={config.emission_enabled ? 'Activé' : 'Désactivé'}
@@ -106,7 +106,7 @@ export default function EinvoicingView({ q }: { q: SettingsState }) {
         open={warn}
         onOpenChange={setWarn}
         title="Désactiver la réception des factures ?"
-        description="La réception de factures électroniques est une obligation légale depuis le 1er septembre 2026, pour toutes les entreprises, sans dérogation possible. La désactiver dans Atelier ne vous en dispense pas : en cas de manquement constaté, vous vous exposez à une mise en demeure puis à une amende de 500 €. Vous restez libre de ce choix, mais nous devons vous en informer avant de continuer."
+        description="La réception de factures électroniques est une obligation légale depuis le 1er septembre 2026, pour toutes les entreprises, sans dérogation possible. La désactiver dans Atelier ne t’en dispense pas : en cas de manquement constaté, tu t’exposes à une mise en demeure puis à une amende de 500 €. Tu restes libre de ce choix, mais nous devons t’en informer avant de continuer."
         confirmLabel="Désactiver quand même"
         onConfirm={() => { setWarn(false); applyReception(false) }}
       />

@@ -135,7 +135,7 @@ export async function sendEmail({
 
   if (!org || !fromAddress) {
     return {
-      error: "L'adresse email expéditeur n'est pas configurée. Rendez-vous dans Paramètres > Email.",
+      error: "L'adresse email expéditeur n'est pas configurée. Va dans Paramètres > Email.",
       delivery: 'not_sent',
     }
   }
@@ -166,7 +166,7 @@ export async function sendEmail({
   if (error) {
     console.error('[sendEmail] Resend error:', error.message)
     return {
-      error: "Impossible d'envoyer l'email. Vérifiez la configuration Resend.",
+      error: "Impossible d'envoyer l'email. Vérifie la configuration Resend.",
       delivery: classifyResendError(error),
     }
   }

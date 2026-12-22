@@ -69,8 +69,8 @@ export function RequestSheet({ request, patch, onClose }: { request: QuoteReques
               <ListRow title={`Télécharger ${attachmentLabel(request)}`} href={`/api/requests/${encodeURIComponent(request.id)}/attachment`} />
               {!converted && (
                 <ListRow
-                  title={`Générer un devis avec ${AI_NAME}`}
-                  description={a.isAnalyzingAI ? 'Analyse du document…' : 'Lit le document et prépare les lignes'}
+                  title={`Préparer le devis avec ${AI_NAME}`}
+                  description={a.isAnalyzingAI ? 'Lecture du document' : 'Lit le document et prépare les lignes'}
                   disabled={a.isAnalyzingAI}
                   onClick={() => void a.handleAnalyzeWithAI()}
                 />

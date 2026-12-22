@@ -55,7 +55,7 @@ function ItemSheet({ q, index, onClose }: { q: AtelierIA; index: number; onClose
           </ListGroup>
 
           <Field type="textarea" label="Formule" rows={2} placeholder="Ex: (L * H - O) * N * (1 + waste)" value={item.formula} onChange={e => update({ formula: e.target.value })} />
-          <Field type="textarea" label="Hypothèses" rows={3} placeholder="Hypothèses utilisées…" value={(item.assumptions ?? []).join('\n')}
+          <Field type="textarea" label="Hypothèses" rows={3} placeholder="Hypothèses utilisées" value={(item.assumptions ?? []).join('\n')}
             onChange={e => update({ assumptions: e.target.value.split('\n').map(v => v.trim()).filter(Boolean) })} />
 
           <ListGroup>
@@ -173,7 +173,7 @@ export function MeasurementReview({ q }: { q: AtelierIA }) {
         </div>
       </div>
 
-      <ListGroup title="Lignes du métré" description="Touchez une ligne pour modifier ses cotes, sa formule et son état.">
+      <ListGroup title="Lignes du métré" description="Touche une ligne pour modifier ses cotes, sa formule et son état.">
         {q.filteredMeasurementItems.length === 0 && <li><p className={styles.notice}>Aucune ligne pour ce filtre.</p></li>}
         {q.filteredMeasurementItems.map(item => {
           const index = m.items.findIndex(candidate => candidate.id === item.id)
@@ -208,12 +208,12 @@ export function MeasurementReview({ q }: { q: AtelierIA }) {
       {q.blockingMeasurementIssues && (
         <p className={`${styles.hint} ${styles.warn}`} role="status" style={{ marginTop: 0 }}>
           {q.measurementSettingsDirty
-            ? 'Les paramètres ont changé : touchez « Recalculer tout » avant le passage au devis.'
-            : 'Confirmez la calibration et validez ou excluez chaque ligne critique avant le passage au devis.'}
+            ? 'Les paramètres ont changé : touche « Recalculer tout » avant le passage au devis.'
+            : 'Confirme la calibration et valide ou exclus chaque ligne critique avant le passage au devis.'}
         </p>
       )}
       <Button size="lg" loading={q.isCreating} disabled={q.blockingMeasurementIssues || m.items.every(item => item.validationStatus === 'excluded')} onClick={() => void q.handleCreateMeasurementInEditor()}>
-        Générer le devis depuis ce métré
+        Préparer le devis
       </Button>
       <p className={styles.hint} style={{ textAlign: 'center', marginTop: -8 }}>Le devis sera créé avec les quantités validées. Les prix resteront à renseigner dans l’éditeur.</p>
 

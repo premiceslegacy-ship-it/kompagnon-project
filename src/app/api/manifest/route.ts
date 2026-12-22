@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const manifest = {
     name: brand.name,
     short_name: brand.name,
-    description: 'Gérez vos chantiers, vos finances et vos clients.',
+    description: 'Gère tes chantiers, tes finances et tes clients.',
     start_url: '/',
     display: 'standalone',
     background_color: '#0a0a0a',

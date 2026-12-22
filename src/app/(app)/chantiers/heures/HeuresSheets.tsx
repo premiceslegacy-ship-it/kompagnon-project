@@ -63,7 +63,7 @@ export function PersonSheet({ person, canManage, onClose }: { person: PersonGrou
   return (
     <>
       <Sheet open onOpenChange={o => { if (!o && !editing) onClose() }} title={person.name} description={`${fmtHours(person.hours)} sur ${person.entries.length} pointage${person.entries.length > 1 ? 's' : ''}`} cancelLabel="Fermer">
-        <ListGroup description={canManage ? 'Touchez un pointage pour le corriger.' : undefined}>
+        <ListGroup description={canManage ? 'Touche un pointage pour le corriger.' : undefined}>
           {sorted.map(p => {
             const props = {
               title: `${new Date(`${p.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} - ${p.chantier_title}`,
@@ -102,15 +102,15 @@ export function ManualSheet({ members, chantiers, onClose }: { members: Individu
   }
 
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Pointer pour un membre" description="Choisissez l’intervenant, son chantier, la date et les heures travaillées. Le pointage apparaîtra dans le suivi du chantier." confirmLabel="Enregistrer" confirmLoading={saving} confirmDisabled={!member || !chantier || isNaN(h) || h <= 0} onConfirm={submit}>
+    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Pointer pour un membre" description="Choisis l’intervenant, son chantier, la date et les heures travaillées. Le pointage apparaîtra dans le suivi du chantier." confirmLabel="Enregistrer" confirmLoading={saving} confirmDisabled={!member || !chantier || isNaN(h) || h <= 0} onConfirm={submit}>
       <div className={styles.stack}>
         <div className={styles.fields}>
           <Field type="select" label="Membre" value={member} onChange={e => setMember(e.target.value)}>
-            <option value="">Choisir…</option>
+            <option value="">Choisir</option>
             {members.map(m => <option key={m.id} value={m.id}>{memberName(m)}</option>)}
           </Field>
           <Field type="select" label="Chantier" value={chantier} onChange={e => setChantier(e.target.value)}>
-            <option value="">Choisir…</option>
+            <option value="">Choisir</option>
             {chantiers.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </Field>
           <DateRow label="Date" value={date} onChange={setDate} />
@@ -139,7 +139,7 @@ export function MissingSheet({ slots, individualMembers, onClose }: { slots: Mis
 
   async function confirmPointer(s: MissingPointageSlot) {
     const hours = Number(formHours.replace(',', '.'))
-    if (!formMemberId) { setError('Sélectionnez le membre à pointer.'); return }
+    if (!formMemberId) { setError('Sélectionne le membre à pointer.'); return }
     if (!Number.isFinite(hours) || hours <= 0 || hours > 24) { setError('Nombre d’heures invalide.'); return }
     setBusy(true)
     setError(null)
@@ -165,10 +165,10 @@ export function MissingSheet({ slots, individualMembers, onClose }: { slots: Mis
 
   return (
     <>
-      <Sheet open onOpenChange={o => { if (!o && !slot) onClose() }} title={`${visible.length} pointage${visible.length > 1 ? 's' : ''} à vérifier`} description="Ces créneaux planifiés sont passés sans aucune heure pointée. Contactez la personne, puis pointez les heures si c’est un oubli, ou déclarez une absence." cancelLabel="Fermer">
+      <Sheet open onOpenChange={o => { if (!o && !slot) onClose() }} title={`${visible.length} pointage${visible.length > 1 ? 's' : ''} à vérifier`} description="Ces créneaux planifiés sont passés sans aucune heure pointée. Contacte la personne, puis pointe les heures si c’est un oubli, ou déclare une absence." cancelLabel="Fermer">
         <ListGroup description={visible.length === 0 ? 'Tout est régularisé.' : undefined}>
           {visible.map(s => (
-            <ListRow key={s.id} title={slotWho(s)} description={`${fmtDateFr(s.planned_date)}${s.start_time ? ` - ${s.start_time.slice(0, 5)}${s.end_time ? ` – ${s.end_time.slice(0, 5)}` : ''}` : ''} - ${s.chantier_title}`} onClick={() => open(s)} />
+            <ListRow key={s.id} title={slotWho(s)} description={`${fmtDateFr(s.planned_date)}${s.start_time ? ` - ${s.start_time.slice(0, 5)}${s.end_time ? ` à ${s.end_time.slice(0, 5)}` : ''}` : ''} - ${s.chantier_title}`} onClick={() => open(s)} />
           ))}
         </ListGroup>
       </Sheet>
@@ -178,7 +178,7 @@ export function MissingSheet({ slots, individualMembers, onClose }: { slots: Mis
             <div className={styles.fields}>
               {!slot.member_id && (
                 <Field type="select" label="Membre" value={formMemberId} onChange={e => setFormMemberId(e.target.value)}>
-                  <option value="">Choisir…</option>
+                  <option value="">Choisir</option>
                   {individualMembers.map(m => <option key={m.id} value={m.id}>{memberName(m)}</option>)}
                 </Field>
               )}

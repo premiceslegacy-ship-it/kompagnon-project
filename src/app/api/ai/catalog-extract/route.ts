@@ -734,13 +734,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Quota mensuel d'extractions catalogue atteint." }, { status: 402 })
     }
     if (err instanceof AIModuleDisabledError) {
-      return NextResponse.json({ error: "Le module IA catalogue n'est pas activé pour votre organisation." }, { status: 403 })
+      return NextResponse.json({ error: "Le module IA catalogue n'est pas activé pour ton organisation." }, { status: 403 })
     }
     if (err instanceof AIRateLimitError) {
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[catalog-extract]', err)
     return NextResponse.json({ error: "Erreur lors de l'analyse IA." }, { status: 500 })

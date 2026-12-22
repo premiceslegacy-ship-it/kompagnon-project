@@ -140,7 +140,7 @@ export async function saveReceivedInvoiceAllocation(
 ): Promise<{ error: string | null }> {
   if (!UUID_SCHEMA.safeParse(invoiceId).success) return { error: 'Facture introuvable.' }
   const parsed = receivedInvoiceAllocationsSchema.safeParse(allocations)
-  if (!parsed.success) return { error: 'Vérifiez les lignes de ventilation et leurs montants.' }
+  if (!parsed.success) return { error: 'Vérifie les lignes de ventilation et leurs montants.' }
 
   const normalized: Array<{
     chantier_id: string
@@ -196,7 +196,7 @@ export async function uploadReceivedInvoiceSource(
 ): Promise<{ error: string | null }> {
   if (!UUID_SCHEMA.safeParse(invoiceId).success) return { error: 'Facture introuvable.' }
   const file = fileFromFormData(formData)
-  if (!file) return { error: 'Sélectionnez un seul fichier PDF.' }
+  if (!file) return { error: 'Sélectionne un seul fichier PDF.' }
   if (!await hasPdfSignature(file)) return { error: 'Le fichier doit être un PDF valide de 10 Mo maximum.' }
 
   const supabase = await createClient()
@@ -287,7 +287,7 @@ export async function createManualReceivedInvoice(formData: FormData): Promise<{
     || totalTvaCents === null || totalTvaCents < 0
     || totalHtCents + totalTvaCents > RECEIVED_INVOICE_MAX_HT_CENTS
     || !file || !await hasPdfSignature(file)) {
-    return { error: 'Renseignez une facture valide et joignez son PDF original (10 Mo maximum).' }
+    return { error: 'Renseigne une facture valide et joins son PDF original (10 Mo maximum).' }
   }
 
   const supabase = await createClient()

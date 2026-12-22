@@ -76,11 +76,11 @@ export default function AIReminderModal({ type, id, onSent, onClose }: Props) {
       confirmDisabled={!canSend}
     >
       <div className={styles.detail}>
-        {isGenerating && <p className={styles.hint} role="status" style={{ marginTop: 0 }}>L’assistante rédige la relance…</p>}
+        {isGenerating && <p className={styles.hint} role="status" style={{ marginTop: 0 }}>L’assistante rédige la relance</p>}
         {draftError && (
           <>
             <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{draftError}</p>
-            <p className={styles.hint}>Vous pouvez rédiger la relance manuellement ci-dessous.</p>
+            <p className={styles.hint}>Tu peux rédiger la relance manuellement ci-dessous.</p>
             <div className={styles.inline}>
               <Button variant="secondary" size="md" onClick={generate}>Réessayer</Button>
             </div>
@@ -90,7 +90,7 @@ export default function AIReminderModal({ type, id, onSent, onClose }: Props) {
           <>
             {!clientEmail && (
               <p className={styles.hint} style={{ marginTop: 0 }}>
-                Aucun email enregistré pour ce client : ajoutez-en un avant d’envoyer une relance.
+                Aucun email enregistré pour ce client : ajoute-en un avant d’envoyer une relance.
               </p>
             )}
             <div className={styles.fields}>

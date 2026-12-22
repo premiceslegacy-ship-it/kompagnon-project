@@ -324,7 +324,7 @@ function requiresMetalMaterialPrice(item: PriceKnowledgeItem): boolean {
 function clarificationFor(item: PriceKnowledgeItem, reason?: string): string {
   const title = (item.designation || item.description || 'ce matériau').trim()
   const specificReason = reason ? ` ${reason}` : ''
-  return `Prix matière à préciser pour « ${title} ».${specificReason} Indiquez le fournisseur, la nuance, l’épaisseur, le format, l’unité et/ou le prix d’achat afin de ne pas utiliser un prix estimé.`
+  return `Prix matière à préciser pour « ${title} ».${specificReason} Indique le fournisseur, la nuance, l’épaisseur, le format, l’unité et/ou le prix d’achat afin de ne pas utiliser un prix estimé.`
 }
 
 type ExplicitPriceEvidence = { amount: number; unit: string } | { unclear: true } | null
@@ -552,7 +552,7 @@ function priceRoundingWarning(original: number, rounded: number): string {
 
 function zeroRoundedPriceClarification(item: PriceKnowledgeItem, price: number, unit: string): string {
   const title = (item.designation || item.description || 'ce matériau').trim()
-  return `Le prix unitaire de « ${title} » (${price} € / ${unit}) s’arrondit à 0,00 € ; indiquez un prix non nul compatible avec cette unité.`
+  return `Le prix unitaire de « ${title} » (${price} € / ${unit}) s’arrondit à 0,00 € ; indique un prix non nul compatible avec cette unité.`
 }
 
 function applyKnownPrice(item: PriceKnowledgeItem, price: number, unit: string, source: 'catalog' | 'recent_quote' | 'client_input', warning: string): PriceKnowledgeItem | null {
@@ -582,7 +582,7 @@ export function applyManualPriceKnowledge<T extends PriceKnowledgeQuote>(
         if (item.quantity !== undefined) {
           const quantity = roundDocumentQuantity(item.quantity)
           if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 9_999_999.999) {
-            clarification ??= `La quantité de « ${item.designation || item.description} » ne peut pas être enregistrée avec cette unité. Choisissez une quantité positive à trois décimales maximum ou une autre unité.`
+            clarification ??= `La quantité de « ${item.designation || item.description} » ne peut pas être enregistrée avec cette unité. Choisis une quantité positive à trois décimales maximum ou une autre unité.`
             return item
           }
           if (quantity !== item.quantity) {
@@ -622,7 +622,7 @@ export function applyManualPriceKnowledge<T extends PriceKnowledgeQuote>(
             clarification ??= zeroRoundedPriceClarification(item, sourcePrice, item.unit)
             return item
           }
-          const documentWarning = 'Prix attribué au document par l’IA, sans vérification indépendante du montant, de l’unité ou du fournisseur ; confirmez-le avant validation.'
+          const documentWarning = 'Prix attribué au document par l’IA, sans vérification indépendante du montant, de l’unité ou du fournisseur ; confirme-le avant validation.'
           const roundingWarning = priceRoundingWarning(sourcePrice, roundedPrice)
           return {
             ...item,
@@ -633,7 +633,7 @@ export function applyManualPriceKnowledge<T extends PriceKnowledgeQuote>(
 
         const fromCatalog = catalogMatch(item, sources.catalogPrices)
         if (fromCatalog?.kind === 'ambiguous') {
-          clarification ??= clarificationFor(item, 'Aucune variante catalogue exacte n’est identifiée ou plusieurs variantes restent possibles ; précisez la variante.')
+          clarification ??= clarificationFor(item, 'Aucune variante catalogue exacte n’est identifiée ou plusieurs variantes restent possibles ; précise la variante.')
           return item
         }
         if (fromCatalog?.kind === 'match') {
@@ -693,7 +693,7 @@ export function applyManualPriceKnowledge<T extends PriceKnowledgeQuote>(
 
         if (requiresMetalMaterialPrice(item)) {
           const missing = !isStandaloneMetalMaterialLine(item)
-            ? 'Cette ligne combine matière métallique et travaux ; séparez le matériau de la pose ou indiquez un prix unitaire complet.'
+            ? 'Cette ligne combine matière métallique et travaux ; sépare le matériau de la pose ou indique un prix unitaire complet.'
             : detectedCodes.length === 0
               ? 'La matière métallique ou sa nuance n’est pas identifiée avec certitude.'
               : candidates.length > 0

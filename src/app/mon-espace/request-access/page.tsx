@@ -22,11 +22,11 @@ export default async function RequestAccessPage({
         renewed
           ? undefined
           : expired
-            ? 'Demandez-en un nouveau : saisissez votre email, vous le recevrez dans quelques instants.'
-            : 'Saisissez l’adresse email que votre entreprise vous a enregistrée. Vous recevrez un lien d’accès personnel valable 7 jours.'
+            ? 'Demande-en un nouveau : saisis ton email, tu le recevras dans quelques instants.'
+            : 'Saisis l’adresse email que ton entreprise t’a enregistrée. Tu recevras un lien d’accès personnel valable 7 jours.'
       }
     >
-      {renewed && <AuthNotice tone="success">Votre lien avait expiré : un nouveau vient de vous être envoyé par email. Vérifiez votre boîte de réception.</AuthNotice>}
+      {renewed && <AuthNotice tone="success">Ton lien avait expiré : un nouveau vient de t’être envoyé par email. Vérifie ta boîte de réception.</AuthNotice>}
       <RequestAccessForm />
     </ErrorPage>
   )

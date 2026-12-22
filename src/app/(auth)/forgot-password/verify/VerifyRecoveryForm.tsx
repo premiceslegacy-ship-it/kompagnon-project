@@ -21,10 +21,10 @@ export default function VerifyRecoveryForm({ email }: { email: string }) {
   return (
     <AuthLayout
       backHref="/forgot-password"
-      title="Saisissez le code"
+      title="Saisis ton code"
       subtitle={
         <>
-          Nous venons d&apos;envoyer un code à
+          Il vient de partir à
           <br />
           <b>{email}</b>.
         </>

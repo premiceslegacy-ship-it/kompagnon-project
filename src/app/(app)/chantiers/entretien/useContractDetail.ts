@@ -60,7 +60,7 @@ export function useContractDetail({ contract: c, materials, laborRates, prestati
   function addBudgetDraft() {
     const amount = budgetDraftAmount(budgetDraft)
     if (!budgetDraft.label.trim() || amount <= 0) {
-      setBudgetError('Sélectionnez une ligne catalogue ou saisissez un libellé avec un coût positif.')
+      setBudgetError('Sélectionne une ligne catalogue ou saisis un libellé avec un coût positif.')
       return
     }
     setBudgetForm(f => ({
@@ -130,7 +130,7 @@ export function useInterventionReport(iv: MaintenanceIntervention, contract: Mai
     }
     if (!contract.site_contact_email?.trim() && !contract.client) {
       setSendStatus('error')
-      setSendError('Ajoutez un email de contact site ou liez un client au contrat.')
+      setSendError('Ajoute un email de contact site ou lie un client au contrat.')
       return
     }
     setSendingReport(true)
@@ -165,7 +165,7 @@ export function useInterventionReport(iv: MaintenanceIntervention, contract: Mai
     setPhotoUploading(false)
     e.target.value = ''
     if (error || !photo) {
-      setPhotoError(error ?? "La photo n'a pas pu être ajoutée.")
+      setPhotoError(error ?? 'La photo n’a pas été ajoutée. Réessaie.')
       return
     }
     setPhotos(prev => [...prev, photo])

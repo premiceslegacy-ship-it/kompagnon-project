@@ -36,7 +36,7 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Bonjour, je suis ${AI_NAME}. Je peux faire le point sur les tâches, les heures enregistrées, la rentabilité ou le budget de ${chantierTitle}. Par où souhaitez-vous commencer ?`,
+      content: `Bonjour, je suis ${AI_NAME}. Je peux faire le point sur les tâches, les heures enregistrées, la rentabilité ou le budget de ${chantierTitle}. Par où veux-tu commencer ?`,
     },
   ])
   const [input, setInput] = useState('')
@@ -137,11 +137,11 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
         const message = code === 'permission_denied' || isOrganizationMissing
           ? 'L’assistant chantier n’est pas disponible pour ce compte.'
           : res.status === 401
-            ? 'Votre session a expiré. Rechargez la page pour vous reconnecter.'
+            ? 'Ta session a expiré. Recharge la page pour te reconnecter.'
             : isQuotaError
               ? data.error
               : res.status === 402
-                ? 'Sarah est indisponible pour le moment. Vérifiez l’offre ou le crédit de l’entreprise.'
+                ? 'Sarah est indisponible pour le moment. Vérifie l’offre ou le crédit de l’entreprise.'
                 : res.status === 429
                   ? 'Trop de demandes pour le moment.'
                   : res.status >= 500 || res.ok
@@ -222,9 +222,9 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
               <p>{error}</p>
               {uncertainSubmission && (
                 <>
-                  <p>Le chantier a peut-être déjà été modifié. Vérifiez les tâches, les notes, les pointages et le planning avant toute nouvelle demande.</p>
+                  <p>Le chantier a peut-être déjà été modifié. Vérifie les tâches, les notes, les pointages et le planning avant toute nouvelle demande.</p>
                   {resendAuthorizedAfterCheck
-                    ? <p>Vérification confirmée. L’envoi reste à votre initiative.</p>
+                    ? <p>Vérification confirmée. L’envoi reste à ton initiative.</p>
                     : (
                       <button
                         type="button"
@@ -259,12 +259,12 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
           </div>
         )}
 
-        <label className={styles.composerLabel} htmlFor="chantier-assistant-message">Votre demande</label>
+        <label className={styles.composerLabel} htmlFor="chantier-assistant-message">Ta demande</label>
         <p className={styles.composerHelp} id="chantier-assistant-help">
           {uncertainSubmission
             ? resendAuthorizedAfterCheck
-              ? 'Vérification confirmée. Vous pouvez envoyer une nouvelle demande si nécessaire.'
-              : 'Vérifiez les modifications du chantier avant toute nouvelle demande.'
+              ? 'Vérification confirmée. Tu peux envoyer une nouvelle demande si nécessaire.'
+              : 'Vérifie les modifications du chantier avant toute nouvelle demande.'
             : 'Questions sur les tâches, les heures, la rentabilité ou le budget du chantier.'}
         </p>
         <div className={styles.composer} data-state={loading ? 'sending' : uncertainSubmission ? 'uncertain' : error ? 'error' : 'ready'}>
@@ -285,7 +285,7 @@ export default function ChantierAIAssistant({ chantierId, chantierTitle, onClose
         </div>
         <p className={styles.fine}>
           {uncertainSubmission && !resendAuthorizedAfterCheck
-            ? 'Vérifiez le résultat avant de renvoyer.'
+            ? 'Vérifie le résultat avant de renvoyer.'
             : 'Entrée pour envoyer - Maj + Entrée pour un saut de ligne'}
         </p>
       </div>

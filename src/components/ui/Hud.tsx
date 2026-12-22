@@ -183,7 +183,7 @@ export function Hud(props: HudProps) {
           onClick={props.onRetry}
           aria-describedby={announcementId}
           loading={props.retrying}
-          loadingText="Nouvel essai…"
+          loadingText="Nouvel essai en cours"
         >
           Réessayer
         </Button>

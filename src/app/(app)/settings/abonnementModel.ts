@@ -19,12 +19,12 @@ export type TierInfo = {
 // Starter n'est plus une offre commerciale (seules setup_only / pro / expert existent).
 export const TIER_INFO: TierInfo[] = [
   {
-    tier: 'pro', label: 'Pro', price: '69', description: 'Sarah, votre secrétaire métier disponible 24h/24.',
-    stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_PRO', highlight: 'Le plus choisi',
+    tier: 'pro', label: 'Pro', price: '69', description: 'Sarah, ta secrétaire métier disponible 24h/24.',
+    stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_PRO', highlight: 'Conseillé',
     features: [
       'Tous les outils de gestion, sans limites',
       'Sarah, secrétaire métier IA (120 appels/mois)',
-      'Sarah vocale ElevenLabs (60 min/mois)',
+      'Sarah vocale (60 min/mois)',
       'Planning IA illimité',
       'Catalogue IA, import documents illimité',
     ],
@@ -39,16 +39,16 @@ export const TIER_INFO: TierInfo[] = [
 export const CURRENT_TIER_BENEFITS: Record<SubscriptionTier, string[]> = {
   setup_only: [],
   pro: [
-    'Sarah répond à vos questions métier à tout moment',
-    'Sarah vocale gère vos urgences les mains dans le cambouis',
+    'Sarah répond à tes questions métier à tout moment',
+    'Sarah vocale gère tes urgences les mains dans le cambouis',
     'Tous les outils du quotidien sans compteur qui stresse',
     '120 appels Sarah/mois, de quoi couvrir une semaine chargée chaque semaine',
   ],
   expert: [
     'Aucune limite sur Sarah, ni sur aucun autre outil IA',
     'Sarah vocale 300 min/mois, soit 10 minutes par jour ouvré',
-    'La totalité de la plateforme déverrouillée, sans compromis',
-    'Vous allez plus vite que vos concurrents, chaque jour',
+    'Tous les outils de la plateforme ouverts',
+    'Le support prioritaire quand ça coince',
   ],
 }
 

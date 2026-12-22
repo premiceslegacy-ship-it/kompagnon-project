@@ -540,7 +540,7 @@ async function executeTool(
 
   if (name === 'add_expense') {
     if (!permissions.canCreateExpenses) {
-      return 'Action non autorisée : vous n\'avez pas la permission d\'ajouter des dépenses sur ce chantier.'
+      return 'Action non autorisée : tu n’as pas la permission d\'ajouter des dépenses sur ce chantier.'
     }
     const result = await createChantierExpense({
       chantierId,
@@ -571,7 +571,7 @@ async function executeTool(
 
   if (name === 'add_planning_slot') {
     if (!permissions.canManagePlanning) {
-      return 'Action non autorisée : vous n\'avez pas la permission de créer des créneaux de planning.'
+      return 'Action non autorisée : tu n’as pas la permission de créer des créneaux de planning.'
     }
     const plannedDate = args.planned_date as string
     const label = args.label as string
@@ -584,7 +584,7 @@ async function executeTool(
       const found = resolveAssigneeByName(memberNameQuery, people, [...chantierEquipes, ...allEquipes])
       if (found.status === 'ambiguous') return found.message
       if (found.status === 'not_found') {
-        return `Je ne connais pas "${memberNameQuery}" dans vos membres ou équipes. S'agit-il d'un nouveau membre ? Si oui, dites-le moi et donnez-moi son prénom, son nom et éventuellement son taux horaire, je l'ajouterai avant de créer le créneau.`
+        return `Je ne connais pas "${memberNameQuery}" dans tes membres ou équipes. S'agit-il d'un nouveau membre ? Si oui, dis-le-moi et donne-moi son prénom, son nom et éventuellement son taux horaire, je l'ajouterai avant de créer le créneau.`
       }
       if (found.status === 'found') {
         memberId = found.memberId ?? null
@@ -610,7 +610,7 @@ async function executeTool(
 
   if (name === 'delete_planning_slot') {
     if (!permissions.canManagePlanning) {
-      return 'Action non autorisée : vous n\'avez pas la permission de supprimer des créneaux de planning.'
+      return 'Action non autorisée : tu n’as pas la permission de supprimer des créneaux de planning.'
     }
     const planningSlotId = args.planning_slot_id as string | undefined
     const planning = plannings.find(p => p.id === planningSlotId)
@@ -626,7 +626,7 @@ async function executeTool(
 
   if (name === 'add_member') {
     if (!permissions.canManagePlanning) {
-      return 'Action non autorisée : vous n\'avez pas la permission d\'ajouter des membres.'
+      return 'Action non autorisée : tu n’as pas la permission d\'ajouter des membres.'
     }
     const memberName = (args.name as string | undefined)?.trim()
     if (!memberName) return 'Le nom du membre est requis.'
@@ -641,7 +641,7 @@ async function executeTool(
     if (result.error) return `Erreur lors de l'ajout du membre : ${result.error}`
 
     const displayName = [(args.prenom as string | undefined)?.trim(), memberName].filter(Boolean).join(' ')
-    return `Membre "${displayName}" ajouté à l'organisation (ID : ${result.id}). Vous pouvez maintenant l'assigner à un créneau en utilisant son nom.`
+    return `Membre "${displayName}" ajouté à l'organisation (ID : ${result.id}). Tu peux maintenant l'assigner à un créneau en utilisant son nom.`
   }
 
   if (name === 'send_to_sarah') {
@@ -667,7 +667,7 @@ async function executeTool(
     const content = (args.content as string | undefined)?.trim()
     const scope = args.scope === 'chantier' ? 'chantier' : args.scope === 'entreprise' ? 'entreprise' : null
     if (!content || content.length < 10) return 'Contenu trop court pour être mémorisé.'
-    if (!scope) return 'Précisez si ce souvenir concerne ce chantier ou les chantiers en général.'
+    if (!scope) return 'Précise si ce souvenir concerne ce chantier ou les chantiers en général.'
 
     const orgId = await getCurrentOrganizationId()
     if (!orgId) return 'Impossible de sauvegarder ce souvenir pour le moment.'
@@ -955,9 +955,9 @@ ${canViewExpenses ? '' : '- Tu n\'as pas acces aux donnees financieres (couts, m
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[chantier-assistant]', err)
-    return NextResponse.json({ error: 'Erreur IA, veuillez réessayer.' }, { status: 500 })
+    return NextResponse.json({ error: 'Erreur IA, réessaie.' }, { status: 500 })
   }
 }

@@ -87,6 +87,7 @@
   z-index: 1;
   border-radius: 24px;
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   display: flex;
   align-items: flex-end;
   gap: 8px;

@@ -20,7 +20,7 @@ import type { SituationsSummary } from '@/lib/data/queries/invoices'
 import { todayParis } from '@/lib/utils'
 import { roundMoney } from '@/lib/utils/money'
 import { getClientDisplayName } from '@/lib/client'
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, Check } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Hud } from '@/components/ui/Hud'
@@ -29,6 +29,7 @@ import { Menu } from '@/components/ui/Menu'
 import { SearchField } from '@/components/ui/SearchField'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { SplitBar } from '@/components/ui/SplitBar'
+import { ProgressRing } from '@/components/ui/ProgressRing'
 import { Sheet } from '@/components/ui/Sheet'
 import { StatusPill, type StatusPillStatus } from '@/components/ui/StatusPill'
 import screen from '@/components/layout/Screen.module.css'
@@ -394,7 +395,7 @@ export default function FinancesClient({
     const scheduleItem = paymentModal.schedule.find(s => s.id === paymentScheduleItemId)
     const enteredAmount = Number(paymentAmount)
     const amount = roundMoney(enteredAmount)
-    if (!scheduleItem) { setPaymentError('Échéance introuvable.'); setPaymentLoading(false); return }
+    if (!scheduleItem) { setPaymentError('Échéance introuvable. Recharge la page.'); setPaymentLoading(false); return }
     if (!Number.isFinite(amount) || amount <= 0 || amount !== enteredAmount || amount > scheduleItem.remaining_amount) {
       setPaymentError('Le montant doit être positif, exprimé au centime et ne peut pas dépasser le reste dû de cette échéance.')
       setPaymentLoading(false)
@@ -435,13 +436,13 @@ export default function FinancesClient({
 
   const handleDuplicateQuote = async (id: string) => {
     const { quoteId, error } = await duplicateQuote(id)
-    if (error || !quoteId) return error || 'Duplication impossible.'
+    if (error || !quoteId) return error || 'La copie n’a pas été créée. Réessaie.'
     go(quoteEditorHref(quoteId))
   }
 
   const handleCreateChantierFromQuote = async (quoteId: string) => {
     const { chantierId, error } = await createChantierFromQuote(quoteId)
-    if (error || !chantierId) return error || 'Création du chantier impossible.'
+    if (error || !chantierId) return error || 'Le chantier n’a pas été créé. Réessaie.'
     go(`/chantiers/${chantierId}`)
   }
 
@@ -512,7 +513,7 @@ export default function FinancesClient({
     try {
       const res = await fetch(`/api/finances/monthly-report?month=${statsMonth}`)
       if (!res.ok) {
-        setNotice({ message: 'Rapport indisponible. Réessayez dans un instant.', error: true })
+        setNotice({ message: 'Rapport indisponible. Réessaie dans un instant.', error: true })
         return
       }
       const blob = await res.blob()
@@ -523,7 +524,7 @@ export default function FinancesClient({
       a.click()
       URL.revokeObjectURL(url)
     } catch {
-      setNotice({ message: 'Téléchargement interrompu. Vérifiez votre connexion.', error: true })
+      setNotice({ message: 'Téléchargement interrompu. Vérifie ta connexion.', error: true })
     } finally {
       setReportLoading(false)
     }
@@ -555,7 +556,7 @@ export default function FinancesClient({
       const res = await fetch(`/api/invoices/${inv.id}/schedule`)
       const data = await res.json()
       if (!res.ok) {
-        setNotice({ message: data.error ?? 'Impossible de charger les échéances.', error: true })
+        setNotice({ message: data.error ?? 'Les échéances ne se chargent pas. Réessaie.', error: true })
         return
       }
       const scheduleRows = (data.schedule ?? []) as NonNullable<typeof paymentModal>['schedule']
@@ -611,7 +612,7 @@ export default function FinancesClient({
       setSelected(null)
       if (message) setNotice({ message })
     } catch {
-      const warning = 'Enregistrement non confirmé. Actualisez avant de réessayer.'
+      const warning = 'Enregistrement non confirmé. Actualise avant de réessayer.'
       if (selected) setActionError(warning)
       else setNotice({ message: warning, error: true })
     } finally {
@@ -670,11 +671,11 @@ export default function FinancesClient({
   ]
 
   const listMenu = [
-    { label: isRefreshing ? 'Actualisation…' : 'Actualiser', onSelect: handleRefresh },
+    { label: isRefreshing ? 'Actualisation en cours' : 'Actualiser', onSelect: handleRefresh },
     { label: 'Importer des documents', onSelect: () => { setImportDefaultType(activeTab === 'invoices' ? 'invoices' : 'quotes'); setImportOpen(true) } },
     { label: 'Factures récurrentes', onSelect: () => router.push('/finances/recurring') },
     { label: 'Contrats', onSelect: () => router.push('/contracts') },
-    ...(activeTab === 'invoices' ? [{ label: reportLoading ? 'Génération du rapport…' : `Rapport ${fmtYM(statsMonth).toLocaleLowerCase('fr-FR')} (PDF)`, onSelect: handleDownloadMonthlyReport, disabled: reportLoading }] : []),
+    ...(activeTab === 'invoices' ? [{ label: reportLoading ? 'Préparation du rapport' : `Rapport ${fmtYM(statsMonth).toLocaleLowerCase('fr-FR')} (PDF)`, onSelect: handleDownloadMonthlyReport, disabled: reportLoading }] : []),
   ]
 
   const month = activeTab === 'quotes' ? quoteStatsMonth : statsMonth
@@ -703,7 +704,7 @@ export default function FinancesClient({
         {(isNavigating || isRefreshing || reportLoading || (savingAction && !selected)) && (
           <div className={styles.navigating} role="status">
             <span className={styles.spinner} aria-hidden="true" />
-            <span>{reportLoading ? 'Préparation du rapport…' : savingAction ? 'Enregistrement…' : 'Chargement…'}</span>
+            <span>{reportLoading ? 'Préparation du rapport' : savingAction ? 'Enregistrement en cours' : 'Chargement en cours'}</span>
           </div>
         )}
 
@@ -748,8 +749,8 @@ export default function FinancesClient({
         {activeTab === 'received' && (
           <p className={screen.note}>
             {canAllocateReceivedInvoices
-              ? 'Si le PDF original est disponible, comparez-le aux montants HT et à la TVA par chantier. Pour corriger, choisissez « Modifier la répartition ».'
-              : 'Ouvrez une facture pour consulter ses montants HT et sa TVA par chantier, ainsi que son PDF original s’il est disponible.'}
+              ? 'Si le PDF original est disponible, compare-le aux montants HT et à la TVA par chantier. Pour corriger, choisis « Modifier la répartition ».'
+              : 'Ouvre une facture pour consulter ses montants HT et sa TVA par chantier, ainsi que son PDF original s’il est disponible.'}
           </p>
         )}
         {splitSegments.some(seg => seg.value > 0) && <SplitBar className={styles.split} label={splitLabel} segments={splitSegments} />}
@@ -790,12 +791,12 @@ export default function FinancesClient({
           <div className={`${screen.empty} ${styles.emptyBlock}`}>
             <b>{filtersActive ? `Aucun ${noun} ne correspond` : activeTab === 'received' ? "Aucune facture reçue pour l'instant" : `Aucun${activeTab === 'invoices' ? 'e' : ''} ${noun} ce mois-ci`}</b>
             {filtersActive
-              ? 'Essayez un autre statut ou une autre recherche.'
+              ? 'Essaie un autre statut ou une autre recherche.'
               : activeTab === 'received'
                 ? canProcessReceivedInvoices
-                  ? 'Ajoutez une facture fournisseur avec son PDF original, puis répartissez son montant HT par chantier.'
-                  : 'Les factures reçues par votre plateforme de facturation électronique apparaîtront ici.'
-                : 'Changez de mois, ou créez un document.'}
+                  ? 'Ajoute une facture fournisseur avec son PDF original, puis répartis son montant HT par chantier.'
+                  : 'Les factures reçues par ta plateforme de facturation électronique apparaîtront ici.'
+                : 'Change de mois, ou crée un document.'}
             {filtersActive ? (
               <div className={styles.emptyAction}>
                 <Button variant="secondary" size="md" onClick={() => { setStatusFilter('all'); setSearchTerm(''); setPage(1) }}>Effacer les filtres</Button>
@@ -890,7 +891,7 @@ export default function FinancesClient({
         description={selectedQuote ? clientOf(selectedQuote) : undefined}
       >
         {actionError && <p className={screen.error} role="alert">{actionError}</p>}
-        {savingAction && <p role="status">Enregistrement…</p>}
+        {savingAction && <p role="status">Enregistrement en cours</p>}
         {selectedQuote ? (() => {
           const q = selectedQuote
           const st = STATUS[q.status] ?? STATUS.draft
@@ -909,7 +910,7 @@ export default function FinancesClient({
           if (canCreateQuote && primary?.label !== 'Dupliquer') edit.push(<ListRow key="dup" title="Dupliquer" description="Nouveau brouillon avec les mêmes lignes" onClick={() => run(() => handleDuplicateQuote(q.id))} />)
           return (
             <div className={styles.detail} inert={savingAction} aria-busy={savingAction}>
-              <section className={`${screen.card} ${screen.hero}`}>
+              <section className={`at-feutre ${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Total TTC</span><StatusPill status={st.status}>{st.label}</StatusPill></div>
                 <div className={screen.big}>{q.total_ttc != null ? formatCurrency(q.total_ttc) : '/'}</div>
                 <div className={screen.sub}>{q.total_ht != null ? `${formatCurrency(q.total_ht)} HT` : ''}{q.title ? ` - ${q.title}` : ''}</div>
@@ -945,7 +946,7 @@ export default function FinancesClient({
         description={selectedInvoice ? clientOf(selectedInvoice) : undefined}
       >
         {actionError && <p className={screen.error} role="alert">{actionError}</p>}
-        {savingAction && <p role="status">Enregistrement…</p>}
+        {savingAction && <p role="status">Enregistrement en cours</p>}
         {selectedInvoice ? (() => {
           const inv = selectedInvoice
           const st = INVOICE_STATUS[inv.status] ?? INVOICE_STATUS.draft
@@ -966,9 +967,20 @@ export default function FinancesClient({
             : Math.max(0, (inv.total_ttc ?? 0) - (inv.total_paid ?? 0) - (inv.credited_ttc ?? 0))
           return (
             <div className={styles.detail} inert={savingAction} aria-busy={savingAction}>
-              <section className={`${screen.card} ${screen.hero}`}>
+              <section className={`at-feutre ${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Total TTC</span><StatusPill status={isOverdue ? 'danger' : st.status}>{isOverdue ? 'En retard' : st.label}</StatusPill></div>
-                <div className={screen.big}>{inv.total_ttc != null ? formatCurrency(inv.total_ttc) : '/'}</div>
+                <div className={screen.withRing}>
+                  <div className={screen.big}>{inv.total_ttc != null ? formatCurrency(inv.total_ttc) : '/'}</div>
+                  {inv.invoice_type !== 'avoir' && (inv.total_paid ?? 0) > 0 && (inv.total_ttc ?? 0) > 0 && (
+                    <ProgressRing
+                      value={Math.round(((inv.total_paid ?? 0) / (inv.total_ttc ?? 1)) * 100)}
+                      size={56} tone="success"
+                      label={`Encaissé : ${formatCurrency(inv.total_paid ?? 0)} sur ${formatCurrency(inv.total_ttc ?? 0)}`}
+                    >
+                      <Check size={20} aria-hidden="true" />
+                    </ProgressRing>
+                  )}
+                </div>
                 <div className={screen.sub}>
                   {inv.total_ht != null ? `${formatCurrency(inv.total_ht)} HT` : ''}
                   {inv.invoice_type !== 'avoir' && (inv.credited_ttc ?? 0) > 0
@@ -1016,7 +1028,7 @@ export default function FinancesClient({
           const st = RECEIVED_INVOICE_STATUS[ri.status] ?? RECEIVED_INVOICE_STATUS.received
           return (
             <div className={styles.detail}>
-              <section className={`${screen.card} ${screen.hero}`}>
+              <section className={`at-feutre ${screen.card} ${screen.hero}`}>
                 <div className={screen.label}><span>Montant TTC</span><StatusPill status={st.status}>{st.label}</StatusPill></div>
                 <div className={screen.big}>{formatCurrency(ri.total_ttc)}</div>
                 <div className={screen.sub}>{formatCurrency(ri.total_ht)} HT - TVA {formatCurrency(ri.total_tva)}</div>
@@ -1165,7 +1177,7 @@ export default function FinancesClient({
         title="Facture d'acompte"
         description={depositModal?.quoteTitle ?? undefined}
         onConfirm={handleGenerateDeposit}
-        confirmLabel="Générer"
+        confirmLabel="Créer l’acompte"
         confirmLoading={depositLoading}
       >
         {depositModal ? (
@@ -1210,8 +1222,8 @@ export default function FinancesClient({
       >
         {situationsPanel ? (
           <div className={styles.detail}>
-            {situationsSummaryLoading ? <p className={screen.sub} role="status">Chargement des situations…</p> : null}
-            {!situationsSummaryLoading && !situationsSummary ? <p className={screen.sub}>Impossible de charger les situations pour ce devis.</p> : null}
+            {situationsSummaryLoading ? <p className={screen.sub} role="status">Chargement des situations</p> : null}
+            {!situationsSummaryLoading && !situationsSummary ? <p className={screen.sub}>Les situations de ce devis ne se chargent pas. Réessaie.</p> : null}
             {!situationsSummaryLoading && situationsSummary && situationsPanel.chantierId ? (
               <SituationsSection
                 chantierId={situationsPanel.chantierId}

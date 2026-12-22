@@ -39,7 +39,7 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
       <Sheet open onOpenChange={open => { if (!open) c.handleClose() }} title="Emails envoyés" cancelLabel="Fermer">
         <div className={styles.total}>
           <b>{c.sent.count}</b>
-          <small>email{c.sent.count > 1 ? 's' : ''} envoyé{c.sent.count > 1 ? 's' : ''} avec succès</small>
+          <small>email{c.sent.count > 1 ? 's' : ''} envoyé{c.sent.count > 1 ? 's' : ''}</small>
           {c.sent.errors > 0 && <small className={styles.warn}>{c.sent.errors} échec{c.sent.errors > 1 ? 's' : ''}</small>}
         </div>
       </Sheet>
@@ -52,7 +52,7 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
         open
         onOpenChange={open => { if (!open) c.handleClose() }}
         title="Envoyer un email"
-        description="Chaque destinataire reçoit son propre email individuel."
+        description="Chaque destinataire reçoit son propre email."
         onConfirm={() => void c.handleSend()}
         confirmLabel={`Envoyer (${count})`}
         confirmLoading={c.sending}
@@ -61,7 +61,7 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
         <div className={styles.detail}>
           {!orgEmail && (
             <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>
-              Aucune adresse expéditeur configurée. Rendez-vous dans Réglages, Relances et emails, pour en configurer une.
+              Aucune adresse expéditeur configurée. Va dans Réglages, Relances et emails, pour en configurer une.
             </p>
           )}
 
@@ -104,18 +104,18 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
                   style={{ minHeight: 200 }}
                   value={c.body}
                   onChange={e => c.setBody(e.target.value)}
-                  placeholder={'Bonjour Jean,\n\nRédigez votre message ici...\n\nCordialement,'}
+                  placeholder={'Bonjour Jean,\n\nÉcris ton message ici.\n\nCordialement,'}
                 />
               </div>
               <p className={styles.hint} style={{ marginTop: 0 }}>
-                Si votre première ligne est une salutation (Bonjour, Salut, Madame, Monsieur...), elle sera remplacée automatiquement pour chaque destinataire par son prénom, le nom du contact référent, ou « l’équipe [Entreprise] » selon ce qui est renseigné sur sa fiche.
+                Si ta première ligne est une salutation (Bonjour, Salut, Madame, Monsieur...), elle sera remplacée automatiquement pour chaque destinataire par son prénom, le nom du contact référent, ou « l’équipe [Entreprise] » selon ce qui est renseigné sur sa fiche.
               </p>
               <ListGroup title="Signature">
                 {orgSignature
                   ? <li><p className={styles.requestText}>{orgSignature}</p></li>
                   : orgEmail
                     ? <ListRow title={orgName} description={orgEmail} />
-                    : <li><p className={styles.notice}>Aucune signature configurée. Rendez-vous dans Réglages, Relances et emails.</p></li>}
+                    : <li><p className={styles.notice}>Aucune signature configurée. Va dans Réglages, Relances et emails.</p></li>}
               </ListGroup>
               {c.sendError && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{c.sendError}</p>}
             </>
@@ -124,7 +124,7 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
           {c.tab === 'sarah' && hasAI && (
             <>
               <p className={styles.hint} style={{ marginTop: 0 }}>
-                Sarah, secrétaire métier : donnez-lui le contexte. Elle génère un brouillon que vous pourrez relire et modifier librement avant l’envoi.
+                Donne le contexte à Sarah : elle rédige un brouillon, tu le relis avant l’envoi.
               </p>
               <SegmentedControl fullWidth label="Ton souhaité" value={c.sarahTone} options={TONE_OPTIONS} onChange={c.setSarahTone} />
               <Field
@@ -133,12 +133,12 @@ export default function EmailComposerModal({ isOpen, onClose, allClients, orgEma
                 rows={5}
                 controlClassName={styles.areaCompact}
                 hint="Facultatif"
-                placeholder="Ex : À partir du 1er juillet nous dépassons le seuil de franchise TVA. Les tarifs restent inchangés mais la TVA à 20 % s'appliquera désormais..."
+                placeholder="Ex : À partir du 1er juillet nous dépassons le seuil de franchise TVA. Les tarifs restent inchangés mais la TVA à 20 % s'appliquera désormais."
                 value={c.sarahContext}
                 onChange={e => c.setSarahContext(e.target.value)}
               />
               {c.aiError && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{c.aiError}</p>}
-              <Button size="lg" loading={c.aiLoading} loadingText="Sarah rédige…" onClick={() => void c.handleAskSarah()}>Générer le brouillon</Button>
+              <Button size="lg" loading={c.aiLoading} loadingText="Sarah rédige" onClick={() => void c.handleAskSarah()}>Rédiger le brouillon</Button>
             </>
           )}
         </div>

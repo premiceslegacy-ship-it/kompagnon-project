@@ -160,12 +160,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Module IA document désactivé pour cette organisation.' }, { status: 403 })
       }
       if (result.error === 'rate_limited') {
-        return NextResponse.json({ error: 'Trop de requêtes IA pour cette organisation. Réessayez plus tard.' }, { status: 429 })
+        return NextResponse.json({ error: 'Trop de requêtes IA pour cette organisation. Réessaie plus tard.' }, { status: 429 })
       }
       if (result.error === 'openrouter_credits') {
-        return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+        return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
       }
-      return NextResponse.json({ error: "Impossible d'analyser ce PDF. Vérifiez que le fichier est lisible." }, { status: 500 })
+      return NextResponse.json({ error: "Impossible d'analyser ce PDF. Vérifie que le fichier est lisible." }, { status: 500 })
     }
     return NextResponse.json({ rows: result.rows })
   } catch (err: any) {

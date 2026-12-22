@@ -33,7 +33,7 @@ export default function AppError({
       symbol="alert"
       code="Erreur technique"
       title="Un pépin technique"
-      description="Cette page a eu un contretemps. Vos données sont à l'abri : un nouvel essai règle l'affaire dans la plupart des cas."
+      description="Cette page a eu un contretemps. Tes données sont à l'abri : un nouvel essai règle l'affaire dans la plupart des cas."
       actions={
         <>
           <ErrorRetryButton onRetry={reset} />

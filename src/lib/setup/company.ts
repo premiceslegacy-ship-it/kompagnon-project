@@ -11,14 +11,14 @@ function readDocumentDetails(form: FormData) {
     const value = form.get(key)
     if (value === null) continue
     if (typeof value !== 'string' || value.trim().length > limit || value.includes('\0')) {
-      return { error: 'Vérifiez la longueur des informations de votre entreprise.' } as const
+      return { error: 'Vérifie la longueur des informations de ton entreprise.' } as const
     }
     fields[key] = value.trim()
   }
   const vat = fields.is_vat_subject
-  if (vat !== undefined && vat !== 'true' && vat !== 'false') return { error: 'Précisez si vous facturez la TVA.' } as const
+  if (vat !== undefined && vat !== 'true' && vat !== 'false') return { error: 'Précise si tu factures la TVA.' } as const
   if (fields.siret && !/^[\d\s]+$/.test(fields.siret)) return { error: 'Le SIRET doit contenir 14 chiffres.' } as const
-  if (fields.iban && !/^[a-zA-Z0-9\s]+$/.test(fields.iban)) return { error: 'Vérifiez l’IBAN sur votre RIB.' } as const
+  if (fields.iban && !/^[a-zA-Z0-9\s]+$/.test(fields.iban)) return { error: 'Vérifie l’IBAN sur ton RIB.' } as const
   const siret = normalizeSiret(fields.siret)
   const postal = normalizePostalCode(fields.postal_code)
   const email = normalizeEmail(fields.email)
@@ -38,15 +38,15 @@ function readDocumentDetails(form: FormData) {
 
 export async function readSetupCompany(form: FormData) {
   const name = form.get('name'), activity = form.get('activity'), logo = form.get('logo')
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) return { error: 'Saisissez le nom de votre entreprise (120 caractères maximum).' } as const
-  if (typeof activity !== 'string' || (activity && !getBusinessActivityById(activity))) return { error: 'Choisissez une activité dans la liste.' } as const
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 120) return { error: 'Saisis le nom de ton entreprise (120 caractères maximum).' } as const
+  if (typeof activity !== 'string' || (activity && !getBusinessActivityById(activity))) return { error: 'Choisis une activité dans la liste.' } as const
   const documents = readDocumentDetails(form)
   if (documents.error !== undefined) return { error: documents.error } as const
   let upload: { file: File; ext: 'png' | 'jpg' } | null = null
   if (logo !== null && (typeof logo === 'string' || logo.size || logo.name)) {
-    if (typeof logo === 'string' || !logo.size || logo.size > MAX_LOGO_BYTES) return { error: 'Choisissez une image PNG ou JPEG de 750 Ko maximum.' } as const
+    if (typeof logo === 'string' || !logo.size || logo.size > MAX_LOGO_BYTES) return { error: 'Choisis une image PNG ou JPEG de 750 Ko maximum.' } as const
     upload = await decodeSetupLogo(logo, MAX_LOGO_BYTES)
-    if (!upload) return { error: 'Choisissez un logo PNG ou JPEG lisible et de moins de 2 millions de pixels.' } as const
+    if (!upload) return { error: 'Choisis un logo PNG ou JPEG lisible et de moins de 2 millions de pixels.' } as const
   }
   const selected = activity ? resolveBusinessSelection({activityId:activity}) : null
   const activityConfig = selected ? {

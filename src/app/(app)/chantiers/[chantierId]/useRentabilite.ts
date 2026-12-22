@@ -61,7 +61,7 @@ export function useRentabilite({
       const { data, error } = await reloadChantierCosts(chantierId)
       if (request !== costsReadVersion.current) return false
       if (error || data === null) {
-        setActionError('Coûts non actualisés. Rechargez la fiche du chantier.')
+        setActionError('Coûts non actualisés. Recharge la fiche du chantier.')
         return false
       }
       setActionError(null)
@@ -69,7 +69,7 @@ export function useRentabilite({
       setProfitability(prev => recalc({ ...prev, periods: data.periods }, data.laborByMember))
       return true
     } catch {
-      if (request === costsReadVersion.current) setActionError('Coûts non actualisés. Rechargez la fiche du chantier.')
+      if (request === costsReadVersion.current) setActionError('Coûts non actualisés. Recharge la fiche du chantier.')
       return false
     }
   }, [chantierId])
@@ -118,8 +118,8 @@ export function useRentabilite({
         fd.append('file', file)
         const res = await fetch('/api/ai/scan-receipt', { method: 'POST', body: fd })
         if (!res.ok) {
-          const { error } = await res.json().catch(() => ({ error: 'Erreur réseau' }))
-          return { error: error ?? 'Erreur lors de l\'analyse.' }
+          const { error } = await res.json().catch(() => ({ error: 'Le ticket n’a pas été lu. Saisis le montant à la main.' }))
+          return { error: error ?? 'Le ticket n’a pas été lu. Saisis le montant à la main.' }
         }
         return res.json() as Promise<ScanReceiptResult>
       })(),
@@ -135,7 +135,7 @@ export function useRentabilite({
     if (ocrRes.amountSource === 'ttc_converted' && ocrRes.amountTtc != null && ocrRes.vatRate != null) {
       scanWarnings.push(`Montant TTC lu (${fmtMoney(ocrRes.amountTtc, 2)}) converti en HT avec TVA ${ocrRes.vatRate} %.`)
     }
-    if (ocrRes.amountSource === 'unknown') scanWarnings.push('Montant non détecté - renseignez le montant manuellement.')
+    if (ocrRes.amountSource === 'unknown') scanWarnings.push('Montant non détecté - renseigne le montant manuellement.')
     const override: Partial<ExpenseFormState> = {
       label: ocrRes.label || '',
       amountHt: ocrRes.amountHt != null ? String(ocrRes.amountHt) : '',
@@ -151,7 +151,7 @@ export function useRentabilite({
         : 'autre'
     }
     setExpenseSheet({ expense: null, override })
-    if (ocrRes.confidence === 'low') scanWarnings.push('Ticket peu lisible - vérifiez les valeurs avant d\'enregistrer.')
+    if (ocrRes.confidence === 'low') scanWarnings.push('Ticket peu lisible - vérifie les valeurs avant d\'enregistrer.')
     if (scanWarnings.length) setScanError(scanWarnings.join(' '))
   }
 
@@ -276,7 +276,7 @@ export function useRentabilite({
       setRateEntry(null)
       return true
     } catch {
-      setRateError('Impossible d’enregistrer le taux. Réessayez.')
+      setRateError('Impossible d’enregistrer le taux. Réessaie.')
       return false
     } finally {
       setRateSaving(false)

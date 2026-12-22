@@ -55,9 +55,9 @@ export default function SetupChecklist({ readiness }: { readiness: DashboardSetu
         <div className={styles.progress} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Mise en route">
           <i style={{ width: `${progress}%` }} />
         </div>
-        <h2 className={styles.setupTitle} id="today-setup">{readiness.documentDetailsReady ? 'Personnalisez votre espace' : 'Préparez vos premiers envois'}</h2>
-        {!readiness.documentDetailsReady && <p className={styles.sub}>Vous pouvez déjà préparer vos brouillons.</p>}
-        {failed && <p role="alert">Impossible de masquer ce rappel. Réessayez.</p>}
+        <h2 className={styles.setupTitle} id="today-setup">{readiness.documentDetailsReady ? 'Personnalise ton espace' : 'Prépare tes premiers envois'}</h2>
+        {!readiness.documentDetailsReady && <p className={styles.sub}>Tu peux déjà préparer tes brouillons.</p>}
+        {failed && <p role="alert">Impossible de masquer ce rappel. Réessaie.</p>}
         <ul className={styles.chips}>
           {steps.map(step => (
             <li key={step.label} data-done={step.done ? 'true' : 'false'}>
@@ -71,7 +71,7 @@ export default function SetupChecklist({ readiness }: { readiness: DashboardSetu
       <div className={styles.setupFoot}>
         <div className={styles.setupActions}>
           <Button size="md" loading={opening} onClick={() => startOpening(() => router.push('/settings?tab=' + tab))}>{label}</Button>
-          <button type="button" className={styles.link} onClick={dismiss} disabled={pending}>{pending ? 'Enregistrement…' : 'Plus tard'}</button>
+          <button type="button" className={styles.link} onClick={dismiss} disabled={pending}>{pending ? 'Enregistrement en cours' : 'Plus tard'}</button>
         </div>
       </div>
     </section>

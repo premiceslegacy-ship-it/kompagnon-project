@@ -63,7 +63,7 @@ function validateGridInput(params: {
   if (!params.label) return "Le libellé est requis."
   if (params.label.length > 120) return "Le libellé doit faire 120 caractères maximum."
   if (!isMetalCode(params.metalCode)) return "Le métal source est invalide."
-  if (params.sourceType !== 'manual') return 'Les cours automatiques sont désactivés. Renseignez un prix manuel.'
+  if (params.sourceType !== 'manual') return 'Les cours automatiques sont désactivés. Renseigne un prix manuel.'
   if (params.manualPriceEurKg === null || !Number.isFinite(params.manualPriceEurKg) || params.manualPriceEurKg <= 0) {
     return 'Le prix manuel doit être un nombre positif.'
   }

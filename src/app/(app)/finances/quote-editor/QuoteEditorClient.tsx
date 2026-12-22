@@ -89,7 +89,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
   const guideStep = !client ? 'client' : q.visibleItems.length === 0 ? 'work' : 'review'
   const reviewStepLabel = q.saveStatus === 'error'
     ? 'Reprendre la sauvegarde'
-    : q.quoteId ? 'Aperçu du PDF' : q.isPending ? 'Enregistrement…' : 'Après les travaux'
+    : q.quoteId ? 'Aperçu du PDF' : q.isPending ? 'Enregistrement en cours' : 'Après les travaux'
 
 
   const points: string[] = []
@@ -109,7 +109,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
     ...(q.quoteId && !q.variantGroupId ? [{ label: 'Créer une variante (option A/B)', onSelect: () => q.setVariantModalOpen(true) }] : []),
   ]
 
-  const saveText = q.saveStatus === 'saving' ? 'Sauvegarde…' : q.saveStatus === 'saved' ? 'Sauvegardé' : q.saveStatus === 'error' ? 'Échec de la sauvegarde' : ''
+  const saveText = q.saveStatus === 'saving' ? 'Sauvegarde en cours' : q.saveStatus === 'saved' ? 'Sauvegardé' : q.saveStatus === 'error' ? 'Échec de la sauvegarde' : ''
 
   const variantIndex = q.variants.findIndex(v => v.id === q.quoteId)
   const variantCurrent = q.variants[variantIndex]
@@ -149,7 +149,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
             />
           </div>
         </header>
-        <p className={styles.saveState} role="status" data-state={q.saveStatus}>{q.isPending && !saveText ? 'Enregistrement…' : saveText}</p>
+        <p className={styles.saveState} role="status" data-state={q.saveStatus}>{q.isPending && !saveText ? 'Enregistrement en cours' : saveText}</p>
         {showGuidance && (
           <nav className={styles.guide} aria-label="Étapes du devis">
             <ol className={styles.guideSteps}>
@@ -191,7 +191,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
         {q.recoveryWarning && <p className={screen.error} role="alert">{q.recoveryWarning}</p>}
         {q.saveStatus === 'error' && (
           <>
-            <p className={screen.error} role="alert">La sauvegarde a échoué. Vos modifications restent dans l’éditeur : réessayez avant de quitter.</p>
+            <p className={screen.error} role="alert">La sauvegarde a échoué. Tes modifications restent dans l’éditeur : réessaie avant de quitter.</p>
             <button
               type="button"
               className={styles.linkButton}
@@ -333,7 +333,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                     </span>
                   )}
                 >
-                  {sec.items.length === 0 && <li><p className={styles.notice}>Aucune ligne. Ajoutez une saisie libre ou choisissez dans le catalogue.</p></li>}
+                  {sec.items.length === 0 && <li><p className={styles.notice}>Aucune ligne. Ajoute une saisie libre ou choisis dans le catalogue.</p></li>}
                   {sec.items.map(item => {
                     const isEquipment = q.isEquipmentLine(item)
                     const meta = isEquipment ? q.parseEquipmentAmortization(item.description, item.unit_price) : null
@@ -341,7 +341,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                     const parts = [
                       `${item.quantity}${NB}${item.unit} × ${fmt(item.unit_price)}`,
                       item.price_pending ? 'prix à confirmer' : null,
-                      item.is_estimated ? 'estimé par l’IA' : null,
+                      item.is_estimated ? 'estimé par Sarah' : null,
                       getItemDimensionMode(item) !== 'none' ? 'dimensions' : null,
                     ].filter(Boolean)
                     return (
@@ -398,7 +398,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
             />
             <ListRow
               title="Aide ou subvention"
-              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : 'MaPrimeRénov’, CEE…'}
+              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : 'MaPrimeRénov’, CEE'}
               onClick={() => setPanel('aid')}
             />
             {titledSections.length > 1 && (
@@ -421,7 +421,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           <ListGroup>
             <ListRow
               title="Rentabilité"
-              description={q.hasInternalItems ? `Marge estimée ${Math.round(q.margePct)}${NB}%` : 'Renseignez des coûts internes pour voir votre marge'}
+              description={q.hasInternalItems ? `Marge estimée ${Math.round(q.margePct)}${NB}%` : 'Renseigne des coûts internes pour voir ta marge'}
               onClick={() => setPanel('rentab')}
             />
             {q.quoteId && <ListRow title="Demandes de prix fournisseur" onClick={() => setPanel('fourn')} />}
@@ -429,7 +429,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
             {q.orgForMentions && <ListRow title="Mentions légales du bâtiment" description="Vérifiées d'après le devis" onClick={() => setPanel('mentions')} />}
             <ListRow
               title="Aperçu du PDF"
-              description={q.quoteId ? undefined : 'Ajoutez une ligne pour générer l’aperçu'}
+              description={q.quoteId ? undefined : 'Ajoute une ligne pour générer l’aperçu'}
               disabled={!q.quoteId}
               onClick={() => void q.handlePreviewPdf()}
             />
@@ -442,7 +442,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           actionLabel="Envoyer le devis"
           onAction={() => void q.handleSend()}
           loading={q.isSending}
-          loadingText="Préparation…"
+          loadingText="Préparation en cours"
           disabled={q.isPending}
         />
       </div>
@@ -566,7 +566,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
       {q.sendModalOpen && (
         <AttachmentPickerModal
           title="Envoyer le devis"
-          description="Le devis et son lien de signature seront envoyés par email. Vous pouvez joindre des contrats si nécessaire."
+          description="Le devis et son lien de signature seront envoyés par email. Tu peux joindre des contrats si nécessaire."
           recipientEmail={q.getSelectedClientForSend()?.email ?? null}
           groups={q.sendModalGroups}
           loading={q.sendModalLoading}

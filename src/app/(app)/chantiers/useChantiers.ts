@@ -30,7 +30,7 @@ export function useChantiers({ initialChantiers, canCreate = false }: ChantiersP
   const openCreateChoice = useCallback(() => setCreateStep(current => current ?? 'choice'), [])
   useCreationIntent(canCreate, openCreateChoice)
   const [isNavigating, setIsNavigating] = useState(false)
-  const [navigationLabel, setNavigationLabel] = useState('Ouverture du chantier...')
+  const [navigationLabel, setNavigationLabel] = useState('Ouverture du chantier')
   const [page, setPage] = useState(1)
 
   const filtered = useMemo(() => filterChantiers(initialChantiers, search, filterStatus), [initialChantiers, search, filterStatus])

@@ -146,7 +146,7 @@ export default function SaveToCatalogModal({
           base_height_m: source.height_m ?? null,
           category: category.trim() || null,
         })
-        if (res.error || !res.material) { setError(res.error ?? 'Erreur'); return }
+        if (res.error || !res.material) { setError(res.error ?? 'Rien n’a été ajouté au catalogue. Réessaie.'); return }
         onSaved({ kind: 'material', id: res.material.id })
       } else {
         // labor ou equipment
@@ -164,7 +164,7 @@ export default function SaveToCatalogModal({
           purchase_price: isEquipment ? purchaseVal : null,
           lifetime_uses: isEquipment ? usesVal : null,
         })
-        if (res.error || !res.laborRate) { setError(res.error ?? 'Erreur'); return }
+        if (res.error || !res.laborRate) { setError(res.error ?? 'Rien n’a été ajouté au catalogue. Réessaie.'); return }
         onSaved({ kind: 'labor', id: res.laborRate.id })
       }
     } finally {
@@ -184,7 +184,7 @@ export default function SaveToCatalogModal({
       open
       onOpenChange={open => { if (!open && !pending) onClose() }}
       title="Enregistrer dans le catalogue"
-      description={step === 2 && kind ? kindLabel : 'Quel type d’élément voulez-vous créer ?'}
+      description={step === 2 && kind ? kindLabel : 'Quel type d’élément veux-tu créer ?'}
       onCancel={step === 2 && !initialKind ? () => setStep(1) : undefined}
       cancelLabel={step === 2 && !initialKind ? 'Retour' : 'Annuler'}
       onConfirm={step === 2 ? handleSave : undefined}

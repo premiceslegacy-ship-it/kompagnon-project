@@ -25,7 +25,7 @@ const NB = ' '
 const STATUS: Record<ChantierJalon['status'], { label: string; pill: StatusPillStatus }> = {
   pending: { label: 'À venir', pill: 'neutral' },
   in_progress: { label: 'En cours', pill: 'wait' },
-  completed: { label: 'Complété', pill: 'success' },
+  completed: { label: 'Terminé', pill: 'success' },
   invoiced: { label: 'Facturé', pill: 'success' },
 }
 
@@ -57,7 +57,7 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
 
   async function save() {
     const value = parseFloat(pct)
-    if (isNaN(value) || value < 0 || value > 100) { setErr('Pourcentage invalide.'); return }
+    if (isNaN(value) || value < 0 || value > 100) { setErr('Saisis un pourcentage entre 1 et 100.'); return }
     setLoading(true)
     const { error } = await updateJalon(jalon.id, { title, acomptePct: value, description: desc || null })
     if (error) { setLoading(false); setErr(error); return }
@@ -142,16 +142,16 @@ function JalonSheet({ jalon, budgetHt, chantierId, allTaches, onUpdated, onDelet
           )}
 
           {jalon.status !== 'invoiced' && jalon.status !== 'completed' && (
-            <Field type="textarea" label="Rapport d’avancement" placeholder="Décrivez ce qui a été réalisé dans ce jalon…" hint="Requis pour valider le jalon." value={report} onChange={e => setReport(e.target.value)} />
+            <Field type="textarea" label="Rapport d’avancement" placeholder="Décris ce qui a été réalisé dans ce jalon" hint="Requis pour valider le jalon." value={report} onChange={e => setReport(e.target.value)} />
           )}
           {jalon.completion_report && jalon.status !== 'pending' && <p className={styles.requestText}>« {jalon.completion_report} »</p>}
 
           <ListGroup>
             {jalon.status !== 'invoiced' && jalon.status !== 'completed' && (
-              <ListRow title={action === 'complete' ? 'Validation…' : 'Marquer complété'} description="Enregistre le rapport et ouvre la facturation." onClick={complete} disabled={action !== 'none'} />
+              <ListRow title={action === 'complete' ? 'Validation en cours' : 'Marquer terminé'} description="Enregistre le rapport et ouvre la facturation." onClick={complete} disabled={action !== 'none'} />
             )}
             {jalon.status === 'completed' && !jalon.invoice_id && (
-              <ListRow title={action === 'invoice' ? 'Génération…' : 'Générer la facture'} onClick={invoice} disabled={action !== 'none'} />
+              <ListRow title={action === 'invoice' ? 'Préparation en cours' : 'Préparer la facture'} onClick={invoice} disabled={action !== 'none'} />
             )}
             {jalon.status === 'invoiced' && jalon.invoice_id && (
               <ListRow title="Voir la facture" href={`/finances/invoice-editor?${new URLSearchParams({ id: jalon.invoice_id, returnTo: `/chantiers/${chantierId}?tab=argent&view=facturation` })}`} />
@@ -207,13 +207,13 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
 
   async function handleAdd() {
     const pct = parseFloat(newPct)
-    if (!newTitle.trim()) { setAddErr('Titre requis.'); return }
-    if (isNaN(pct) || pct <= 0 || pct > 100) { setAddErr('Pourcentage invalide (1–100).'); return }
-    if (totalPct + pct > 100) { setAddErr(`Dépasse 100 % (il reste ${remainingPct.toFixed(0)} %).`); return }
+    if (!newTitle.trim()) { setAddErr('Donne un titre au jalon.'); return }
+    if (isNaN(pct) || pct <= 0 || pct > 100) { setAddErr('Saisis un pourcentage entre 1 et 100.'); return }
+    if (totalPct + pct > 100) { setAddErr(`Trop haut : il reste ${remainingPct.toFixed(0)} % à allouer.`); return }
     setAddLoading(true)
     const { jalonId, error } = await createJalon(chantierId, { title: newTitle.trim(), acomptePct: pct, description: newDesc.trim() || null })
     setAddLoading(false)
-    if (error || !jalonId) { setAddErr(error ?? 'Erreur'); return }
+    if (error || !jalonId) { setAddErr(error ?? 'Le jalon n’a pas été ajouté. Réessaie.'); return }
     setJalons(prev => [...prev, {
       id: jalonId, chantier_id: chantierId, position: prev.length, title: newTitle.trim(), acompte_pct: pct,
       description: newDesc.trim() || null, status: 'pending', completion_report: null, completed_at: null,
@@ -230,11 +230,11 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 402) { setAiCreditsError(true); return }
-        setAiErr(data.error ?? 'Erreur de l’assistante'); return
+        setAiErr(data.error ?? 'Les jalons n’ont pas été proposés. Réessaie.'); return
       }
       setAiSuggestions(data)
     } catch {
-      setAiErr('Impossible de contacter l’assistante.')
+      setAiErr('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setAiLoading(false)
     }
@@ -254,7 +254,7 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
 
   const first = jalons[0]
   const notice = totalPct > 100
-    ? 'La somme des acomptes dépasse 100 %. Ajustez les pourcentages.'
+    ? 'La somme des acomptes dépasse 100 %. Ajuste les pourcentages.'
     : first && first.acompte_pct < 30
       ? `Le premier jalon (${first.acompte_pct} %) est sous les 30 % habituellement demandés à la signature.`
       : null
@@ -279,7 +279,7 @@ export default function JalonsSection({ initialJalons, chantierId, budgetHt, tac
         <ListRow title="Ajouter un jalon" className={fiche.linkRow} onClick={() => setAdding(true)} />
         {canSuggestAi && jalons.length === 0 && (
           <ListRow
-            title={aiLoading ? 'Analyse en cours…' : `Proposer des jalons avec ${AI_NAME}`}
+            title={aiLoading ? 'Analyse en cours' : `Proposer des jalons avec ${AI_NAME}`}
             leading={<Sparkles size={18} aria-hidden="true" />}
             disabled={aiLoading}
             onClick={handleAiSuggest}

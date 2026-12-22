@@ -33,7 +33,7 @@ export function useModeleEditor({ editing, onSaved }: { editing: PrestationType 
 
   /** Enregistre l'en-tête puis les lignes ; renvoie vrai si tout est passé. */
   async function save(): Promise<boolean> {
-    if (!header.name.trim()) { setError('Le nom est requis.'); return false }
+    if (!header.name.trim()) { setError('Saisis un nom.'); return false }
     setSaving(true)
     setError(null)
     const payload = headerPayload(header)
@@ -44,7 +44,7 @@ export function useModeleEditor({ editing, onSaved }: { editing: PrestationType 
       prestationId = editing.id
     } else {
       const res = await createPrestationType(payload)
-      if (res.error || !res.id) { setSaving(false); setError(res.error ?? 'Erreur inconnue'); return false }
+      if (res.error || !res.id) { setSaving(false); setError(res.error ?? 'L’enregistrement n’a pas abouti. Réessaie.'); return false }
       prestationId = res.id
     }
     const res = await setPrestationTypeItems(prestationId, itemsPayload(sections))

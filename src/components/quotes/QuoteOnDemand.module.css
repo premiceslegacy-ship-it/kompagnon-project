@@ -1,0 +1,300 @@
+/* Scène du devis à la demande : feutre noir, champ en verre, feuille blanche à double cadre. */
+.stage {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto 32px;
+  padding: 28px 20px 16px;
+  border-radius: 32px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  color: var(--at-encre);
+  font: 600 var(--at-taille-titre-1)/var(--at-interligne-titre-1) var(--font-geist);
+  letter-spacing: var(--at-approche-titre-1);
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 8px 0 0;
+  color: var(--at-encre-2);
+  font: 400 15px/20px var(--font-inter);
+  text-wrap: balance;
+}
+
+.field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 8px;
+  border-radius: 24px;
+  text-align: left;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--at-encre);
+  font: 400 17px/22px var(--font-inter);
+}
+
+.input::placeholder {
+  color: var(--at-encre-3);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 2px;
+}
+
+.mic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--at-accent);
+  box-shadow: var(--at-relief-plein);
+  color: var(--at-sur-accent);
+  cursor: pointer;
+  transition: scale var(--at-duree-appui) var(--at-courbe-appui);
+}
+
+.mic:active { scale: 0.94; }
+.mic:disabled { opacity: 0.5; }
+
+/* Halo : bouge seulement pendant que le micro écoute. */
+.mic[data-recording] {
+  animation: listen 1.2s ease-out infinite;
+}
+
+@keyframes listen {
+  from { box-shadow: var(--at-relief-plein), 0 0 0 0 rgb(var(--at-accent-rgb) / 0.5); }
+  to { box-shadow: var(--at-relief-plein), 0 0 0 14px rgb(var(--at-accent-rgb) / 0); }
+}
+
+.quiet {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+  color: var(--at-encre-2);
+  font: 500 15px/20px var(--font-inter);
+  cursor: pointer;
+}
+
+.paper {
+  margin-top: 24px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: var(--at-document-fond);
+  box-shadow:
+    0 0 0 5px rgb(255 255 255 / 0.1),
+    0 0 0 5.5px rgb(255 255 255 / 0.22),
+    0 24px 48px -20px rgb(0 0 0 / 0.6);
+  color: var(--at-document-encre);
+  text-align: left;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--at-document-encre);
+  font: 700 13px/18px var(--font-geist);
+}
+
+.company {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind {
+  flex: none;
+  color: var(--at-document-encre-2);
+}
+
+.subject {
+  margin: 12px 0 4px;
+  font: 600 17px/22px var(--font-geist);
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 0.5px solid rgb(0 0 0 / 0.1);
+  font: 400 15px/20px var(--font-inter);
+}
+
+.line span { min-width: 0; overflow-wrap: anywhere; }
+
+.line small {
+  display: block;
+  color: var(--at-document-encre-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.line b {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  margin: 8px 0 0;
+  color: var(--at-document-encre-2);
+  font: 400 13px/18px var(--font-inter);
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 14px 0 0;
+  font: 600 15px/20px var(--font-inter);
+}
+
+.total b {
+  font: 700 28px/34px var(--font-geist);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.asked {
+  margin: 14px 0;
+  color: var(--at-document-encre-2);
+  font: 400 15px/20px var(--font-inter);
+}
+
+/* Attente réelle : des traits s'écrivent tant que la réponse n'est pas là. */
+.pen {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 6px;
+}
+
+.pen i {
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.1);
+  transform-origin: left;
+  animation: write 1.6s ease-in-out infinite;
+}
+
+.pen i:nth-child(1) { width: 88%; }
+.pen i:nth-child(2) { width: 64%; animation-delay: 0.2s; }
+.pen i:nth-child(3) { width: 76%; animation-delay: 0.4s; }
+.pen i:nth-child(4) { width: 40%; animation-delay: 0.6s; }
+
+@keyframes write {
+  0% { scale: 0 1; }
+  60%, 100% { scale: 1 1; }
+}
+
+.error {
+  margin: 12px 0 0;
+  color: var(--at-encre);
+  font: 500 15px/20px var(--font-inter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pen i,
+  .mic[data-recording] { animation: none; }
+  .mic[data-recording] { outline: 3px solid var(--at-encre); }
+}
+
+/* La bordure magique s'allume quand la demande est prête. */
+.stage :has(> button:disabled) {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.stage[hidden] {
+  display: none;
+}
+
+/* Entrée de tous les jours : une ligne, la bordure magique, le micro. */
+.entry {
+  max-width: 560px;
+  margin: 0 auto 24px;
+}
+
+.entry > * {
+  margin-top: 0;
+}
+
+.entry .entryButton {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: calc(var(--at-rayon-bouton-grand) + 1.5px);
+  background: var(--at-carte);
+  color: var(--at-encre);
+  text-align: left;
+  cursor: pointer;
+  transition: scale var(--at-duree-appui) var(--at-courbe-appui);
+}
+
+.entry .entryButton:active {
+  scale: 0.98;
+}
+
+.entryMic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--at-accent);
+  box-shadow: var(--at-relief-plein);
+  color: var(--at-sur-accent);
+}
+
+.entryText {
+  display: grid;
+  min-width: 0;
+}
+
+.entryText b {
+  font: 600 17px/22px var(--font-inter);
+}
+
+.entryText small {
+  color: var(--at-encre-2);
+  font: 400 13px/18px var(--font-inter);
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--at-encre-2);
+  font: 400 13px/18px var(--font-inter);
+  text-wrap: balance;
+}

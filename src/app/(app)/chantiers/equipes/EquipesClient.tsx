@@ -45,13 +45,13 @@ export default function EquipesClient(props: EquipesProps) {
             </div>
           )}
         </header>
-        {canManageTeam && <p className={screen.note} style={{ margin: '0 4px 8px' }}>Créez une équipe pour planifier plusieurs intervenants ensemble. Ajoutez un intervenant solo s’il travaille hors d’une équipe.</p>}
+        {canManageTeam && <p className={screen.note} style={{ margin: '0 4px 8px' }}>Crée une équipe pour planifier plusieurs intervenants ensemble. Ajoute un intervenant solo s’il travaille hors d’une équipe.</p>}
         {q.error && !q.membreModal && !q.equipeModal && <p className={screen.error} role="alert">{q.error}</p>}
 
         <div className={styles.stack}>
           {equipes.length === 0 && soloMembers.length === 0 && (
             canManageTeam
-              ? <EmptyState title="Aucune équipe pour le moment" description="Créez une équipe pour organiser votre personnel sur les chantiers." actionLabel="Nouvelle équipe" onAction={q.openCreateEquipe} />
+              ? <EmptyState title="Aucune équipe pour le moment" description="Crée une équipe pour organiser ton personnel sur les chantiers." actionLabel="Nouvelle équipe" onAction={q.openCreateEquipe} />
               : <EmptyState title="Aucune équipe pour le moment" description="Aucune équipe n’a encore été créée." />
           )}
 
@@ -75,7 +75,7 @@ export default function EquipesClient(props: EquipesProps) {
                 const props = { leading: <Avatar name={fullName(m)} />, title: fullName(m), description: `${m.role_label ?? 'Intervenant'}${rate(m.taux_horaire)}${m.profile_id ? '' : ' - externe'}` }
                 return canManageTeam ? <ListRow key={m.id} {...props} onClick={() => q.openEditMembre(m)} /> : <ListRow key={m.id} {...props} />
               })}
-              {equipe.membres.length === 0 && <ListRow title="Aucun membre" description="Ajoutez des intervenants à cette équipe." />}
+              {equipe.membres.length === 0 && <ListRow title="Aucun membre" description="Ajoute des intervenants à cette équipe." />}
               {canManageTeam && <ListRow title="Nouveau membre" className={fiche.linkRow} onClick={() => q.openNewInEquipe(equipe.id)} />}
               {canManageTeam && q.membresDispo(equipe.id).length > 0 && <ListRow title="Ajouter un intervenant existant" className={fiche.linkRow} onClick={() => { q.setShowAddExistant(equipe.id); q.setSelectedExistant('') }} />}
             </ListGroup>
@@ -92,7 +92,7 @@ export default function EquipesClient(props: EquipesProps) {
           )}
 
           {q.appMembersState.length > 0 && (
-            <ListGroup title={`Comptes de l’application - ${q.appMembersState.length}`} description={canEditRates ? 'Touchez un compte pour régler son taux horaire.' : undefined}>
+            <ListGroup title={`Comptes de l’application - ${q.appMembersState.length}`} description={canEditRates ? 'Touche un compte pour régler son taux horaire.' : undefined}>
               {q.appMembersState.map(m => {
                 const props = { leading: <Avatar name={m.full_name ?? m.email} />, title: m.full_name ?? m.email, description: `${m.job_title ?? m.role_name}${canEditRates ? ` - ${m.labor_cost_per_hour != null ? `${m.labor_cost_per_hour}${NB}€/h` : 'taux non défini'}` : ''}` }
                 return canEditRates ? <ListRow key={m.membership_id} {...props} onClick={() => q.startEditAppMember(m)} /> : <ListRow key={m.membership_id} {...props} />

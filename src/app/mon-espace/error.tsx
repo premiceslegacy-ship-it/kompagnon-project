@@ -32,7 +32,7 @@ export default function MemberSpaceError({
       symbol="wifi"
       code="Espace intervenant"
       title="Le réseau a lâché le chantier"
-      description="Les sous-sols et les grands hangars n'aiment pas le réseau. Vérifiez votre connexion, puis réessayez."
+      description="Les sous-sols et les grands hangars n'aiment pas le réseau. Vérifie ta connexion, puis réessaie."
       actions={
         <>
           <ErrorRetryButton onRetry={reset} />

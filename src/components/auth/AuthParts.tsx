@@ -116,7 +116,9 @@ export function AuthSubmit({
   pending?: boolean
 }) {
   const status = useFormStatus()
-  const loading = pending ?? status.pending
+  // Plusieurs boutons d'envoi dans un formulaire : seul celui touché tourne.
+  const sent = name ? status.data?.get(name) : null
+  const loading = pending ?? (status.pending && (sent == null || sent === value))
   return (
     <Button type={onClick ? 'button' : 'submit'} onClick={onClick} variant={variant} size="lg" className={styles.submit} loading={loading} loadingText={pendingLabel} aria-disabled={disabled ? true : undefined} name={name} value={value}>
       {children}

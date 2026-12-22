@@ -110,13 +110,13 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
             canManage && individualMembers.length > 0 && chantiers.length > 0
               ? <EmptyState
                   title="Aucun pointage sur cette période"
-                  description="Changez de période ou de filtre, ou pointez les heures d’un intervenant."
+                  description="Change de période ou de filtre, ou pointe les heures d’un intervenant."
                   actionLabel="Pointer pour un membre"
                   onAction={() => setSheet('manual')}
                 />
               : <EmptyState
                   title="Aucun pointage sur cette période"
-                  description="Changez de période ou de filtre pour afficher d’autres pointages."
+                  description="Change de période ou de filtre pour afficher d’autres pointages."
                 />
           ) : (
             <>

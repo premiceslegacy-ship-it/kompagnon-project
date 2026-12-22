@@ -1,8 +1,23 @@
 /* @atelier-migrated */
+
+/*
+ * Sarah. Une seule grille de 4 points : 4, 8, 12, 16, 20, 24.
+ * Marges d'écran 16 (20 au-delà de 520). Rayons concentriques : champ 22, puce 999, envoi 999.
+ * Matières : lavis Atelier sur la feuille, verre sur le champ, arête sur les bulles,
+ * relief plein sur l'envoi, bordure magique sur le seul bouton « Dicter un devis ».
+ */
+
+/* ─── Feuille ─────────────────────────────────────────────────────────────── */
+
 .sheet {
   height: min(92dvh, 760px);
-  background: var(--at-fond);
+  background: var(--at-lavis), var(--at-fond);
   color: var(--at-encre);
+}
+
+.sheet > header {
+  min-height: 56px;
+  padding-bottom: 4px;
 }
 
 .sheet :global([data-sheet-scrollable]) {
@@ -15,94 +30,47 @@
 }
 
 .appConversation {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--at-fond);
   color: var(--at-encre);
 }
 
-.appHeader {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 20px;
-  border-bottom: 1px solid var(--at-trait);
-  background: var(--at-carte);
-}
-
-.appHeaderCopy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-
-.appHeaderName {
-  margin: 0;
-  color: var(--at-encre);
-  font: 600 14px/20px var(--font-inter);
-}
-
-.appHeaderContext {
-  color: var(--at-encre-2);
-  font: 400 12px/18px var(--font-inter);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.iconButton {
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  color: var(--at-encre-2);
-}
-.voiceButton {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 90px;
-  min-height: 44px;
-  padding-inline: 8px;
-  color: var(--at-encre-2);
-  font: 500 12px/16px var(--font-inter);
-  white-space: nowrap;
-}
-
+/* ─── Fil de la conversation ──────────────────────────────────────────────── */
 
 .messages {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 20px;
+  padding: 8px 16px 16px;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
+.appConversation[data-empty] .messages {
+  justify-content: safe center;
+}
+
 .messageRow {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 8px;
   min-width: 0;
+  transform-origin: 0 100%;
+  animation: sarah-bubble-in 360ms var(--at-courbe-ressort-vif) both;
 }
 
 .userMessageRow {
   flex-direction: row-reverse;
+  transform-origin: 100% 100%;
 }
 
 .messageColumn {
@@ -110,6 +78,7 @@
   flex: 0 1 auto;
   flex-direction: column;
   align-items: flex-start;
+  gap: 4px;
   min-width: 0;
   max-width: min(82%, 520px);
 }
@@ -120,25 +89,25 @@
 
 .messageBubble {
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-carte);
-  background: var(--at-carte);
-  color: var(--at-encre);
+  padding: 10px 14px;
+  border-radius: 20px;
   overflow-wrap: anywhere;
-  font: 400 14px/21px var(--font-inter);
-}
-
-.userMessageBubble {
-  border-color: var(--at-accent);
-  border-bottom-right-radius: var(--at-rayon-controle-petit);
-  background: var(--at-accent);
-  color: var(--at-sur-accent);
+  font: 400 16px/22px var(--font-inter);
+  letter-spacing: -0.01em;
 }
 
 .sarahMessageBubble {
-  border-top-left-radius: var(--at-rayon-controle-petit);
-  white-space: pre-wrap;
+  border-bottom-left-radius: 6px;
+  background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
+  color: var(--at-encre);
+}
+
+.userMessageBubble {
+  border-bottom-right-radius: 6px;
+  background: var(--at-accent);
+  box-shadow: var(--at-relief-plein);
+  color: var(--at-sur-accent);
 }
 
 .messageText {
@@ -148,39 +117,255 @@
 }
 
 .messageTime {
-  margin: 4px 2px 0;
+  padding-inline: 4px;
   color: var(--at-encre-aide);
-  font: 400 11px/16px var(--font-inter);
+  font: 500 11px/14px var(--font-inter);
+  font-variant-numeric: tabular-nums;
 }
 
-.actionCard {
-  display: flex;
-  flex-direction: column;
+.deliveryStatus { color: var(--at-encre-aide); }
+.deliveryStatus::before { content: '·'; margin-inline: 4px; }
+.deliveryStatus[data-status='sending'] { color: var(--at-accent-texte); }
+.deliveryStatus[data-status='sent'] { color: var(--at-encre-aide); }
+.deliveryStatus[data-status='failed'],
+.deliveryStatus[data-status='uncertain'] { color: var(--at-danger-texte); }
+
+/* ─── Accueil : la scène ──────────────────────────────────────────────────── */
+
+.hero {
+  display: grid;
+  justify-items: center;
   gap: 12px;
+  padding: 24px 8px;
+  text-align: center;
+  animation: sarah-hero-in 640ms var(--at-courbe-ressort) both;
+}
+
+.hero > :first-child {
+  margin-bottom: 8px;
+}
+
+.heroTitle {
+  margin: 0;
+  color: var(--at-encre);
+  font: 600 26px/32px var(--font-geist), var(--font-inter), sans-serif;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.heroLead {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--at-encre-2);
+  font: 400 15px/20px var(--font-inter);
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+
+.heroBrief {
+  display: grid;
+  width: min(100%, 360px);
+  margin: 4px 0 0;
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
+  list-style: none;
+  text-align: left;
+}
+
+.heroBrief li {
+  color: var(--at-encre);
+  font: 500 15px/20px var(--font-inter);
+  letter-spacing: -0.01em;
+}
+
+.heroBriefRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 160ms ease, transform var(--at-duree-appui) linear;
+}
+
+.heroBriefRow svg {
+  flex: 0 0 auto;
+  color: var(--at-encre-3);
+  transition: transform 200ms var(--at-courbe-ressort), color 200ms ease;
+}
+
+@media (hover: hover) {
+  .heroBriefRow:hover:not(:disabled) svg {
+    color: var(--at-accent-texte);
+    transform: translateX(2px);
+  }
+}
+
+.heroBriefRow:active:not(:disabled) {
+  opacity: 0.6;
+}
+
+.heroBriefRow:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.heroBriefRow:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.heroBrief li + li {
+  box-shadow: 0 -0.5px 0 var(--at-trait);
+}
+
+.heroContext {
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: var(--at-rayon-pilule);
+  background: var(--at-verre-teinte);
+  box-shadow: var(--at-verre-arete);
+  color: var(--at-encre-2);
+  font: 500 12px/16px var(--font-inter);
+  overflow-wrap: anywhere;
+  -webkit-backdrop-filter: var(--at-verre-flou);
+  backdrop-filter: var(--at-verre-flou);
+}
+
+/* ─── Orbe de Sarah ───────────────────────────────────────────────────────── */
+
+@property --sarah-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.orb {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+}
+
+/* L'anneau Atelier, puis le halo : immobiles au repos, ils tournent quand Sarah travaille. */
+.orb::before,
+.orb::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: conic-gradient(from var(--sarah-angle), var(--at-aura-1), var(--at-aura-2), var(--at-aura-3), var(--at-aura-4), var(--at-aura-5), var(--at-aura-1));
+}
+
+.orb::before {
+  inset: -2px;
+  z-index: -1;
+}
+
+.orb::after {
+  inset: -18%;
+  z-index: -2;
+  opacity: 0.32;
+  filter: blur(14px);
+}
+
+.orb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--at-sarah-fond);
+  box-shadow: 0 0 0 2px var(--at-carte), inset 0 1px 0 var(--at-reflet);
+  object-fit: cover;
+}
+
+.orb[data-state='thinking']::before,
+.orb[data-state='thinking']::after {
+  animation: sarah-spin 2.4s linear infinite;
+}
+
+.orb[data-state='thinking']::after { opacity: 0.55; }
+
+.orb[data-state='listening']::before { animation: sarah-spin 5s linear infinite; }
+.orb[data-state='listening']::after { animation: sarah-breathe 1.8s ease-in-out infinite; }
+
+/* ─── Sarah réfléchit ─────────────────────────────────────────────────────── */
+
+.thinking {
+  display: grid;
+  gap: 8px;
+  min-width: min(240px, 66vw);
+  padding: 12px 14px 14px;
+  border-radius: 20px;
+  border-bottom-left-radius: 6px;
+  background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
+}
+
+.thinkingLabel {
+  font: 500 13px/18px var(--font-inter);
+  background: linear-gradient(90deg, var(--at-encre-2) 35%, var(--at-accent-texte) 50%, var(--at-encre-2) 65%) 120% 0 / 240% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sarah-shimmer 1.9s linear infinite;
+}
+
+.skel {
+  display: block;
+  height: 8px;
+  border-radius: var(--at-rayon-pilule);
+  background: linear-gradient(90deg, var(--at-remplissage) 30%, color-mix(in srgb, var(--at-accent) 30%, var(--at-remplissage)) 50%, var(--at-remplissage) 70%) 120% 0 / 240% 100% no-repeat;
+  animation: sarah-shimmer 1.6s linear infinite;
+}
+
+.word {
+  animation: sarah-word-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* ─── Proposition d'action ────────────────────────────────────────────────── */
+
+.actionCard {
+  display: grid;
+  gap: 8px;
   margin-top: 12px;
   padding: 12px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-carte);
+  border-radius: 16px;
   background: var(--at-fond);
+  box-shadow: inset 0 0 0 0.5px var(--at-trait);
 }
 
 .actionHeading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .actionLabel {
   color: var(--at-encre);
-  font: 600 13px/18px var(--font-inter);
+  font: 600 15px/20px var(--font-inter);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
 .actionDescription {
   margin: 0;
   color: var(--at-encre-2);
-  font: 400 13px/19px var(--font-inter);
+  font: 400 13px/18px var(--font-inter);
   overflow-wrap: anywhere;
 }
 
@@ -188,251 +373,473 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 4px;
 }
 
-.actionButton {
-  flex: 1 1 120px;
+.actionButtons .actionButton {
+  flex: 1 1 96px;
   min-width: 44px;
-  min-height: 44px;
-  white-space: nowrap;
+  height: 36px;
+  font-size: 15px;
+  line-height: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .actionStatus {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-top: 8px;
   color: var(--at-encre-2);
-  font: 500 12px/18px var(--font-inter);
+  font: 500 13px/18px var(--font-inter);
 }
 
-.typingDots {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-carte);
-  background: var(--at-carte);
+.actionStatus[data-status='success'] {
+  justify-self: start;
+  width: fit-content;
+  padding: 4px 10px 4px 8px;
+  border-radius: var(--at-rayon-pilule);
+  background: color-mix(in srgb, var(--at-hausse) 16%, transparent);
+  color: color-mix(in srgb, var(--at-hausse) var(--at-sens-texte), var(--at-encre));
+  font-weight: 600;
+  animation: sarah-rise 320ms var(--at-courbe-ressort-vif) both;
 }
 
-.typingDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--at-encre-3);
-  animation: typing-dot 1.2s ease-in-out infinite;
+.actionStatus[data-status='success'] svg {
+  animation: sarah-check-pop 420ms var(--at-courbe-coche) both;
 }
+
+.actionStatus[data-status='error'] {
+  color: var(--at-danger-texte);
+}
+
+/* ─── Erreur ──────────────────────────────────────────────────────────────── */
 
 .errorBanner {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0 20px;
+  display: grid;
+  gap: 12px;
   padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--at-baisse) 35%, var(--at-trait));
-  border-radius: var(--at-rayon-carte);
+  border-radius: 20px;
   background: color-mix(in srgb, var(--at-baisse) 7%, var(--at-carte));
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--at-baisse) 30%, transparent), var(--at-arete);
 }
 
 .errorTitle {
   margin: 0;
   color: var(--at-danger-texte);
-  font: 600 13px/18px var(--font-inter);
+  font: 600 15px/20px var(--font-inter);
 }
 
 .errorBody {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--at-encre-2);
-  font: 400 13px/19px var(--font-inter);
+  font: 400 13px/18px var(--font-inter);
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .errorLink {
   display: inline-flex;
-  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--at-rayon-controle-petit);
-  background: var(--at-remplissage);
-  color: var(--at-accent-texte);
-  font: 600 13px/18px var(--font-inter);
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.voiceHint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 16px 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-controle-petit);
-  background: var(--at-carte-2);
-  color: var(--at-encre-2);
-  font: 400 12px/18px var(--font-inter);
-}
-
-.voiceHintText {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-}
-
-.voiceHintTry {
-  flex: 0 0 auto;
-  min-width: 64px;
-  min-height: 44px;
-  white-space: nowrap;
-}
-
-.quickSuggestions {
-  display: flex;
-  flex: 0 0 auto;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 0 16px 10px;
-}
-
-
-.suggestionButton {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding-inline: 12px;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: var(--at-rayon-pilule);
+  background: var(--at-remplissage);
+  color: var(--at-accent-texte-fort);
+  font: 600 15px/20px var(--font-inter);
+  text-decoration: none;
   white-space: nowrap;
+}
+
+/* ─── Bas d'écran : propositions, champ, note ─────────────────────────────── */
+
+.dock {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+}
+
+.suggestions {
+  display: flex;
+  gap: 8px;
+  margin-inline: -16px;
+  padding: 4px 16px;
+  overflow-x: auto;
+  scroll-padding-inline: 16px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.suggestions::-webkit-scrollbar {
+  display: none;
+}
+
+.suggestion {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  align-content: start;
+  gap: 2px;
+  width: 176px;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--at-verre-teinte);
+  box-shadow: var(--at-verre-arete);
+  color: var(--at-encre);
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  -webkit-backdrop-filter: var(--at-verre-flou);
+  backdrop-filter: var(--at-verre-flou);
+  animation: sarah-rise 420ms var(--at-courbe-ressort) both;
+  transition: transform 160ms var(--at-courbe-ressort), box-shadow 160ms ease;
+}
+
+.suggestion:nth-child(2) { animation-delay: 50ms; }
+.suggestion:nth-child(3) { animation-delay: 100ms; }
+.suggestion:nth-child(4) { animation-delay: 150ms; }
+
+@media (hover: hover) {
+  .suggestion:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: var(--at-verre-arete), 0 10px 24px -14px rgb(var(--at-encre-rgb) / 0.35);
+  }
+}
+
+.suggestion:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.suggestion:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.suggestion:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+/* Bordure magique : un seul élément par écran, le raccourci vers le premier « waouh ». */
+.suggestion[data-magic] {
+  background:
+    linear-gradient(var(--at-carte), var(--at-carte)) padding-box,
+    var(--at-bordure-magique) border-box;
+  border: 1.5px solid transparent;
+  padding: 8.5px 12.5px;
+  box-shadow: 0 8px 22px -14px rgb(var(--at-accent-rgb) / 0.9);
+}
+
+.suggestionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 13px/18px var(--font-inter);
+  letter-spacing: -0.01em;
+}
+
+.suggestion[data-magic] .suggestionLabel svg {
+  color: var(--at-accent-texte);
+}
+
+.suggestionPrompt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--at-encre-2);
+  font: 400 12px/16px var(--font-inter);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .composer {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
+  display: grid;
+  min-width: 0;
+}
+
+.composerLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Le champ : verre, arête, et l'anneau Atelier qui s'allume quand on écrit. */
+.composerSurface {
+  position: relative;
+  display: grid;
   gap: 8px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--at-trait);
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border-radius: 22px;
+  background: var(--at-verre-teinte);
+  box-shadow: var(--at-verre-arete), 0 12px 32px -20px rgb(var(--at-encre-rgb) / 0.4);
+  -webkit-backdrop-filter: var(--at-verre-flou);
+  backdrop-filter: var(--at-verre-flou);
+  transition: box-shadow var(--at-duree-couleur) var(--at-courbe-couleur), background-color var(--at-duree-couleur) var(--at-courbe-couleur);
+}
+
+.composerSurface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--sarah-angle), var(--at-aura-1), var(--at-aura-2), var(--at-aura-3), var(--at-aura-4), var(--at-aura-5), var(--at-aura-1));
+  -webkit-mask: linear-gradient(var(--at-masque) 0 0) content-box, linear-gradient(var(--at-masque) 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.composerSurface[data-state='focus'] {
   background: var(--at-carte);
+}
+
+.composerSurface[data-state='focus']::before {
+  opacity: 1;
+  animation: sarah-spin 8s linear infinite;
+}
+
+.composerSurface[data-state='sending']::before {
+  opacity: 1;
+  animation: sarah-spin 1.6s linear infinite;
+}
+
+.composerSurface[data-state='error'] {
+  box-shadow: 0 0 0 1px var(--at-danger-texte), var(--at-arete);
 }
 
 .composerError {
   margin: 0;
+  padding-inline: 4px;
   color: var(--at-danger-texte);
-  font: 400 12px/18px var(--font-inter);
+  font: 500 13px/18px var(--font-inter);
+}
+
+.composerInput {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 2px 4px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--at-encre);
+  font: 400 16px/22px var(--font-inter);
+  letter-spacing: -0.01em;
+}
+
+.composerInput::placeholder {
+  color: var(--at-encre-3);
+  opacity: 1;
+}
+
+.composerInput[aria-busy='true'] {
+  cursor: progress;
 }
 
 .attachment {
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-self: start;
+  max-width: 100%;
   min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-controle-petit);
-  background: var(--at-fond);
+  padding: 4px 4px 4px 4px;
+  border-radius: 12px;
+  background: var(--at-remplissage);
+  animation: sarah-rise 320ms var(--at-courbe-ressort-vif) both;
 }
 
-.attachmentPreview {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: var(--at-rayon-controle-petit);
+.attachmentPreview,
+.attachmentIcon {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--at-carte);
+  color: var(--at-encre-2);
   object-fit: cover;
 }
 
 .attachmentName {
   flex: 1 1 auto;
   min-width: 0;
-  color: var(--at-encre-2);
-  font: 400 12px/18px var(--font-inter);
-  overflow-wrap: anywhere;
-}
-
-.composerSurface {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-champ);
-  background: linear-gradient(155deg, color-mix(in srgb, var(--at-accent) 4%, var(--at-fond)), var(--at-carte) 56%);
-}
-
-.composerInput {
-  width: 100%;
-  min-width: 0;
-  min-height: 56px;
-  max-height: 160px;
-  padding: 10px 4px;
-  border: 0;
-  border-radius: var(--at-rayon-controle-petit);
-  outline: none;
-  resize: none;
-  background: transparent;
+  overflow: hidden;
   color: var(--at-encre);
-  font: 400 16px/23px var(--font-inter);
+  font: 500 13px/18px var(--font-inter);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.composerInput::placeholder {
-  color: var(--at-encre-aide);
-  opacity: 1;
-}
-
-
-.composerInput:disabled {
-  cursor: not-allowed;
+.attachmentRemove {
+  position: relative;
+  display: grid;
+  flex: 0 0 20px;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--at-encre-3);
+  color: var(--at-carte);
+  cursor: pointer;
 }
 
 .composerActions {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
-.composerAction {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 64px;
-  min-height: 44px;
-  padding-inline: 8px;
-  color: var(--at-encre-2);
-  font: 500 12px/16px var(--font-inter);
-  white-space: nowrap;
-}
-
+/* Puces : 30 de haut, cible de 44 par la zone invisible. */
+.chip,
 .sendButton {
+  position: relative;
+}
+
+.chip::after,
+.sendButton::after,
+.attachmentRemove::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+.chip {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 92px;
-  min-height: 44px;
-  padding-inline: 12px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--at-rayon-pilule);
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px var(--at-trait);
+  color: var(--at-encre-2);
+  font: 500 13px/16px var(--font-inter);
+  letter-spacing: -0.01em;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, transform var(--at-duree-appui) linear;
 }
 
-.keyboardHint {
+@media (hover: hover) {
+  .chip:hover:not(:disabled) {
+    background: var(--at-remplissage);
+    color: var(--at-encre);
+  }
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.chip[data-active] {
+  background: color-mix(in srgb, var(--at-baisse) 14%, transparent);
+  box-shadow: none;
+  color: var(--at-danger-texte);
+}
+
+.chip[data-active] svg {
+  animation: sarah-breathe-icon 1.2s ease-in-out infinite;
+}
+
+.chip:focus-visible,
+.sendButton:focus-visible,
+.attachmentRemove:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+/* Envoyer : 32 points. Éteint tant qu'il n'y a rien à envoyer, il s'allume d'un ressort. */
+.sendButton {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--at-remplissage);
+  color: var(--at-encre-3);
+  cursor: not-allowed;
+  transform: scale(0.88);
+  transition:
+    transform 360ms var(--at-courbe-ressort-vif),
+    background-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.sendButton[data-ready] {
+  background: var(--at-accent);
+  box-shadow: var(--at-relief-plein);
+  color: var(--at-sur-accent);
+  cursor: pointer;
+  transform: scale(1);
+}
+
+.sendButton[data-ready] svg {
+  animation: sarah-arrow-in 360ms var(--at-courbe-ressort-vif) both;
+}
+
+.sendButton[data-ready]:active {
+  transform: scale(0.88);
+  transition-duration: var(--at-duree-appui);
+}
+
+.sendButton[data-sending] {
+  background: var(--at-accent);
+  color: var(--at-sur-accent);
+  transform: scale(1);
+}
+
+.spin {
+  animation: sarah-rotate 0.8s linear infinite;
+}
+
+.footnote {
   margin: 0;
-  color: var(--at-encre-aide);
-  font: 400 11px/16px var(--font-inter);
+  color: var(--at-encre-3);
+  font: 500 11px/14px var(--font-inter);
   text-align: center;
 }
 
-/* Raccourcis clavier inutiles sur un écran tactile. */
-@media (hover: none) and (pointer: coarse) {
-  .keyboardHint {
-    display: none;
-  }
-}
+/* ─── Conversation vocale ─────────────────────────────────────────────────── */
 
 .voiceScreen {
   display: flex;
@@ -451,13 +858,14 @@
 .voiceStatus {
   margin: 0;
   color: var(--at-encre);
-  font: 600 15px/22px var(--font-inter);
+  font: 600 20px/25px var(--font-geist), var(--font-inter), sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .voiceDetail {
   margin: 4px 0 0;
   color: var(--at-encre-2);
-  font: 400 13px/19px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
 }
 
 .voiceBars {
@@ -470,7 +878,7 @@
 
 .voiceBar {
   width: 4px;
-  min-height: 3px;
+  min-height: 4px;
   border-radius: var(--at-rayon-pilule);
   background: var(--at-accent-texte);
 }
@@ -479,16 +887,12 @@
   animation: voice-wave 650ms ease-in-out infinite alternate;
 }
 
-@keyframes voice-wave {
-  to { transform: scaleY(5); }
-}
-
 .voiceError {
   width: min(100%, 440px);
-  padding: 12px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-carte);
+  padding: 14px;
+  border-radius: 20px;
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   text-align: left;
 }
 
@@ -496,7 +900,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .voicePrimary {
@@ -515,155 +919,58 @@
   white-space: nowrap;
 }
 
-@keyframes typing-dot {
-  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-  30% { opacity: 1; transform: translateY(-3px); }
+/* ─── Largeurs ────────────────────────────────────────────────────────────── */
+
+@media (min-width: 520px) {
+  .messages { padding-inline: 20px; }
+  .dock { padding-inline: 20px; }
+  .suggestions { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+  .heroTitle { font-size: 28px; line-height: 34px; }
 }
-
-@media (max-width: 520px) {
-  .appHeader {
-    padding-inline: 14px;
-  }
-
-  .messages {
-    padding: 16px 12px;
-  }
-
-  .errorBanner {
-    margin-inline: 12px;
-  }
-
-  .composer {
-    padding-inline: 10px;
-  }
-
-  .composerSurface {
-    gap: 4px;
-    padding: 6px;
-  }
-
-  .iconButton {
-    flex-basis: 44px;
-  }
-  .keyboardHint {
-    display: none;
-  }
-
-}
-
 
 @media (min-width: 900px) {
-  .sheet {
-    height: min(86dvh, 760px);
-  }
-}
-.deliveryStatus {
-  color: var(--at-encre-aide);
+  .sheet { height: min(86dvh, 760px); }
 }
 
-.deliveryStatus[data-status='sending'] {
-  color: var(--at-accent-texte);
+/* ─── Mouvements ──────────────────────────────────────────────────────────── */
+
+@keyframes sarah-bubble-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
 
-.deliveryStatus[data-status='failed'],
-.deliveryStatus[data-status='uncertain'] {
-  color: var(--at-danger-texte);
+@keyframes sarah-hero-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
-.deliveryStatus::before {
-  content: '-';
-  margin-inline: 6px;
+@keyframes sarah-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
-.errorActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+@keyframes sarah-arrow-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
 }
 
-.composerLabel {
-  color: var(--at-encre);
-  font: 600 12px/18px var(--font-inter);
+@keyframes sarah-check-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
 }
 
+@keyframes sarah-spin { to { --sarah-angle: 360deg; } }
 
-.composerSurface {
-  transition: border-color 150ms ease, box-shadow 150ms ease, background 180ms ease;
-}
-
-.composerSurface[data-state='focus'] {
-  border-color: var(--at-accent-texte);
-  background: linear-gradient(140deg, color-mix(in srgb, var(--at-accent) 10%, var(--at-carte)), var(--at-carte) 58%, color-mix(in srgb, var(--at-accent) 4%, var(--at-fond)));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--at-accent) 18%, transparent), 0 6px 24px -8px color-mix(in srgb, var(--at-accent) 32%, transparent);
-}
-
-.composerSurface[data-state='sending'] {
-  border-color: color-mix(in srgb, var(--at-accent-texte) 54%, var(--at-trait));
-  background: linear-gradient(140deg, color-mix(in srgb, var(--at-accent) 12%, var(--at-carte)), var(--at-carte) 62%);
-}
-
-.composerSurface[data-state='error'] {
-  border-color: var(--at-danger-texte);
-  background: linear-gradient(140deg, color-mix(in srgb, var(--at-baisse) 7%, var(--at-carte)), var(--at-carte) 60%);
-}
-
-.messageRow {
-  animation: sarah-message-in 180ms ease-out both;
-}
-
-.typingDots > span:first-child {
-  margin-right: 4px;
-  color: var(--at-encre-2);
-  font: 400 12px/18px var(--font-inter);
-}
-
-.actionButton {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-
-@keyframes sarah-message-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .typingDot,
-  .voiceBars[data-active='true'] .voiceBar,
-  .messageRow {
-    animation: none;
-  }
-
-  .composerSurface {
-    transition: none;
-  }
-}
-.deliveryStatus[data-status='sent'],
-.actionStatus[data-status='success'] {
-  color: var(--at-accent-texte);
-}
-
-.actionStatus[data-status='error'] {
-  color: var(--at-danger-texte);
-}
-
-/* ─── Cockpit Sarah : avatar vivant, réponse qui se révèle, saisie à halo ─────────── */
-
-@property --sarah-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes sarah-spin {
-  to { --sarah-angle: 360deg; }
-}
+@keyframes sarah-rotate { to { transform: rotate(360deg); } }
 
 @keyframes sarah-breathe {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 0.8; transform: scale(1.18); }
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50% { opacity: 0.75; transform: scale(1.16); }
+}
+
+@keyframes sarah-breathe-icon {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 @keyframes sarah-shimmer {
@@ -676,181 +983,37 @@
   to { opacity: 1; filter: blur(0); }
 }
 
-.orb {
-  position: relative;
-  isolation: isolate;
-  display: inline-grid;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-}
-
-.orb::before,
-.orb::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  background: conic-gradient(from var(--sarah-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
-}
-
-.orb::before {
-  inset: -2.5px;
-  z-index: -1;
-  opacity: 0.7;
-}
-
-.orb::after {
-  inset: -4px;
-  z-index: -2;
-  opacity: 0;
-  filter: blur(9px);
-}
-
-.orb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--at-carte);
-  background: var(--at-sarah-fond);
-  object-fit: cover;
-}
-
-.orb[data-state='thinking']::before,
-.orb[data-state='thinking']::after {
-  animation: sarah-spin 2.4s linear infinite;
-}
-
-.orb[data-state='thinking']::before { opacity: 1; }
-.orb[data-state='thinking']::after { opacity: 0.55; }
-
-.orb[data-state='listening']::before {
-  animation: sarah-spin 5s linear infinite;
-  opacity: 1;
-}
-
-.orb[data-state='listening']::after {
-  animation: sarah-breathe 1.8s ease-in-out infinite;
-}
-
-.word {
-  animation: sarah-word-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.thinking {
-  display: grid;
-  gap: 9px;
-  min-width: min(260px, 70vw);
-  padding: 12px 14px 14px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-carte);
-  border-top-left-radius: var(--at-rayon-controle-petit);
-  background: var(--at-carte);
-}
-
-.thinkingLabel {
-  color: var(--at-encre-2);
-  font: 500 13px/18px var(--font-inter);
-  background: linear-gradient(90deg, var(--at-encre-2) 35%, var(--at-accent-texte) 50%, var(--at-encre-2) 65%) 120% 0 / 240% 100% no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: sarah-shimmer 1.9s linear infinite;
-}
-
-.skel {
-  display: block;
-  height: 8px;
-  border-radius: var(--at-rayon-pilule);
-  background: linear-gradient(90deg, var(--at-trait) 30%, color-mix(in srgb, var(--at-accent) 32%, var(--at-trait)) 50%, var(--at-trait) 70%) 120% 0 / 240% 100% no-repeat;
-  animation: sarah-shimmer 1.6s linear infinite;
-}
-
-.appHeaderContext[data-thinking] {
-  color: var(--at-accent-texte);
-}
-
-.intro {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 8px 0 10px;
-  text-align: center;
-}
-
-.intro p {
-  margin: 10px 0 0;
-  color: var(--at-encre);
-  font: 600 17px/24px var(--font-inter);
-  letter-spacing: -0.01em;
-}
-
-.intro p + span {
-  max-width: 100%;
-  padding: 3px 11px;
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-pilule);
-  background: var(--at-carte);
-  color: var(--at-encre-2);
-  font: 500 12px/18px var(--font-inter);
-  overflow-wrap: anywhere;
-}
-
-.sarahMessageBubble {
-  box-shadow: 0 1px 0 var(--at-reflet) inset, 0 10px 24px -18px color-mix(in srgb, var(--at-encre) 35%, transparent);
-}
-
-.suggestionButton {
-  border-color: color-mix(in srgb, var(--at-accent) 38%, var(--at-trait));
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.suggestionButton:hover:not(:disabled) {
-  border-color: var(--at-accent-texte);
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--at-accent) 55%, transparent);
-  transform: translateY(-1px);
-}
-
-.composerSurface {
-  position: relative;
-}
-
-.composerSurface::before {
-  content: '';
-  position: absolute;
-  inset: -1.5px;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(from var(--sarah-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
-  -webkit-mask: linear-gradient(var(--at-masque) 0 0) content-box, linear-gradient(var(--at-masque) 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 240ms ease;
-}
-
-.composerSurface[data-state='focus']::before {
-  opacity: 0.9;
-  animation: sarah-spin 7s linear infinite;
-}
-
-.composerSurface[data-state='sending']::before {
-  opacity: 1;
-  animation: sarah-spin 1.8s linear infinite;
-}
+@keyframes voice-wave { to { transform: scaleY(5); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb::before,
-  .orb::after,
+  .messageRow,
+  .hero,
+  .suggestion,
+  .attachment,
   .word,
   .thinkingLabel,
   .skel,
-  .composerSurface::before {
+  .spin,
+  .orb::before,
+  .orb::after,
+  .composerSurface::before,
+  .chip[data-active] svg,
+  .sendButton[data-ready] svg,
+  .actionStatus[data-status='success'],
+  .actionStatus[data-status='success'] svg,
+  .voiceBars[data-active='true'] .voiceBar {
     animation: none !important;
   }
 
-  .suggestionButton:hover:not(:disabled) {
+  .suggestion,
+  .chip,
+  .sendButton,
+  .composerSurface {
+    transition: none;
+  }
+
+  .sendButton,
+  .sendButton[data-ready]:active {
     transform: none;
   }
 }
@@ -865,5 +1028,11 @@
   .orb::after,
   .composerSurface::before {
     display: none;
+  }
+
+  .chip,
+  .suggestion,
+  .composerSurface {
+    border: 1px solid CanvasText;
   }
 }

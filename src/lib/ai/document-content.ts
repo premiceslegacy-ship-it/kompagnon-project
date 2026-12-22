@@ -109,7 +109,7 @@ export function buildPdfParserPlugins(inspection: PdfVisionInspection | null): P
     : undefined
 }
 
-export async function validatePdfForVision(buffer: Buffer, targetedHint = 'Envoyez un extrait ciblé.'): Promise<PdfVisionValidation> {
+export async function validatePdfForVision(buffer: Buffer, targetedHint = 'Envoie un extrait ciblé.'): Promise<PdfVisionValidation> {
   const inspection = await inspectPdfForVision(buffer)
   if (!inspection) return { ok: true, inspection: null }
   if (inspection.pageCount > MAX_PDF_PAGES) {
@@ -125,7 +125,7 @@ export async function validatePdfForVision(buffer: Buffer, targetedHint = 'Envoy
     return {
       ok: false,
       code: 'pdf_images_too_heavy',
-      message: `Ce PDF contient au moins une page composée d’une image très lourde (${megabytes} Mo). Elle risque de ne pas être lue entièrement. Réexportez le PDF en qualité standard ou compressez ses images, puis réessayez.`,
+      message: `Ce PDF contient au moins une page composée d’une image très lourde (${megabytes} Mo). Elle risque de ne pas être lue entièrement. Réexporte le PDF en qualité standard ou compresse ses images, puis réessaie.`,
       inspection,
     }
   }

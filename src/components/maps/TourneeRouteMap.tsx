@@ -10,7 +10,7 @@ import styles from './Maps.module.css'
 
 const LeafletRouteMap = dynamic(() => import('./LeafletRouteMap'), {
   ssr: false,
-  loading: () => <div className={styles.placeholder} role="status">Chargement de la carte…</div>,
+  loading: () => <div className={styles.placeholder} role="status">Chargement de la carte</div>,
 })
 
 type TourneeRouteMapProps = {
@@ -50,7 +50,7 @@ export function TourneeRouteMap({ slots, departure, className }: TourneeRouteMap
 
   if (points === null) {
     return (
-      <div className={`${styles.placeholder} ${styles.frame} ${wrapperClass}`} role="status">Chargement de la carte…</div>
+      <div className={`${styles.placeholder} ${styles.frame} ${wrapperClass}`} role="status">Chargement de la carte</div>
     )
   }
 

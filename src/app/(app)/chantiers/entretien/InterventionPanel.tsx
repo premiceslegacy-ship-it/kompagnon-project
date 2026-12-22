@@ -47,14 +47,14 @@ export default function InterventionPanel({ iv, contract, intervenants, busy, er
         <div className={local.sheetBody}>
           <ListGroup>
             {iv.statut === 'planifiée' && (
-              <ListRow title={busy ? 'Enregistrement…' : 'Marquer comme réalisée'} disabled={busy} className={styles.accentRow} onClick={onMarkDone} />
+              <ListRow title={busy ? 'Enregistrement en cours' : 'Marquer comme réalisée'} disabled={busy} className={styles.accentRow} onClick={onMarkDone} />
             )}
             {iv.statut === 'réalisée' && !iv.invoice_id && (
               <ListRow title="Facturer l’intervention" description={iv.billable_amount_ht != null ? `${fmtMoney(iv.billable_amount_ht)} HT` : undefined} disabled={busy} className={styles.accentRow} onClick={onBill} />
             )}
             {iv.invoice && <ListRow title="Ouvrir la facture" description={badge?.label} href={`/finances/invoice-editor?id=${iv.invoice.id}`} />}
             <ListRow title="Rapport PDF" href={`/api/pdf/maintenance/intervention/${iv.id}`} target="_blank" rel="noreferrer" />
-            <ListRow title={r.sendingReport ? 'Envoi du rapport…' : 'Envoyer le rapport au client'} disabled={r.sendingReport} onClick={() => r.handleSendReport()} />
+            <ListRow title={r.sendingReport ? 'Envoi du rapport' : 'Envoyer le rapport au client'} disabled={r.sendingReport} onClick={() => r.handleSendReport()} />
             <ListRow title="Modifier" onClick={onEdit} />
           </ListGroup>
           {r.sendStatus === 'done' && <p className={screen.ok} role="status">Rapport envoyé au client.</p>}
@@ -97,7 +97,7 @@ export default function InterventionPanel({ iv, contract, intervenants, busy, er
               <Field type="text" label="Description" placeholder="Description" value={r.photoCaption} onChange={e => r.setPhotoCaption(e.target.value)} />
             </div>
             <ListGroup>
-              <ListRow title={r.photoUploading ? 'Envoi de la photo…' : 'Ajouter une photo'} disabled={r.photoUploading} className={styles.accentRow} onClick={() => photoInput.current?.click()} />
+              <ListRow title={r.photoUploading ? 'Envoi de la photo' : 'Ajouter une photo'} disabled={r.photoUploading} className={styles.accentRow} onClick={() => photoInput.current?.click()} />
             </ListGroup>
             <input ref={photoInput} className={fiche.fileInput} type="file" accept="image/*" tabIndex={-1} disabled={r.photoUploading} onChange={r.handlePhotoUpload} aria-label="Ajouter une photo au rapport" />
             {r.photoError && <p className={screen.error} role="alert">{r.photoError}</p>}

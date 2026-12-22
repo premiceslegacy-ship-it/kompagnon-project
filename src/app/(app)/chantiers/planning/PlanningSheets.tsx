@@ -163,7 +163,7 @@ export function AbsenceSheet({ q }: { q: PlanningState }) {
                     q.setAbsenceMemberName(m ? [m.prenom, m.name].filter(Boolean).join(' ') : '')
                   }}
                 >
-                  <option value="">Choisir un membre…</option>
+                  <option value="">Choisir un membre</option>
                   {q.individualMembers.map(m => <option key={m.id} value={m.id}>{[m.prenom, m.name].filter(Boolean).join(' ')}</option>)}
                 </Field>
               ) : (
@@ -187,7 +187,7 @@ export function AbsenceSheet({ q }: { q: PlanningState }) {
                   <ListRow
                     key={slot.id}
                     title={slot.chantier_title}
-                    description={`${new Date(slot.planned_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${slot.start_time ? ` - ${fmtTime(slot.start_time)}${slot.end_time ? ` – ${fmtTime(slot.end_time)}` : ''}` : ''}`}
+                    description={`${new Date(slot.planned_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}${slot.start_time ? ` - ${fmtTime(slot.start_time)}${slot.end_time ? ` à ${fmtTime(slot.end_time)}` : ''}` : ''}`}
                   />
                 ))}
               </ListGroup>
@@ -205,9 +205,9 @@ export function AbsenceSheet({ q }: { q: PlanningState }) {
 export function IcalSheet({ q }: { q: PlanningState }) {
   if (!q.showIcalModal || !q.icalUrl || !q.webcalUrl) return null
   return (
-    <Sheet open onOpenChange={o => { if (!o) q.setShowIcalModal(false) }} title="Synchroniser le calendrier" description="Google Calendar, Apple Calendar ou Outlook affichent automatiquement votre planning." cancelLabel="Fermer">
+    <Sheet open onOpenChange={o => { if (!o) q.setShowIcalModal(false) }} title="Synchroniser le calendrier" description="Google Calendar, Apple Calendar ou Outlook affichent automatiquement ton planning." cancelLabel="Fermer">
       <div className={styles.stack}>
-        <ListGroup description="Ce lien est personnel à votre organisation : ne le partagez pas publiquement.">
+        <ListGroup description="Ce lien est personnel à ton organisation : ne le partage pas publiquement.">
           <ListRow title="Ouvrir dans mon calendrier" href={q.webcalUrl} />
           <ListRow title={q.icalCopied ? 'Lien copié' : 'Copier le lien'} description={q.icalUrl} onClick={q.copyIcalUrl} />
         </ListGroup>
@@ -256,24 +256,24 @@ export function AiSheet({ q }: { q: PlanningState }) {
           <>
             <Field
               type="textarea"
-              label="Votre semaine"
-              placeholder="Chantier Martin lundi 8h-12h, équipe Karim + Ahmed (2 pers.)…"
+              label="Ta semaine"
+              placeholder="Chantier Martin lundi 8h-12h, équipe Karim + Ahmed (2 pers.)"
               value={q.aiPrompt}
               onChange={e => q.setAiPrompt(e.target.value)}
-              hint={`${AI_NAME} vous montre d’abord sa proposition : rien n’est enregistré sans votre validation.`}
+              hint={`${AI_NAME} te montre d’abord sa proposition : rien n’est enregistré sans ta validation.`}
             />
             <p className={screen.note}>Exemples : « Dupont toute la journée mardi et mercredi, moi seul » - « Visite Excella jeudi après-midi » - « Supprime le créneau Dupont mardi matin ».</p>
             {s === 'error' && <p className={screen.error} role="alert">{q.aiError}</p>}
           </>
         )}
 
-        {s === 'loading' && <p className={screen.note} role="status">{AI_NAME} organise votre semaine…</p>}
-        {s === 'saving' && <p className={screen.note} role="status">Enregistrement en cours…</p>}
+        {s === 'loading' && <p className={screen.note} role="status">{AI_NAME} organise ta semaine</p>}
+        {s === 'saving' && <p className={screen.note} role="status">Enregistrement en cours</p>}
         {s === 'done' && <p className={screen.ok} role="status"><Check size={14} aria-hidden="true" /> Planning créé.</p>}
 
         {s === 'new_member' && q.newMemberCurrent && (
           <>
-            <p className={screen.note}>« {q.newMemberCurrent.name} » ne correspond à aucun membre enregistré. L’ajouter à votre organisation ?{q.newMemberQueue.length > 0 ? ` ${q.newMemberQueue.length} autre${q.newMemberQueue.length > 1 ? 's' : ''} à vérifier ensuite.` : ''}</p>
+            <p className={screen.note}>« {q.newMemberCurrent.name} » ne correspond à aucun membre enregistré. L’ajouter à ton organisation ?{q.newMemberQueue.length > 0 ? ` ${q.newMemberQueue.length} autre${q.newMemberQueue.length > 1 ? 's' : ''} à vérifier ensuite.` : ''}</p>
             <div className={styles.fields}>
               <Field type="text" label="Prénom" value={q.newMemberPrenom} onChange={e => q.setNewMemberPrenom(e.target.value)} />
               <Field type="text" label="Nom" value={q.newMemberNom} onChange={e => q.setNewMemberNom(e.target.value)} />
@@ -291,7 +291,7 @@ export function AiSheet({ q }: { q: PlanningState }) {
             {q.aiDeletions.length > 0 && (
               <ListGroup title="À supprimer">
                 {q.aiDeletions.map((d, i) => (
-                  <ListRow key={`${d.id}-${i}`} title={d.chantierTitle} description={`${dayLabel(d.plannedDate)}${d.startTime ? ` - ${d.startTime}${d.endTime ? `–${d.endTime}` : ''}` : ''}${d.label ? ` - ${d.label}` : ''}`} />
+                  <ListRow key={`${d.id}-${i}`} title={d.chantierTitle} description={`${dayLabel(d.plannedDate)}${d.startTime ? ` - ${d.startTime}${d.endTime ? ` à ${d.endTime}` : ''}` : ''}${d.label ? ` - ${d.label}` : ''}`} />
                 ))}
               </ListGroup>
             )}
@@ -300,7 +300,7 @@ export function AiSheet({ q }: { q: PlanningState }) {
                 <ListRow
                   key={i}
                   title={slot.chantierTitle}
-                  description={`${dayLabel(slot.plannedDate)}${slot.startTime ? ` - ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}` : ''} - ${slot.teamSize ?? 1}${NB}pers.${q.aiTours.some(t => t.slotIndices.includes(i)) ? ' - tournée' : ''}${slot.label && slot.label !== 'Equipe' ? ` - ${slot.label}` : ''}`}
+                  description={`${dayLabel(slot.plannedDate)}${slot.startTime ? ` - ${slot.startTime}${slot.endTime ? ` à ${slot.endTime}` : ''}` : ''} - ${slot.teamSize ?? 1}${NB}pers.${q.aiTours.some(t => t.slotIndices.includes(i)) ? ' - tournée' : ''}${slot.label && slot.label !== 'Equipe' ? ` - ${slot.label}` : ''}`}
                 />
               ))}
             </ListGroup>

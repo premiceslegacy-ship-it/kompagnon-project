@@ -660,11 +660,11 @@ export async function getInvoiceExportRecordsByIds(
   const byId = new Map<string, InvoiceForExport>()
   for (const row of data ?? []) byId.set(row.id, mapInvoiceForExport(row))
   if (byId.size !== requestedIds.length) {
-    throw new Error('Une ou plusieurs factures demandées sont absentes de votre organisation ou sans autorité d’émission vérifiée.')
+    throw new Error('Une ou plusieurs factures demandées sont absentes de ton organisation ou sans autorité d’émission vérifiée.')
   }
   const mapped = requestedIds.map(id => {
     const invoice = byId.get(id)
-    if (!invoice) throw new Error('Une facture demandée est absente de votre organisation.')
+    if (!invoice) throw new Error('Une facture demandée est absente de ton organisation.')
     return invoice
   })
   const creditedByInvoice = await getIssuedInvoiceCreditTotals(

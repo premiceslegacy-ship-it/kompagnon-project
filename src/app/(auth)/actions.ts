@@ -27,15 +27,15 @@ function translateAuthError(message: string): string {
     'Email not confirmed': 'Email ou mot de passe incorrect.',
     'User already registered': 'Un compte existe déjà avec cet email.',
     'Email already in use': 'Un compte existe déjà avec cet email.',
-    'Password should be at least 6 characters': 'Le mot de passe doit comporter au moins 6 caractères.',
-    'Password should be at least 8 characters': 'Le mot de passe doit comporter au moins 8 caractères.',
-    'Signup requires a valid password': 'Veuillez saisir un mot de passe valide.',
-    'Unable to validate email address: invalid format': "L'adresse email est invalide.",
+    'Password should be at least 6 characters': 'Le mot de passe doit faire au moins 6 caractères.',
+    'Password should be at least 8 characters': 'Le mot de passe doit faire au moins 8 caractères.',
+    'Signup requires a valid password': 'Saisis un mot de passe valide.',
+    'Unable to validate email address: invalid format': 'Cette adresse email n’est pas valide.',
     'For security purposes, you can only request this once every 60 seconds':
-      'Pour des raisons de sécurité, veuillez attendre 60 secondes avant de réessayer.',
-    'Too many requests': 'Trop de tentatives. Veuillez patienter avant de réessayer.',
-    'Database error saving new user': 'Erreur lors de la création du compte. Veuillez réessayer.',
-    'email rate limit exceeded': 'Trop de tentatives. Veuillez patienter avant de réessayer.',
+      'Par sécurité, attends 60 secondes avant de réessayer.',
+    'Too many requests': 'Trop de tentatives. Attends un peu avant de réessayer.',
+    'Database error saving new user': 'Le compte n’a pas été créé. Réessaie.',
+    'email rate limit exceeded': 'Trop de tentatives. Attends un peu avant de réessayer.',
   }
 
   // Vérification partielle pour les messages contenant des sous-chaînes connues
@@ -44,7 +44,7 @@ function translateAuthError(message: string): string {
   }
 
   console.error('[translateAuthError] unknown error:', message)
-  return 'Une erreur est survenue. Veuillez réessayer.'
+  return 'Ça n’a pas abouti. Réessaie.'
 }
 
 export async function login(_prevState: AuthState, formData: FormData): Promise<AuthState> {
@@ -59,7 +59,7 @@ export async function login(_prevState: AuthState, formData: FormData): Promise<
     checkRateLimit({ scope: 'auth:login-ip', identifier: ip, limit: 50, windowSeconds: 15 * 60 }),
   ])
   if (!byEmail.allowed || !byIp.allowed) {
-    return { error: 'Trop de tentatives. Réessayez dans quelques minutes.' }
+    return { error: 'Trop de tentatives. Réessaie dans quelques minutes.' }
   }
 
   const supabase = await createClient()
@@ -114,7 +114,7 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
     windowSeconds: 60 * 60,
   })
   if (!signupLimit.allowed || !signupIpLimit.allowed) {
-    return { error: "Trop de créations de compte ont été tentées. Réessayez dans une heure." }
+    return { error: 'Trop de créations de compte. Réessaie dans une heure.' }
   }
 
   const signupMetadata = {
@@ -164,7 +164,7 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
 
   // Fallback : signUp classique (Supabase envoie son propre email avec lien)
   const callbackUrl = setupReturn ? setupAuthCallbackUrl(setupReturn) : null
-  if (setupReturn && !callbackUrl) return { error: 'Inscription momentanément indisponible. Réessayez plus tard.' }
+  if (setupReturn && !callbackUrl) return { error: 'L’inscription ne répond pas pour le moment. Réessaie plus tard.' }
   const supabase = await createClient()
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -190,7 +190,7 @@ export async function signup(_prevState: AuthState, formData: FormData): Promise
   if (!data.session) {
     return {
       error: null,
-      message: 'Un email de confirmation vous a été envoyé. Vérifiez votre boîte mail.',
+      message: 'L’email de confirmation est parti. Ouvre-le pour activer ton compte.',
     }
   }
 

@@ -63,7 +63,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
 
               {mode === 'voice' && (
                 <section className={ia.voice} aria-label="Dictée">
-                  <p className={ia.lead}>Décrivez les travaux à voix haute. {AI_NAME} structure le devis pour vous.</p>
+                  <p className={ia.lead}>Décris les travaux à voix haute. {AI_NAME} structure le devis pour toi.</p>
                   <Button
                     size="lg"
                     variant={q.isRecording ? 'destructive' : 'secondary'}
@@ -74,7 +74,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                     &nbsp;{q.isRecording ? 'Arrêter l’enregistrement' : 'Démarrer l’enregistrement'}
                   </Button>
                   <p className={ia.state} role="status">
-                    {q.isRecording ? 'Enregistrement en cours…' : q.isTranscribing ? 'Transcription en cours…' : 'Touchez le bouton pour parler'}
+                    {q.isRecording ? 'Enregistrement en cours' : q.isTranscribing ? 'Transcription en cours' : 'Touche le bouton pour parler'}
                   </p>
                   {q.text && (
                     <ListGroup title="Transcription">
@@ -86,7 +86,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
 
               {mode === 'text' && (
                 <div className={styles.detail}>
-                  <p className={ia.lead}>Décrivez librement les travaux à réaliser.</p>
+                  <p className={ia.lead}>Décris librement les travaux à réaliser.</p>
                   <div className={styles.fields}>
                     <textarea
                       className={styles.textarea}
@@ -94,7 +94,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                       style={{ minHeight: 220 }}
                       value={q.text}
                       onChange={e => q.setText(e.target.value)}
-                      placeholder="Ex : Rénovation complète d'une salle de bain de 8 m² : dépose de l'ancien carrelage, pose de carrelage sol et mur (format 60×60), remplacement de la douche…"
+                      placeholder="Ex : Rénovation complète d'une salle de bain de 8 m² : dépose de l'ancien carrelage, pose de carrelage sol et mur (format 60×60), remplacement de la douche."
                     />
                   </div>
                 </div>
@@ -125,7 +125,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                           )
                         })}
                       </ListGroup>
-                      {q.selectedTrades.length === 0 && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>Sélectionnez au moins un lot.</p>}
+                      {q.selectedTrades.length === 0 && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>Sélectionne au moins un lot.</p>}
                       {q.selectedTrades.length > 0 && (
                         <ListGroup title="Intervention par lot">
                           <li className={styles.panel}>
@@ -156,8 +156,8 @@ export default function AtelierIAClient(props: AtelierIAProps) {
 
                   <p className={ia.lead}>
                     {mode === 'measure'
-                      ? `Importez un plan PDF ou une photo de plan. ${AI_NAME} prépare un pré-métré à valider.`
-                      : `Importez un cahier des charges PDF, une demande client ou une photo de document. ${AI_NAME} extrait les postes pour vous.`}
+                      ? `Importe un plan PDF ou une photo de plan. ${AI_NAME} prépare un pré-métré à valider.`
+                      : `Importe un cahier des charges PDF, une demande client ou une photo de document. ${AI_NAME} extrait les postes pour toi.`}
                   </p>
 
                   <input ref={fileInputRef} type="file" accept={ACCEPTED_FILE_TYPES} hidden aria-label="Document à analyser"
@@ -217,7 +217,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
           {q.isAnalyzing && (
             <section className={ia.working} role="status" aria-live="polite">
               <span className={styles.spinner} aria-hidden="true" />
-              <b>{AI_NAME} analyse…</b>
+              <b>{AI_NAME} analyse</b>
               <span>{q.analyzeStage}</span>
             </section>
           )}
@@ -283,8 +283,8 @@ export default function AtelierIAClient(props: AtelierIAProps) {
               </Button>
               <p className={styles.hint} style={{ textAlign: 'center', marginTop: -8 }}>
                 {q.results.length > 1
-                  ? 'Tous les devis seront créés. Vous serez redirigé vers celui affiché ici.'
-                  : 'Le devis sera créé et vous serez redirigé vers l\'éditeur pour finaliser.'}
+                  ? 'Tous les devis seront créés. Tu seras redirigé vers celui affiché ici.'
+                  : 'Le devis sera créé et tu seras redirigé vers l\'éditeur pour finaliser.'}
               </p>
             </>
           )}

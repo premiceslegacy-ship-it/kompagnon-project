@@ -23,7 +23,7 @@ function LogoRow({ q }: { q: SettingsState }) {
       <ListGroup>
         <ListRow
           title="Logo"
-          description={q.logoUploading ? 'Envoi en cours…' : q.logoPreview ? 'Touchez pour le remplacer' : 'Affiché sur vos documents PDF'}
+          description={q.logoUploading ? 'Envoi en cours' : q.logoPreview ? 'Touche pour le remplacer' : 'Affiché sur tes documents PDF'}
           leading={q.logoPreview
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={q.logoPreview} alt="Logo de l’entreprise" className={local.logoThumb} />
@@ -55,11 +55,11 @@ export default function EntrepriseView({ q }: { q: SettingsState }) {
             onChange={e => { patch({ siret: formatSiretInput(e.target.value) }); q.setOrgFieldError('siret') }} />
           <Field type="text" label="TVA intracommunautaire" data-org-field="vat_number" placeholder="FR12 123456789" value={c.tva} error={errors.vat_number}
             disabled={!q.vatConfig.is_vat_subject}
-            hint={q.vatConfig.is_vat_subject ? undefined : 'Disponible si vous êtes assujetti à la TVA.'}
+            hint={q.vatConfig.is_vat_subject ? undefined : 'Disponible si tu es assujetti à la TVA.'}
             onChange={e => { patch({ tva: formatVatNumberInput(e.target.value) }); q.setOrgFieldError('vat_number') }} />
         </div>
 
-        <ListGroup title="Profil métier" description="Elle adapte le vocabulaire et les modèles, sans limiter le reste de votre activité.">
+        <ListGroup title="Profil métier" description="Elle adapte le vocabulaire et les modèles, sans limiter le reste de ton activité.">
           <ListRow title="Activité de référence" description={q.currentBusinessSelection.activity.label} onClick={() => setActivityMode('primary')} />
           <ListRow title="Activités secondaires" description={summarizeLabels(secondaryLabels, 'Aucune')} onClick={() => setActivityMode('secondary')} />
         </ListGroup>

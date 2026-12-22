@@ -142,7 +142,11 @@ async function updateSession(request: NextRequest, requestHeaders: Headers) {
   const { pathname } = request.nextUrl
 
   // Routes publiques (auth, pages legales, PWA, signatures et flux clients).
+  // Le catalogue de design n'existe qu'en développement (la page répond 404 ailleurs) :
+  // il reste consultable sans compte pour la relecture visuelle.
+  const isDevCatalogue = process.env.NODE_ENV === 'development' && isPathOrChild(pathname, '/design')
   const isPublicRoute =
+    isDevCatalogue ||
     publicExactRoutes.includes(pathname) ||
     publicRoutePrefixes.some((prefix) => isPathOrChild(pathname, prefix))
 

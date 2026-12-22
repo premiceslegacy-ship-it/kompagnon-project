@@ -29,14 +29,14 @@ export const PRIORITY_FAMILIES: { label: string; description: string; activityId
 ]
 
 export const ONBOARDING_ERRORS: Record<string, string> = {
-  missing_fields: 'Veuillez remplir tous les champs obligatoires.',
-  org_not_found: 'Votre espace de travail est introuvable. Veuillez vous reconnecter.',
-  org_update_failed: 'La mise à jour de votre espace a échoué. Veuillez réessayer.',
-  invalid_org_details: 'Certaines informations entreprise doivent être corrigées avant de continuer.',
-  siret_required: 'Le SIRET est obligatoire pour activer votre essai gratuit.',
-  trial_activation_failed: 'Votre espace est prêt. Activez votre accès pour continuer.',
-  invalid_code: 'Code entreprise introuvable. Vérifiez le code et réessayez.',
-  join_failed: "Une erreur est survenue lors de la connexion à l'entreprise. Veuillez réessayer.",
+  missing_fields: 'Remplis les champs obligatoires.',
+  org_not_found: 'Ton atelier est introuvable. Reconnecte-toi.',
+  org_update_failed: 'Ton atelier n’a pas été enregistré. Réessaie.',
+  invalid_org_details: 'Corrige les informations de ton entreprise pour continuer.',
+  siret_required: 'Ajoute ton SIRET pour activer ton essai gratuit.',
+  trial_activation_failed: 'Ton atelier est prêt. Active ton accès pour continuer.',
+  invalid_code: 'Ce code entreprise n’existe pas. Vérifie-le et réessaie.',
+  join_failed: 'La connexion à l’entreprise n’a pas abouti. Réessaie.',
 }
 
 const JOIN_ERRORS = new Set(['invalid_code', 'join_failed'])
@@ -64,7 +64,7 @@ export function stepProgress(step: OnboardingStep): { current: number; total: nu
 export function validateCompany(input: { companyName: string; activity: BusinessActivityId | '' }): OrganizationFieldErrors {
   const errors: OrganizationFieldErrors = {}
   if (!input.companyName.trim()) errors.name = "Le nom de l'entreprise est obligatoire."
-  if (!input.activity) errors.name = errors.name ?? 'Choisissez une activité de référence.'
+  if (!input.activity) errors.name = errors.name ?? 'Choisis ton activité principale.'
   return errors
 }
 
@@ -74,7 +74,7 @@ export function validateContact(input: { email: string; siret: string; selfServi
   const siret = normalizeSiret(input.siret)
   if (!input.email.trim()) errors.email = "L'email de contact est obligatoire."
   else if (email.error) errors.email = email.error
-  if (input.selfService && !input.siret.trim()) errors.siret = 'Le SIRET est obligatoire pour activer votre essai.'
+  if (input.selfService && !input.siret.trim()) errors.siret = 'Ajoute ton SIRET pour activer ton essai.'
   else if (siret.error) errors.siret = siret.error
   return errors
 }

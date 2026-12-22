@@ -98,7 +98,7 @@ export default function PhotosSegment({ q }: { q: ChantierDetailState }) {
       {q.photos.length === 0 ? (
         <EmptyState
           title="Aucune photo pour l’instant"
-          description="Ajoutez des photos pour documenter l’avancement du chantier."
+          description="Ajoute des photos pour documenter l’avancement du chantier."
           actionLabel="Ajouter une photo"
           onAction={() => fileInputRef.current?.click()}
         />
@@ -110,7 +110,7 @@ export default function PhotosSegment({ q }: { q: ChantierDetailState }) {
               {selecting ? 'Terminé' : 'Sélectionner'}
             </Button>
           }
-          description={selecting ? undefined : 'Touchez une photo pour lui donner un titre et choisir si elle figure dans le rapport PDF.'}
+          description={selecting ? undefined : 'Touche une photo pour lui donner un titre et choisir si elle figure dans le rapport PDF.'}
         >
           <li style={{ listStyle: 'none', padding: 4 }}>
             <div className={fiche.photos}>
@@ -138,7 +138,7 @@ export default function PhotosSegment({ q }: { q: ChantierDetailState }) {
           </li>
           {!selecting && (
             <ListRow
-              title={q.photoLoading ? 'Envoi en cours…' : 'Ajouter une photo'}
+              title={q.photoLoading ? 'Envoi en cours' : 'Ajouter une photo'}
               className={fiche.linkRow}
               leading={<Camera size={18} aria-hidden="true" />}
               disabled={q.photoLoading}
@@ -156,7 +156,7 @@ export default function PhotosSegment({ q }: { q: ChantierDetailState }) {
             disabled={n === 0}
             onClick={() => { q.setShowSendPhotosPanel(true); q.setPhotosEmailStatus('idle') }}
           >
-            {n ? `Envoyer ${n} photo${n > 1 ? 's' : ''} au client` : 'Choisissez des photos'}
+            {n ? `Envoyer ${n} photo${n > 1 ? 's' : ''} au client` : 'Choisis des photos'}
           </Button>
         </div>
       )}

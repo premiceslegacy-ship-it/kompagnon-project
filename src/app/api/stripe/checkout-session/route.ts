@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
       reservation = { ...reservation, result: 'reserved' }
     } else {
       if (!reservation.tier) {
-        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessaie dans un instant.' }, { status: 409 })
       }
       const previousSessionId = encodeURIComponent(reservation.checkout_session_id)
       const previousResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}`, {
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
       })
       const previousSession = await previousResponse.json().catch(() => ({})) as { id?: string; status?: string }
       if (!previousResponse.ok || previousSession.id !== reservation.checkout_session_id) {
-        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessaie dans un instant.' }, { status: 409 })
       }
       if (previousSession.status === 'open') {
         const expireResponse = await fetch(`https://api.stripe.com/v1/checkout/sessions/${previousSessionId}/expire`, {
@@ -114,10 +114,10 @@ export async function POST(req: NextRequest) {
           headers: { Authorization: `Bearer ${stripeKey}` },
         })
         if (!expireResponse.ok) {
-          return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+          return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessaie dans un instant.' }, { status: 409 })
         }
       } else if (previousSession.status !== 'expired') {
-        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessaie dans un instant.' }, { status: 409 })
       }
       const { data: replacedData, error: replaceError } = await operator.rpc('replace_subscription_checkout', {
         p_source_instance: sourceInstance,
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
       }
       reservation = replacedData as CheckoutReservation
       if (reservation.result !== 'reserved') {
-        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessayez dans un instant.' }, { status: 409 })
+        return NextResponse.json({ error: 'Un checkout précédent est encore actif. Réessaie dans un instant.' }, { status: 409 })
       }
     }
   }
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
   }
   const reservationExpiresAt = reservation.expires_at ? Date.parse(reservation.expires_at) : NaN
   if (!Number.isFinite(reservationExpiresAt) || reservationExpiresAt <= Date.now() + 30 * 60 * 1000) {
-    return NextResponse.json({ error: 'La réservation du paiement a expiré. Réessayez.' }, { status: 409 })
+    return NextResponse.json({ error: 'La réservation du paiement a expiré. Réessaie.' }, { status: 409 })
   }
 
   const params = new URLSearchParams({

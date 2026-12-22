@@ -44,10 +44,10 @@ export function decennaleStatus(dateFin: string, now: number = Date.now()): { da
   const plural = (n: number) => (n > 1 ? 's' : '')
   if (daysLeft < 0) {
     const days = Math.abs(daysLeft)
-    return { daysLeft, tone: 'danger', text: `Assurance expirée depuis ${days} jour${plural(days)}, renouvelez-la d’urgence.` }
+    return { daysLeft, tone: 'danger', text: `Assurance expirée depuis ${days} jour${plural(days)}, renouvelle-la d’urgence.` }
   }
   if (daysLeft <= 60) {
-    return { daysLeft, tone: 'warn', text: `Expire dans ${daysLeft} jour${plural(daysLeft)}, pensez au renouvellement.` }
+    return { daysLeft, tone: 'warn', text: `Expire dans ${daysLeft} jour${plural(daysLeft)}, pense au renouvellement.` }
   }
   return { daysLeft, tone: 'ok', text: `Valide encore ${daysLeft} jours.` }
 }

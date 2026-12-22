@@ -20,11 +20,11 @@ export default function MaSemaineWidget() {
     try {
       const res = await getWeeklySummary()
       if (res.error) setError(res.error)
-      else if (!res.summary) setError("Sarah n'a pas renvoyé de résumé. Réessayez dans un instant.")
+      else if (!res.summary) setError("Sarah n'a pas renvoyé de résumé. Réessaie dans un instant.")
       else setSummary(res.summary)
     } catch (err) {
       console.error('[MaSemaineWidget.handleGenerate]', err)
-      setError('Impossible de préparer le résumé pour le moment.')
+      setError('Le résumé n’a pas été préparé. Réessaie.')
     } finally {
       setIsPending(false)
     }
@@ -40,7 +40,7 @@ export default function MaSemaineWidget() {
       </div>
       <p className={styles.summary} data-ready={summary ? 'true' : 'false'} aria-live="polite">
         {isPending && !summary
-          ? 'Je prépare votre semaine…'
+          ? 'Je prépare ta semaine'
           : error
             ? error
             : summary

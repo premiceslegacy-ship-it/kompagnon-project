@@ -22,10 +22,10 @@ describe('activationModel', () => {
   })
 
   it('donne un titre à chaque ambiance', () => {
-    expect(activationHeading('trial').title).toBe('Essayez Pro pendant 7 jours')
-    expect(activationHeading('ended').title).toBe('Récupérez vos soirées')
-    expect(activationHeading('unpaid').title).toBe('Régularisez votre abonnement')
-    expect(activationHeading('choose').title).toBe('Choisissez votre formule')
+    expect(activationHeading('trial').title).toBe('Essaie Pro pendant 7 jours')
+    expect(activationHeading('ended').title).toBe('Récupère tes soirées')
+    expect(activationHeading('unpaid').title).toBe('Régularise ton abonnement')
+    expect(activationHeading('choose').title).toBe('Choisis ta formule')
   })
 
   it("met Pro en avant pendant l'essai, sinon la formule déjà choisie", () => {
@@ -44,7 +44,7 @@ describe('activationModel', () => {
     expect(planCtaLabel('expert', true)).toBe('Choisir Expert')
     expect(planCtaLabel('pro', false)).toBe('Reprendre avec Pro')
     expect(planFootnote('pro', true)).toContain('aucune carte')
-    expect(planFootnote('expert', true)).toContain('Stripe')
+    expect(planFootnote('expert', true)).toContain('Paiement sécurisé')
   })
 
   it("chiffre l'amortissement de la mise en place face à Expert", () => {
