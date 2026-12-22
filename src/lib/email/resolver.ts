@@ -13,7 +13,7 @@ export function resolveOrganizationFromAddress(input: {
 }
 
 export const MISSING_ORGANIZATION_EMAIL_ERROR =
-  "Renseignez l'email de contact de votre entreprise (Paramètres > Entreprise) avant d'envoyer des emails à vos clients."
+  "Renseigne l'email de contact de ton entreprise (Paramètres > Entreprise) avant d'envoyer des emails à tes clients."
 
 /**
  * Adresse qui reçoit la réponse d'un client final : celle fixée pour cet envoi,

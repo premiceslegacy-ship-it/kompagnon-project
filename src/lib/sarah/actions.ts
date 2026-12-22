@@ -6,11 +6,15 @@ import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
 import { createPlanningSlot, createPlanningRecurrence, deletePlanningSlot, updatePlanningSlot } from '@/lib/data/mutations/planning'
 import type { PlanningEventType } from '@/lib/data/mutations/planning'
 import { declareMemberAbsence } from '@/lib/data/mutations/absences'
-import { createQuote, upsertQuoteItem, upsertQuoteSection, markQuoteAccepted, sendQuote, duplicateQuote, archiveQuote } from '@/lib/data/mutations/quotes'
-import { createInvoice, saveInvoiceItems, markInvoicePaid, sendInvoice, archiveInvoice } from '@/lib/data/mutations/invoices'
+import { prepareSarahAction, loadSarahQuoteItem, type SarahPointageEntry } from '@/lib/sarah/proposal-prep'
+import { createQuote, upsertQuoteItem, upsertQuoteSection, deleteQuoteItem, markQuoteAccepted, sendQuote, duplicateQuote, archiveQuote } from '@/lib/data/mutations/quotes'
+import { toggleRecurringActive, postponeNextSendDate } from '@/lib/data/mutations/recurring'
+import { createIntervention, billMaintenanceIntervention } from '@/lib/data/mutations/maintenance'
+import { createInvoice, generateDepositInvoice, saveInvoiceItems, markInvoicePaid, sendInvoice, archiveInvoice } from '@/lib/data/mutations/invoices'
+import { createQuoteBalanceInvoice, createInvoiceCreditNote } from '@/lib/data/mutations/invoice-adjustments'
 import { createClientInline, updateClient } from '@/lib/data/mutations/clients'
 import { getClientById } from '@/lib/data/queries/clients'
-import { createChantier, createTache, createChantierNote, updateChantier, createMemberPointageAdmin } from '@/lib/data/mutations/chantiers'
+import { createChantier, createChantierFromQuote, generateSituationInvoice, createTache, createChantierNote, updateChantier, createMemberPointageAdmin } from '@/lib/data/mutations/chantiers'
 import { createChantierExpense } from '@/lib/data/mutations/chantier-expenses'
 import { sendInvoiceReminder, sendQuoteFollowup, markQuoteRefused } from '@/lib/data/mutations/reminders'
 import { getPlanningRecipientUserIds, sendPushToPlanningRecipients } from '@/lib/push'
@@ -157,6 +161,18 @@ export function normalizeSarahActionType(type: string): string {
   if (['send_invoice'].includes(normalized)) return 'invoice_send'
   if (['quote_reminder', 'relance_devis', 'followup_quote'].includes(normalized)) return 'quote_followup'
   if (['add_expense', 'create_expense', 'expense_create', 'depense_record'].includes(normalized)) return 'expense_record'
+  if (['invoice_deposit', 'create_deposit_invoice', 'facture_acompte', 'acompte'].includes(normalized)) return 'deposit_invoice'
+  if (['invoice_balance', 'create_balance_invoice', 'facture_solde', 'solde'].includes(normalized)) return 'balance_invoice'
+  if (['create_situation', 'invoice_situation', 'facture_situation', 'situation'].includes(normalized)) return 'situation_invoice'
+  if (['quote_to_chantier', 'create_chantier_from_quote'].includes(normalized)) return 'chantier_from_quote'
+  if (['team_pointage', 'pointage_team', 'pointages_record'].includes(normalized)) return 'pointage_batch'
+  if (['update_quote_item', 'quote_line_update', 'edit_quote_item', 'quote_item_edit'].includes(normalized)) return 'quote_item_update'
+  if (['add_quote_item', 'quote_line_add', 'quote_item_create'].includes(normalized)) return 'quote_item_add'
+  if (['remove_quote_item', 'delete_quote_item', 'quote_line_remove', 'quote_item_delete'].includes(normalized)) return 'quote_item_remove'
+  if (['create_credit_note', 'avoir', 'invoice_credit_note', 'credit_note_create', 'facture_avoir'].includes(normalized)) return 'credit_note'
+  if (['recurring_pause', 'recurring_resume', 'recurring_postpone', 'recurring_update', 'update_recurring_invoice'].includes(normalized)) return 'recurring_invoice_update'
+  if (['schedule_maintenance', 'maintenance_schedule', 'create_maintenance_intervention', 'intervention_create'].includes(normalized)) return 'maintenance_intervention_create'
+  if (['bill_maintenance', 'maintenance_bill', 'intervention_bill', 'bill_maintenance_intervention'].includes(normalized)) return 'maintenance_intervention_bill'
   return type
 }
 
@@ -185,6 +201,13 @@ export function deepLinkForSarahAction(type: string, payload: Record<string, unk
   if (type === 'quote_mark_accepted' || type === 'quote_mark_refused' || type === 'quote_send') return '/finances'
   if (type === 'quote_followup') return '/finances'
   if (type === 'brief_nora') return '/chantiers/planning'
+  if (type === 'deposit_invoice' || type === 'balance_invoice' || type === 'situation_invoice') return '/finances'
+  if (type === 'chantier_from_quote') return '/chantiers'
+  if (type.startsWith('quote_item_')) return quoteId ? `/finances/quote-editor?id=${quoteId}` : '/finances'
+  if (type === 'credit_note') return invoiceId ? `/finances/invoice-editor?id=${invoiceId}` : '/finances'
+  if (type === 'recurring_invoice_update') return '/finances/recurring'
+  if (type.startsWith('maintenance_intervention_')) return '/chantiers/entretien'
+  if (type === 'pointage_batch') return chantierId ? `/chantiers/${chantierId}` : '/chantiers/heures'
   if (type === 'draft_email' || type === 'email_broadcast') return '/clients'
   if (type === 'absence_declare') return '/chantiers/planning'
   if (type === 'planning_replacement_suggest') return '/chantiers/planning'
@@ -431,7 +454,7 @@ async function sendSarahDraftEmail(orgId: string, payload: Record<string, unknow
     org?.email_from_address || (org?.slug && sharedEmailDomain ? `${org.slug}@${sharedEmailDomain}` : null)
 
   if (!org || !orgFromAddress) {
-    throw new Error("L'adresse email expéditeur n'est pas configurée. Allez dans Paramètres > Email.")
+    throw new Error("L'adresse email expéditeur n'est pas configurée. Va dans Paramètres > Email.")
   }
   if (!org.email?.trim()) {
     throw new Error(MISSING_ORGANIZATION_EMAIL_ERROR)
@@ -612,17 +635,17 @@ function lineFromMaterial(
     ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
     const variantMatch = matchExactCatalogVariant(material.price_variants, variantHints)
     if (variantMatch?.kind === 'ambiguous') {
-      throw new Error(`Précisez la variante catalogue de « ${material.name} » avant de créer le devis.`)
+      throw new Error(`Précise la variante catalogue de « ${material.name} » avant de créer le devis.`)
     }
     variant = variantMatch?.kind === 'match' ? variantMatch.variant : null
     if (!variant) {
-      throw new Error(`Précisez la variante catalogue de « ${material.name} » avant de créer le devis.`)
+      throw new Error(`Précise la variante catalogue de « ${material.name} » avant de créer le devis.`)
     }
   }
 
   const requestedUnit = typeof raw.unit === 'string' && raw.unit.trim() ? raw.unit.trim() : null
   if (preferCatalogPrice && requestedUnit && material.unit && requestedUnit !== material.unit) {
-    throw new Error(`Le catalogue de « ${material.name} » est tarifé en « ${material.unit} », et non en « ${requestedUnit} ». Précisez l’unité sans conversion.`)
+    throw new Error(`Le catalogue de « ${material.name} » est tarifé en « ${material.unit} », et non en « ${requestedUnit} ». Précise l’unité sans conversion.`)
   }
   const catalogPrice = variant ? variant.sale_price : getCatalogSaleUnitPrice(material)
   const fallbackDescription = typeof raw.description === 'string' && raw.description.trim() ? raw.description.trim() : material.name
@@ -871,14 +894,14 @@ function normalizeSarahDocumentLines(lines: SarahDraftLine[]): SarahDraftLine[] 
   return lines.map(line => {
     const quantity = roundDocumentQuantity(line.quantity)
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 9_999_999.999) {
-      throw new Error(`La quantité de « ${line.description} » ne peut pas être enregistrée avec cette unité. Choisissez une quantité positive à trois décimales maximum ou une autre unité.`)
+      throw new Error(`La quantité de « ${line.description} » ne peut pas être enregistrée avec cette unité. Choisis une quantité positive à trois décimales maximum ou une autre unité.`)
     }
     if (quantity !== line.quantity) line = { ...line, quantity }
     const sourcePrice = Number(line.unit_price)
-    if (!Number.isFinite(sourcePrice)) throw new Error(`Précisez un prix unitaire valide pour « ${line.description} ».`)
+    if (!Number.isFinite(sourcePrice)) throw new Error(`Précise un prix unitaire valide pour « ${line.description} ».`)
     const roundedPrice = roundPriceToCents(sourcePrice)
     if (sourcePrice > 0 && roundedPrice <= 0) {
-      throw new Error(`Le prix unitaire de « ${line.description} » (${sourcePrice} € / ${line.unit}) s’arrondit à 0,00 € ; indiquez un prix non nul compatible avec cette unité.`)
+      throw new Error(`Le prix unitaire de « ${line.description} » (${sourcePrice} € / ${line.unit}) s’arrondit à 0,00 € ; indique un prix non nul compatible avec cette unité.`)
     }
     if (roundedPrice === sourcePrice) return line
     const warning = `Prix source arrondi au centime : ${sourcePrice} € → ${roundedPrice} €.`
@@ -956,6 +979,146 @@ async function createSarahInvoiceDraft(orgId: string, payload: Record<string, un
   return { invoiceId: invoice.invoiceId, lineCount: lines.length }
 }
 
+/** Actions vérifiées en base : la préparation est rejouée avant d'écrire. */
+async function executePreparedSarahAction(type: string, raw: Record<string, unknown>, orgId: string): Promise<{ message: string; deepLink: string }> {
+  const prepared = await prepareSarahAction(orgId, type, raw)
+  if (!prepared.ok) throw new Error(prepared.reply)
+  const p = prepared.payload
+
+  if (type === 'chantier_from_quote') {
+    const result = await createChantierFromQuote(String(p.quote_id))
+    if (result.error || !result.chantierId) throw new Error(result.error ?? 'Création du chantier impossible.')
+    return { message: 'Le chantier est ouvert. Je t’y emmène.', deepLink: `/chantiers/${result.chantierId}` }
+  }
+
+  if (type === 'pointage_batch') {
+    const chantierId = String(p.chantier_id)
+    const entries = p.entries as SarahPointageEntry[]
+    const errors: string[] = []
+    for (const entry of entries) {
+      const result = await createMemberPointageAdmin(chantierId, entry.member_id, { date: String(p.date), hours: entry.hours })
+      if (result.error) errors.push(result.error)
+    }
+    const saved = entries.length - errors.length
+    if (saved === 0) throw new Error(errors[0] ?? 'Enregistrement des heures impossible.')
+    return {
+      message: errors.length
+        ? `${saved} pointage${saved > 1 ? 's' : ''} sur ${entries.length} enregistré${saved > 1 ? 's' : ''}. Vérifie la fiche du chantier avant de ressaisir le reste.`
+        : `${saved} pointage${saved > 1 ? 's' : ''} enregistré${saved > 1 ? 's' : ''}.`,
+      deepLink: `/chantiers/${chantierId}`,
+    }
+  }
+
+  if (type === 'quote_item_update' || type === 'quote_item_add' || type === 'quote_item_remove') {
+    const quoteId = String(p.quote_id)
+    const deepLink = `/finances/quote-editor?id=${quoteId}`
+    if (type === 'quote_item_remove') {
+      const removed = await deleteQuoteItem(String(p.item_id), quoteId)
+      if (removed.error) throw new Error(removed.error)
+      return { message: 'La ligne est retirée. Je t’ouvre le devis.', deepLink }
+    }
+    if (type === 'quote_item_update') {
+      const item = await loadSarahQuoteItem(orgId, quoteId, String(p.item_id))
+      if (!item) throw new Error('Je ne retrouve plus cette ligne.')
+      const renamed = typeof p.designation === 'string' ? p.designation : null
+      const saved = await upsertQuoteItem({
+        id: item.id,
+        quote_id: quoteId,
+        section_id: item.section_id,
+        type: item.type,
+        material_id: item.material_id,
+        labor_rate_id: item.labor_rate_id,
+        designation: renamed ?? item.designation,
+        details: item.details,
+        // Libellé changé : la description est reconstruite à partir de lui.
+        description: renamed ? undefined : item.description,
+        quantity: Number(p.quantity),
+        unit: item.unit,
+        unit_price: Number(p.unit_price),
+        vat_rate: item.vat_rate ?? undefined,
+        position: item.position,
+      })
+      if (saved.error) throw new Error(saved.error)
+      return { message: 'La ligne est modifiée. Je t’ouvre le devis.', deepLink }
+    }
+    const supabase = await createClient()
+    const { data: last } = await supabase
+      .from('quote_items')
+      .select('position, section_id, vat_rate')
+      .eq('quote_id', quoteId)
+      .order('position', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    const saved = await upsertQuoteItem({
+      quote_id: quoteId,
+      section_id: last?.section_id ?? null,
+      type: 'custom',
+      designation: String(p.designation),
+      quantity: Number(p.quantity),
+      unit: typeof p.unit === 'string' ? p.unit : null,
+      unit_price: Number(p.unit_price),
+      vat_rate: last?.vat_rate ?? 20,
+      position: (last?.position ?? -1) + 1,
+    })
+    if (saved.error) throw new Error(saved.error)
+    return { message: 'La ligne est ajoutée. Je t’ouvre le devis.', deepLink }
+  }
+
+  if (type === 'credit_note') {
+    const result = await createInvoiceCreditNote(String(p.invoice_id), String(p.reason))
+    if (result.error || !result.invoiceId) throw new Error(result.error ?? 'Création de l’avoir impossible.')
+    return { message: 'Le brouillon d’avoir est prêt. Relis-le avant de l’envoyer.', deepLink: `/finances/invoice-editor?id=${result.invoiceId}` }
+  }
+
+  if (type === 'recurring_invoice_update') {
+    const id = String(p.recurring_id)
+    const date = typeof p.date === 'string' ? p.date : null
+    if (p.operation === 'postpone' && date) {
+      const result = await postponeNextSendDate(id, date)
+      if (result.error) throw new Error(result.error)
+      return { message: 'La prochaine facture est décalée.', deepLink: '/finances/recurring' }
+    }
+    const result = await toggleRecurringActive(id, p.operation === 'resume')
+    if (result.error) throw new Error(result.error)
+    if (p.operation === 'resume' && date) {
+      const moved = await postponeNextSendDate(id, date)
+      if (moved.error) throw new Error(moved.error)
+    }
+    return {
+      message: p.operation === 'resume' ? 'La facturation repart.' : 'La facturation est en pause.',
+      deepLink: '/finances/recurring',
+    }
+  }
+
+  if (type === 'maintenance_intervention_create') {
+    const result = await createIntervention(String(p.contract_id), {
+      date_intervention: String(p.date),
+      statut: 'planifiée',
+      observations: typeof p.note === 'string' ? p.note : null,
+    })
+    if (result.error) throw new Error(result.error)
+    return { message: 'L’intervention est planifiée.', deepLink: '/chantiers/entretien' }
+  }
+
+  if (type === 'maintenance_intervention_bill') {
+    const result = await billMaintenanceIntervention(String(p.intervention_id))
+    if (result.error || !result.invoiceId) throw new Error(result.error ?? 'Création de la facture impossible.')
+    return { message: 'Le brouillon de facture est prêt. Relis-le avant de l’envoyer.', deepLink: `/finances/invoice-editor?id=${result.invoiceId}` }
+  }
+
+  const result = type === 'deposit_invoice'
+    ? await generateDepositInvoice(String(p.quote_id), Number(p.rate), typeof p.due_date === 'string' ? p.due_date : null)
+    : type === 'balance_invoice'
+      ? await createQuoteBalanceInvoice(String(p.quote_id))
+      : await generateSituationInvoice({
+          chantierId: String(p.chantier_id),
+          progressRate: Number(p.progress_rate),
+          retentionPct: Number(p.retention_pct),
+        })
+  if (result.error || !result.invoiceId) throw new Error(result.error ?? 'Création de la facture impossible.')
+  return { message: 'Le brouillon de facture est prêt. Relis-le avant de l’envoyer.', deepLink: `/finances/invoice-editor?id=${result.invoiceId}` }
+}
+
 async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: string): Promise<{ message: string; deepLink?: string | null }> {
   const storedPayload = proposal.payload ?? {}
   const trustedUserInput = verifiedSarahTrustedUserInput(proposal, orgId)
@@ -989,7 +1152,7 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
 
     case 'brief_nora':
       await saveAIBriefFromSarah(orgId, 'planning', p)
-      return { message: "J'ouvre le planning global avec votre proposition prête à valider.", deepLink: proposal.deep_link ?? '/chantiers/planning' }
+      return { message: "J'ouvre le planning avec ma proposition. Tu relis et tu valides.", deepLink: proposal.deep_link ?? '/chantiers/planning' }
 
     case 'brief_marco':
       await saveAIBriefFromSarah(orgId, 'marco', p)
@@ -1172,7 +1335,7 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
       }
       return {
         message: typeof p.draft_text === 'string'
-          ? `Voici le brouillon de relance :\n\n${p.draft_text}`
+          ? `Le brouillon de relance :\n\n${p.draft_text}`
           : 'La relance est prête à être vérifiée.',
         deepLink: proposal.deep_link,
       }
@@ -1205,7 +1368,7 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
         source: 'sarah',
       })
       if (result.error || !result.id) throw new Error(result.error ?? 'Création du client impossible.')
-      return { message: 'La fiche client a bien été créée. Je vous ouvre sa fiche.', deepLink: `/clients/${result.id}` }
+      return { message: 'La fiche client est créée. Je te l’ouvre.', deepLink: `/clients/${result.id}` }
     }
 
     case 'chantier_create': {
@@ -1224,7 +1387,7 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
         budgetHt: typeof p.budget_ht === 'number' ? p.budget_ht : undefined,
       })
       if (result.error || !result.chantierId) throw new Error(result.error ?? 'Création du chantier impossible.')
-      return { message: 'Le chantier a bien été créé. Je vous ouvre sa fiche.', deepLink: `/chantiers/${result.chantierId}` }
+      return { message: 'Le chantier est créé. Je t’ouvre sa fiche.', deepLink: `/chantiers/${result.chantierId}` }
     }
 
     case 'task_create': {
@@ -1442,6 +1605,20 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
       return { message: `${name} a bien été ajouté à l'équipe.`, deepLink: chantierId ? `/chantiers/${chantierId}` : '/chantiers/equipes' }
     }
 
+    case 'deposit_invoice':
+    case 'balance_invoice':
+    case 'situation_invoice':
+    case 'chantier_from_quote':
+    case 'pointage_batch':
+    case 'quote_item_update':
+    case 'quote_item_add':
+    case 'quote_item_remove':
+    case 'credit_note':
+    case 'recurring_invoice_update':
+    case 'maintenance_intervention_create':
+    case 'maintenance_intervention_bill':
+      return executePreparedSarahAction(proposal.type, p, orgId)
+
     case 'document_archive': {
       const kind = p.kind === 'invoice' ? 'invoice' : 'quote'
       const id = typeof p.document_id === 'string' ? p.document_id : typeof p.id === 'string' ? p.id : null
@@ -1456,7 +1633,7 @@ async function executeProposalSideEffect(proposal: SarahActionProposal, orgId: s
     case 'open_invoice_editor':
     case 'open_client':
     case 'open_chantier':
-      return { message: 'Je vous redirige vers le bon écran.', deepLink: proposal.deep_link }
+      return { message: 'Je t’emmène sur le bon écran.', deepLink: proposal.deep_link }
 
     default:
       throw new Error(`Action Sarah non reconnue : ${proposal.type}.`)

@@ -15,7 +15,7 @@ Deux surfaces cohabitent, repérées par l’attribut `data-atelier-surface` pos
 4. **Créer ou modifier se fait dans une feuille** (`Sheet`) : elle monte du bas sur téléphone, s’ouvre au centre sur ordinateur. Deux niveaux de feuille au plus.
 5. **Supprimer** : une action réversible se fait tout de suite, avec « Annuler » dans un `Hud` pendant quatre secondes. Une `AlertDialog` ne sert qu’à l’irréversible. Aucun `alert()` ni `confirm()` dans le code.
 6. **Aucune fonction retirée.** L’essentiel est au premier plan, le reste derrière « Plus », dans le détail ou dans les réglages.
-7. **Pas de décor sans rôle.** Les écrans métier restent sans 3D ni dégradé. Le champ Sarah peut prendre une matière légèrement teintée et un halo de focus : ils suivent la saisie ou la demande réellement en cours, sans animation décorative permanente.
+7. **Pas de décor sans rôle, mais jamais plat.** Les matières ont chacune un rôle (voir « Matières ») : l’arête sur les cartes, le verre sur les commandes, le relief plein sur l’action principale, la bordure magique sur un seul déclencheur de Sarah par écran. Les écrans métier restent sans 3D ; le lavis coloré est réservé à Sarah. Ce qui bouge suit un vrai progrès (saisie, envoi, réflexion), jamais en boucle décorative.
 8. **Peu de mots, des chiffres palpables, pas de jargon.** On n’écrit jamais le nom d’un fournisseur technique (OpenRouter, Stripe) dans l’interface d’un client.
 9. **Une seule assistante : Sarah** (`AI_NAME` dans `src/lib/brand.ts`). Elle fait le devis, le chantier, le catalogue ; il n’y a pas d’autre personnage.
 
@@ -27,7 +27,7 @@ Les pourcentages utilisent le format français. Le coût horaire affiché dans l
 
 Dans un devis en préparation, les repères « Client → Travaux → Relire » sont des commandes : choisir le client, ajouter ou retrouver les prestations, puis ouvrir la relecture. Les achats fournisseur suivent « Pièce d’origine → Répartition → Totaux », avec les restes HT et TVA visibles même à zéro. Les sous-pages d’entreprise gardent le retour « Entreprise » et la page courante plutôt qu’une rangée de sept raccourcis.
 
-Sarah est accessible par un bouton nommé dans les commandes de navigation, pas par un lanceur flottant au-dessus du bouton principal d’un éditeur. Les suggestions suivent les permissions. Le champ mobile reste à 16 px, avec « Joindre », « Dicter » et « Envoyer » visibles. Une réponse perdue n’est pas présentée comme une demande non envoyée : le texte et la pièce jointe restent dans la fenêtre ; la page peut s’ouvrir à côté pour contrôle, puis un accord explicite et un clic manuel sont nécessaires pour renvoyer. Les commandes de déplacement et de masquage du cockpit restent distinctes.
+Sarah est accessible par un bouton nommé dans les commandes de navigation, pas par un lanceur flottant au-dessus du bouton principal d’un éditeur. À l’ouverture, l’écran est une scène (orbe, « Bonjour Prénom, on prépare quoi aujourd’hui ? », une phrase, le brief en lignes cliquables qui confient chaque point à Sarah), puis des cartes de demande rapide au-dessus du champ ; la première, « Dicter un devis », porte la bordure magique quand le rôle peut créer un devis : elle écrit « Prépare un devis : » dans le champ et démarre la dictée, rien ne part avant relecture et envoi. Une photo jointe ne promet aucun chiffrage. Les suggestions suivent les permissions et disparaissent dès que la conversation commence. Le champ mobile reste à 16 px ; « Joindre », « Dicter » et « Parler » sont des puces nommées de 30 px (cible de 44), « Envoyer » est un rond de 32 px nommé pour les lecteurs d’écran, éteint tant qu’il n’y a rien à envoyer. Pendant l’envoi, le champ passe en lecture seule plutôt que désactivé : le focus et le clavier restent. Une réponse perdue n’est pas présentée comme une demande non envoyée : le texte et la pièce jointe restent dans la fenêtre ; la page peut s’ouvrir à côté pour contrôle, puis un accord explicite et un clic manuel sont nécessaires pour renvoyer. Les commandes de déplacement et de masquage du cockpit restent distinctes.
 
 À l’ouverture de Sarah, le début de l’accueil reste visible ; un lien de notification place plutôt la proposition concernée à portée de main. Une annulation reste en cours jusqu’à la réponse du serveur : en cas d’échec, la proposition demeure vérifiable et aucun succès n’est annoncé. Sur mobile, « Créer » reste nommé et l’aide clavier ne prend pas de place dans la conversation.
 
@@ -73,9 +73,37 @@ L’orange `#FF9F1C` ne tient pas en texte sur fond clair (environ 1,9:1). Il se
 
 Tailwind expose ces jetons dans `@theme inline` : `bg-fond`, `bg-carte`, `text-encre`, `text-encre-2`, `border-trait`, `bg-remplissage`, `text-accent-texte`, `p-espace-16`, `text-titre-1`… Les écrans migrés préfèrent un module CSS.
 
+### Matières
+
+Définies dans `globals.css`, utilisées par jeton, jamais recopiées :
+
+| Jeton | Où | Effet |
+| --- | --- | --- |
+| `--at-matiere-carte` | toute carte de contenu (`ListGroup`, `StatTile`, cartes d’écran) | filet extérieur de 0,5 px + lumière intérieure de 1 px : la « double bordure » qui finit le bord |
+| `--at-verre-teinte`, `--at-verre-flou`, `--at-verre-arete` | commandes flottantes : barre d’onglets, dock, menu, retour d’action, champ et cartes de Sarah | verre clair, arête lumineuse en haut, plus faible en bas, aucun halo coloré |
+| `--at-relief-plein` | bouton principal, bulle de l’artisan, envoi | verre de couleur : bandes de lumière haut et bas, flancs à peine assombris, ombre neutre |
+| `--at-matiere-cadre` | chiffres secondaires (`StatTile`, paire sous le chiffre vedette) | double bordure visible : arête, filet, passe-partout, second filet |
+| classe `at-feutre` | le chiffre ou la scène qui compte le plus, un par écran | noir mat à grain, surpiqûre pointillée ; les jetons d’encre sont redéfinis pour son contenu |
+| classe `at-verre` et `Sheet` | ce qui flotte : champ posé sur le feutre, feuilles | verre teinté et flou |
+| `--at-bordure-magique` | un seul élément par écran qui porte l’action IA | dégradé Atelier (aura 1 à 4) en bordure de 1,5 px |
+| `--at-lavis` | fond de la feuille Sarah | trois halos doux, orange, rose, violet |
+
+Rayons concentriques : un élément posé dans un autre prend le rayon du parent moins la marge. Grille de 4 points : 4, 8, 12, 16, 20, 24.
+
+`/design/sarah?s=accueil|brief|conversation` (développement) ouvre la vraie feuille Sarah sur un faux moteur pour la relecture visuelle ; `/design` et ses sous-pages sont lisibles sans compte en développement seulement.
+
 ### Mouvement (`src/lib/motion.ts`)
 
 Neuf rôles, un par intention : `appui` (0,1 s, échelle 0,97), `couleur` (0,32 s), `apparition` (0,24 s, 8 points au plus), `deplacement` (0,3 s), `entree` (ressort doux), `sortie` (0,2 s, plus courte que l’entrée), `pose` (ressort vif), `reussite` et `suivi`. Cinq ressorts : `doux`, `vif`, `rebondi`, `interactif`, `lent`. Le mouvement réduit est respecté : les durées tombent à 0,01–0,12 s.
+
+Les cartes et leurs diagrammes répondent au doigt, sans boucle : les montants montent puis glissent d’un mois à l’autre (`CountUp`), les barres et l’anneau se posent puis se lisent au survol, au toucher ou au clavier (`Diagrams`), une carte qui ouvre une liste se soulève et s’enfonce (`.tappable`), l’icône d’une ligne suit l’appui. En mouvement réduit, seules les valeurs et les couleurs changent.
+
+### Arrivée et attentes
+
+- **Atelier prêt** (`components/auth/AtelierReady.tsx`) : la carte se pose (ressort rebondi) et la coche se trace, une seule fois par écran. Elle apparaît en fin d'onboarding, sur l'essai et à l'arrivée sur l'accueil (`?welcome=`). À l'arrivée sur l'accueil, `components/quotes/QuoteOnDemand.tsx` prend la place : l'artisan dit ou écrit les travaux, le devis s'écrit sur une feuille, le total monte. Les autres jours, l'accueil garde la même scène repliée en une entrée à bordure magique (`dashboard/DashboardQuote.tsx`) ; replier conserve la demande et le devis écrit. La dictée se met en pause pour montrer ce qui a été compris, l'écriture s'arrête à la demande, et la route `analyze-quote` retient la dernière correction dite. Aucune photo de chantier ne promet un chiffrage : sans mesures, les quantités seraient devinées.
+- **Écrans** : les blocs de `Screen.module.css` apparaissent en 240 ms et 8 points, en cascade courte ; en mouvement réduit, fondu seul.
+- **Attentes** : un squelette à la forme de l'écran (`PageSkeleton figures` pour les écrans à chiffres). Un geste sans argent ni envoi (tâche commencée ou terminée) s'applique tout de suite et revient seul en cas d'échec ; paiements et envois gardent leur attente visible.
+- Relecture : `/design/arrivee?s=atelier|accueil|jour|matieres|activation|chargement` (développement).
 
 ## 4. Composants (`src/components/ui/`)
 
@@ -111,6 +139,9 @@ Un chiffre reste le héros ; le visuel l'accompagne, jamais l'inverse. Trois pi�
 - **`SplitBar`** : un total réparti en parts (2 à 4), avec légende. Les parts à zéro disparaissent. Utilisé pour encaissé et à encaisser (accueil), devis par étape et factures par état (Documents), bénéfice, main-d'œuvre et dépenses (Rapports, vue Mois).
 
 Règles : une teinte par sens (vert encaissé ou gardé, orange en attente, rouge en retard, bleu main-d'œuvre, gris neutre) ; trois visuels au plus par écran ; chaque visuel a un libellé lu à voix haute (`role="img"` et `aria-label`) ; l'animation d'apparition disparaît avec le mouvement réduit (les durées tombent à 0,01 s). Le graphique annuel de Rapports garde `recharts` : une barre pour le facturé, deux traits pour l'encaissé et l'année précédente.
+
+- **`IconTile`** : pastille façon Réglages (carré aux coins doux, couleur pleine, glyphe blanc lucide). Titres de cartes, lignes de réglages et de rapports, nature d'une ligne du suivi.
+- **`Diagrams`** : `MiniBars` (facturé par mois), `CompareBars` (période et précédente), `DotCount` (un point par devis ou chantier), `Donut` (où va le facturé, valeurs écrites à côté). Chiffres réels seulement ; rien n'est dessiné sans donnée.
 
 La page `/design` (développement seulement) montre chaque composant dans tous ses états. Elle sert de preuve pour les portes qualité.
 

@@ -56,7 +56,7 @@ function UnitField({ value, onChange, allowedUnits, disabled = false }: { value:
       {groups.map(g => (
         <optgroup key={g.label} label={g.label}>{g.options.map(o => <option key={o.value} value={o.value}>{o.value}</option>)}</optgroup>
       ))}
-      <option value={OTHER_UNIT}>Autre…</option>
+      <option value={OTHER_UNIT}>Autre</option>
     </Field>
   )
 }
@@ -87,8 +87,8 @@ function MetalGridHint({ grid }: { grid: MetalPriceGrid }) {
       <TrendingUp size={15} aria-hidden="true" style={{ flex: 'none', marginTop: 2 }} />
       <span>
         {hasPrice
-          ? `Grille matière liée (${grid.label}) : ${manualPriceFormat.format(price!)}${NB}€ HT / ${grid.unit}, saisis manuellement. Le prix de vente reste inchangé tant que vous ne le modifiez pas vous-même.`
-          : 'Cette grille nécessite un prix manuel. Renseignez-le dans Réglages → Devis.'}
+          ? `Grille matière liée (${grid.label}) : ${manualPriceFormat.format(price!)}${NB}€ HT / ${grid.unit}, saisis manuellement. Le prix de vente reste inchangé tant que tu ne le modifies pas toi-même.`
+          : 'Cette grille nécessite un prix manuel. Renseigne-le dans Réglages → Devis.'}
       </span>
     </p>
   )
@@ -132,7 +132,7 @@ export function MaterialSheet({ kind, material, categories, ctx, suppliers, meta
   const priceChanged = !!material && (parseFloat(form.salePrice) || 0) !== (material.sale_price ?? 0)
 
   async function submit(confirmed = false) {
-    if (!form.name.trim()) { setError('La désignation est requise.'); return }
+    if (!form.name.trim()) { setError('Saisis une désignation.'); return }
     const dErr = dimensionError(form)
     if (dErr) { setError(dErr); return }
     if (priceChanged && !confirmed) { setPriceAsk(true); return }
@@ -221,7 +221,7 @@ export function MaterialSheet({ kind, material, categories, ctx, suppliers, meta
                     <Field type="text" label={`${form.schema.height.label} (${form.schema.height.unit})`} inputMode="decimal" placeholder="0,100" value={form.baseHeight} onChange={e => set('baseHeight', e.target.value)} />
                   )}
                 </div>
-                <p className={screen.note}>Saisissez uniquement les dimensions utilisées pour calculer le prix de base. Sans elles, le prix est appliqué tel quel (quantité 1) dans les devis.</p>
+                <p className={screen.note}>Saisis uniquement les dimensions utilisées pour calculer le prix de base. Sans elles, le prix est appliqué tel quel (quantité 1) dans les devis.</p>
                 {preview && preview.unitPrice > 0 && (
                   <p className={screen.note}>Prix unitaire calculé : {preview.unitPrice.toFixed(2)}{NB}€ / {preview.unit}, base de référence {preview.quantity}{NB}{preview.unit}.</p>
                 )}
@@ -244,7 +244,7 @@ export function MaterialSheet({ kind, material, categories, ctx, suppliers, meta
 
           {material && (
             <div className={local.sheetSection}>
-              <Field type="textarea" label="Description interne" rows={2} placeholder="Notes internes, caractéristiques techniques…" hint="Non visible par le client." value={form.description} onChange={e => set('description', e.target.value)} />
+              <Field type="textarea" label="Description interne" rows={2} placeholder="Notes internes, caractéristiques techniques" hint="Non visible par le client." value={form.description} onChange={e => set('description', e.target.value)} />
             </div>
           )}
 
@@ -288,7 +288,7 @@ export function LaborSheet({ item, categories, ctx, onSaved, onCreated, onArchiv
   const ui = ctx.laborRateUi
 
   async function submit() {
-    if (!form.designation.trim()) { setError('La désignation est requise.'); return }
+    if (!form.designation.trim()) { setError('Saisis une désignation.'); return }
     setSaving(true)
     setError(null)
     if (item) {
@@ -347,10 +347,10 @@ export function LaborSheet({ item, categories, ctx, onSaved, onCreated, onArchiv
 
         {item && (
           <div className={local.sheetSection}>
-            <Field type="textarea" label="Description" rows={2} placeholder="Ce que couvre cette prestation…" hint="Peut être affichée au client sur le formulaire de demande en ligne." value={form.description} onChange={e => set('description', e.target.value)} />
+            <Field type="textarea" label="Description" rows={2} placeholder="Ce que couvre cette prestation" hint="Peut être affichée au client sur le formulaire de demande en ligne." value={form.description} onChange={e => set('description', e.target.value)} />
           </div>
         )}
-        <p className={screen.note}>Sert à calculer vos coûts internes et vos marges, jamais visible sur le devis du client.</p>
+        <p className={screen.note}>Sert à calculer tes coûts internes et tes marges, jamais visible sur le devis du client.</p>
         {item && (
           <ListGroup>
             <li className={styles.destructiveRow}><button type="button" onClick={() => onArchive(item)}>Archiver</button></li>
@@ -376,7 +376,7 @@ export function SupplierSheet({ supplier, onSaved, onCreated, onArchive, onClose
   const set = (k: keyof SupplierForm, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   async function submit() {
-    if (!form.name.trim()) { setError('Le nom est requis.'); return }
+    if (!form.name.trim()) { setError('Saisis un nom.'); return }
     setSaving(true)
     setError(null)
     const payload = supplierPayload(form)
@@ -417,7 +417,7 @@ export function SupplierSheet({ supplier, onSaved, onCreated, onArchive, onClose
           <Field type="text" label="Paiement" placeholder="30 jours net" value={form.terms} onChange={e => set('terms', e.target.value)} />
         </div>
         <div className={local.sheetSection}>
-          <Field type="textarea" label="Notes" rows={2} placeholder="Notes internes…" value={form.notes} onChange={e => set('notes', e.target.value)} />
+          <Field type="textarea" label="Notes" rows={2} placeholder="Notes internes" value={form.notes} onChange={e => set('notes', e.target.value)} />
         </div>
         {supplier && (
           <ListGroup>
@@ -455,10 +455,10 @@ export function ImportSheet({ title, config, serverAction, onDone, onClose }: {
     setBusy(true)
     try {
       const { headers: hdrs, dataRows } = await parseFileToRows(file)
-      if (hdrs.length === 0) { setParseError('Fichier vide ou format non reconnu.'); return }
+      if (hdrs.length === 0) { setParseError('Fichier vide ou illisible. Choisis un CSV ou un Excel.'); return }
       setHeaders(hdrs); setRows(dataRows); setMapping(autoMapColumns(config.fields, hdrs)); setStep(2)
     } catch {
-      setParseError('Impossible de lire le fichier.')
+      setParseError('Fichier illisible. Enregistre-le en CSV ou Excel, puis réessaie.')
     } finally {
       setBusy(false)
     }
@@ -483,7 +483,7 @@ export function ImportSheet({ title, config, serverAction, onDone, onClose }: {
         {step === 1 && (
           <>
             <ListGroup description="Formats acceptés : CSV (séparateurs , ou ;) et Excel (.xlsx).">
-              <ListRow title={busy ? 'Lecture du fichier…' : 'Choisir un fichier'} disabled={busy} className={styles.accentRow} onClick={() => fileInput.current?.click()} />
+              <ListRow title={busy ? 'Lecture du fichier' : 'Choisir un fichier'} disabled={busy} className={styles.accentRow} onClick={() => fileInput.current?.click()} />
               <ListRow title="Télécharger le modèle CSV" description="Colonnes et exemple prêts à remplir." onClick={() => downloadCSVTemplate(config.fields, config.filename, config.exampleRow)} />
             </ListGroup>
             <input ref={fileInput} className={local.hiddenInput} type="file" accept=".csv,.xlsx,.xls" tabIndex={-1} aria-label="Choisir un fichier d’import" onChange={onFile} />
@@ -492,7 +492,7 @@ export function ImportSheet({ title, config, serverAction, onDone, onClose }: {
         )}
         {step === 2 && (
           <>
-            <p className={screen.note} style={{ margin: '0 4px' }}>{rows.length} ligne{rows.length > 1 ? 's' : ''} détectée{rows.length > 1 ? 's' : ''}. Associez chaque champ à une colonne de votre fichier.</p>
+            <p className={screen.note} style={{ margin: '0 4px' }}>{rows.length} ligne{rows.length > 1 ? 's' : ''} détectée{rows.length > 1 ? 's' : ''}. Associe chaque champ à une colonne de ton fichier.</p>
             <div className={styles.fields}>
               {config.fields.map(({ key, label, required: req }) => (
                 <Field key={key} type="select" label={`${label}${req ? ' *' : ''}`} value={mapping[key] ?? ''} onChange={e => setMapping(prev => ({ ...prev, [key]: e.target.value }))}>

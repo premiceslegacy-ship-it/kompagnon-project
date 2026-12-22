@@ -120,7 +120,7 @@ export async function setEmissionEnabled(enabled: boolean): Promise<{ error: str
 
   const currentConfig = await getOrganizationEinvoicingConfig()
   if (currentConfig.mode !== 'super_pdp' || currentConfig.oauth_status !== 'connected') {
-    return { error: 'Connectez d’abord votre compte Super PDP avant d’activer l’émission.' }
+    return { error: 'Connecte d’abord ton compte Super PDP avant d’activer l’émission.' }
   }
 
   const admin = createAdminClient()
@@ -168,7 +168,7 @@ export async function setReceptionEnabled(enabled: boolean): Promise<{ error: st
 
   const currentConfig = await getOrganizationEinvoicingConfig()
   if (currentConfig.mode !== 'super_pdp' || currentConfig.oauth_status !== 'connected') {
-    return { error: 'Connectez d’abord votre compte Super PDP avant de configurer la réception.' }
+    return { error: 'Connecte d’abord ton compte Super PDP avant de configurer la réception.' }
   }
 
   const admin = createAdminClient()
@@ -219,7 +219,7 @@ export async function transmitInvoiceViaSuperPdp(invoiceId: string): Promise<Tra
     || einvoicingConfig.oauth_status !== 'connected'
     || !einvoicingConfig.emission_enabled
   ) {
-    return { error: 'La transmission via Super PDP n’est pas activée pour votre organisation.' }
+    return { error: 'La transmission via Super PDP n’est pas activée pour ton organisation.' }
   }
 
   const ingestUrl = process.env.OPERATOR_INGEST_URL?.trim()

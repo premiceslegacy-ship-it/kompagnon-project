@@ -94,7 +94,7 @@ function PlanSheet({ q, defaultDate, onClose }: { q: ChantierDetailState; defaul
               })}
             </Field>
           )}
-          <Field type="text" label="Libellé" placeholder="Équipe A, Jean-Pierre, sous-traitant…" value={form.label} onChange={e => set({ label: e.target.value })} />
+          <Field type="text" label="Libellé" placeholder="Équipe A, Jean-Pierre, sous-traitant" value={form.label} onChange={e => set({ label: e.target.value })} />
           <Field type="text" label="Personnes" inputMode="numeric" value={form.teamSize} onChange={e => set({ teamSize: e.target.value })} />
         </div>
         <div className={styles.fields}>
@@ -102,7 +102,7 @@ function PlanSheet({ q, defaultDate, onClose }: { q: ChantierDetailState; defaul
           <DateRow label="Début" type="time" value={form.startTime} onChange={v => set({ startTime: v })} />
           <DateRow label="Fin" type="time" value={form.endTime} onChange={v => set({ endTime: v })} />
         </div>
-        <Field type="textarea" label="Notes" placeholder="Consignes, accès, matériel…" value={form.notes} onChange={e => set({ notes: e.target.value })} />
+        <Field type="textarea" label="Notes" placeholder="Consignes, accès, matériel" value={form.notes} onChange={e => set({ notes: e.target.value })} />
         {error && <p className={screen.error} role="alert">{error}</p>}
       </div>
     </Sheet>
@@ -154,7 +154,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
     <>
       <ListGroup
         title={fmtWeekLabel(weekStart)}
-        description={recLabel ? `Récurrence : ${recLabel}.` : withSlots.length === 0 ? 'Aucun créneau cette semaine. Planifiez les passages de vos équipes.' : undefined}
+        description={recLabel ? `Récurrence : ${recLabel}.` : withSlots.length === 0 ? 'Aucun créneau cette semaine. Planifie les passages de tes équipes.' : undefined}
         action={
           <span style={{ display: 'inline-flex', gap: 4 }}>
             <button type="button" className={fiche.iconButton} aria-label="Semaine précédente" onClick={() => step(-7)}><ChevronLeft size={20} aria-hidden="true" /></button>
@@ -171,7 +171,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
       {withSlots.map(({ d, dateStr, slots }) => (
         <ListGroup key={dateStr} title={`${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${dateStr === todayStr ? ' - aujourd’hui' : ''}`}>
           {slots.map(s => {
-            const hours = s.end ? `${fmtTime(s.start)} – ${fmtTime(s.end)}` : fmtTime(s.start)
+            const hours = s.end ? `${fmtTime(s.start)} à ${fmtTime(s.end)}` : fmtTime(s.start)
             if (s.planning) {
               const pl = s.planning
               return (
@@ -200,7 +200,7 @@ export default function PlanningSection({ q }: { q: ChantierDetailState }) {
       {planning && <PlanSheet q={q} defaultDate={getLocalDateStr(selected)} onClose={() => setPlanning(false)} />}
 
       {open && (
-        <Sheet open onOpenChange={o => { if (!o) setOpenId(null) }} title={open.label} description={`${new Date(open.planned_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${open.start_time ? ` - ${fmtTime(open.start_time)}${open.end_time ? ` – ${fmtTime(open.end_time)}` : ''}` : ''}`} cancelLabel="Fermer">
+        <Sheet open onOpenChange={o => { if (!o) setOpenId(null) }} title={open.label} description={`${new Date(open.planned_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${open.start_time ? ` - ${fmtTime(open.start_time)}${open.end_time ? ` à ${fmtTime(open.end_time)}` : ''}` : ''}`} cancelLabel="Fermer">
           <div className={styles.stack}>
             <ListGroup description={[equipeOf(open)?.name, `${open.team_size} personne${open.team_size > 1 ? 's' : ''}`].filter(Boolean).join(' - ')}>
               {open.notes && <ListRow title="Notes" description={open.notes} />}

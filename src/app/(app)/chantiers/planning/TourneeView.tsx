@@ -35,7 +35,7 @@ export default function TourneeView(props: TourneeProps) {
         {q.canManage ? (
           <EmptyState
             title="Aucune tournée pour cette journée"
-            description="Une tournée est l’ordre de passage d’une équipe sur la journée. Ajoutez les sites, réordonnez-les, puis exportez la feuille de route."
+            description="Une tournée est l’ordre de passage d’une équipe sur la journée. Ajoute les sites, réordonne-les, puis exporte la feuille de route."
             actionLabel="Nouvelle tournée"
             onAction={q.handleNewRoute}
           />
@@ -60,7 +60,7 @@ export default function TourneeView(props: TourneeProps) {
         </div>
       )}
 
-      <section className={fiche.hero} aria-label="Résumé de la tournée">
+      <section className={`at-feutre ${fiche.hero}`} aria-label="Résumé de la tournée">
         <p className={fiche.nextLabel}>{q.routeLabel}</p>
         <div className={fiche.stats} style={{ marginTop: 12 }}>
           <div className={fiche.stat}><span className={fiche.statKey}>Sites</span><span className={fiche.statValue}>{q.summary.count}</span></div>
@@ -76,7 +76,7 @@ export default function TourneeView(props: TourneeProps) {
         action={slots.length > 1 && q.canManage ? <Button size="sm" variant="text" onClick={() => setReordering(v => !v)}>{reordering ? 'Terminé' : 'Réordonner'}</Button> : undefined}
       >
         {slots.map((s, i) => {
-          const description = `${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${[s.chantier_address_line1, s.chantier_city].filter(Boolean).join(', ') || s.label}${i > 0 && s.travel_from_prev_min != null ? ` - ~${fmtMin(s.travel_from_prev_min)} de trajet` : ''}`
+          const description = `${hm(s.start_time)}${s.end_time ? ` à ${hm(s.end_time)}` : ''} - ${[s.chantier_address_line1, s.chantier_city].filter(Boolean).join(', ') || s.label}${i > 0 && s.travel_from_prev_min != null ? ` - ~${fmtMin(s.travel_from_prev_min)} de trajet` : ''}`
           const lead = <span className={planning.time}>{i + 1}</span>
           if (reordering) {
             return (
@@ -110,7 +110,7 @@ export default function TourneeView(props: TourneeProps) {
 
       {q.canManage && (
         <ListGroup title="Préparer" description="La feuille de route PDF donne à l’équipe les adresses et les horaires.">
-          {slots.length > 1 && <ListRow title={q.isOptimizing ? 'Optimisation…' : 'Optimiser l’ordre estimé'} description="Classe les sites par proximité" disabled={q.isOptimizing} onClick={q.handleOptimize} />}
+          {slots.length > 1 && <ListRow title={q.isOptimizing ? 'Optimisation en cours' : 'Optimiser l’ordre estimé'} description="Classe les sites par proximité" disabled={q.isOptimizing} onClick={q.handleOptimize} />}
           <ListRow title="Point de départ" description={q.hasDeparture ? [q.resolvedDepartureAddress, q.resolvedDeparturePostalCode, q.resolvedDepartureCity].filter(Boolean).join(' ') : 'Non renseigné'} onClick={q.openDepartureEditor} />
           <ListRow title="Dupliquer au lundi suivant" description="Même tournée, sept jours plus tard" onClick={() => q.setShowDuplicateConfirm(true)} />
           {q.effectiveRouteId && <ListRow title="Feuille de route PDF" href={`/api/pdf/tournee/${q.effectiveRouteId}?download=1`} />}
@@ -142,11 +142,11 @@ export default function TourneeView(props: TourneeProps) {
 
 function FreeSlots({ q }: { q: ReturnType<typeof useTournee> }) {
   return (
-    <ListGroup title="Créneaux hors tournée ce jour" description={q.canManage ? 'Touchez un créneau pour l’ajouter à la tournée.' : undefined}>
+    <ListGroup title="Créneaux hors tournée ce jour" description={q.canManage ? 'Touche un créneau pour l’ajouter à la tournée.' : undefined}>
       {q.freeSlots.map(s => (
         q.canManage && s.chantier_id
-          ? <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${s.label}`} onClick={() => q.handleMoveExistingSlotToRoute(s)} />
-          : <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` – ${hm(s.end_time)}` : ''} - ${s.label}`} />
+          ? <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` à ${hm(s.end_time)}` : ''} - ${s.label}`} onClick={() => q.handleMoveExistingSlotToRoute(s)} />
+          : <ListRow key={s.id} title={s.chantier_title} description={`${hm(s.start_time)}${s.end_time ? ` à ${hm(s.end_time)}` : ''} - ${s.label}`} />
       ))}
     </ListGroup>
   )

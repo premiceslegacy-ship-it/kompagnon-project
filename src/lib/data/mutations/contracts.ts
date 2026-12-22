@@ -437,7 +437,7 @@ export async function updateContract(contractId: string, input: UpdateContractIn
     }
     return { error: 'Erreur lors de la mise à jour du contrat.' }
   }
-  if (!updated) return { error: 'Le contrat a changé entre-temps. Rechargez puis réessayez.' }
+  if (!updated) return { error: 'Le contrat a changé entre-temps. Recharge puis réessaie.' }
 
   revalidatePath('/contracts')
   revalidatePath(`/contracts/${contractId}`)
@@ -458,7 +458,7 @@ export async function generateContractPdfSnapshot(contractId: string): Promise<R
     .single()
   if (lookupError || !existing) return { error: 'Contrat introuvable.' }
   if (existing.status !== 'draft' || existing.signature_token || existing.signature_document_hash) {
-    return { error: 'Le PDF d’un contrat publié ne peut pas être remplacé. Modifiez les conditions pour préparer une nouvelle publication.' }
+    return { error: 'Le PDF d’un contrat publié ne peut pas être remplacé. Modifie les conditions pour préparer une nouvelle publication.' }
   }
 
   let snapshot
@@ -483,7 +483,7 @@ export async function generateContractPdfSnapshot(contractId: string): Promise<R
     }
     return { error: 'Erreur lors de la génération du PDF.' }
   }
-  if (!data?.ok) return { error: 'Le contrat a changé ou a été publié entre-temps. Rechargez puis réessayez.' }
+  if (!data?.ok) return { error: 'Le contrat a changé ou a été publié entre-temps. Recharge puis réessaie.' }
 
   revalidatePath('/contracts')
   revalidatePath(`/contracts/${contractId}`)
@@ -544,7 +544,7 @@ export async function sendContract(
   }
   if (!publication?.ok) {
     if (publication?.code === 'stale_contract') {
-      return { error: 'Le contrat a changé entre-temps. Rechargez puis réessayez.' }
+      return { error: 'Le contrat a changé entre-temps. Recharge puis réessaie.' }
     }
     if (publication?.code === 'quote_send_permission_required') {
       return { error: 'La publication du devis associé nécessite la permission d’envoyer des devis.' }

@@ -23,10 +23,10 @@ export default function VerifyOtpForm({ email, next = '' }: { email: string; nex
   return (
     <AuthLayout
       backHref={loginHref}
-      title="Confirmez votre email"
+      title="Confirme ton email"
       subtitle={
         <>
-          Un code de confirmation a été envoyé à
+          Saisis le code envoyé à
           <br />
           <b>{email}</b>.
         </>

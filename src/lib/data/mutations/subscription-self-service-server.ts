@@ -113,7 +113,7 @@ export async function registerSelfServiceOrganization(): Promise<{ ok: true } | 
   if (!isSelfServiceMode()) return { ok: true }
   const context = await requireOwnerContext()
   if (!context.ok) return { error: context.error }
-  if (!context.user.email || !context.user.email_confirmed_at) return { error: 'Votre adresse email doit être vérifiée' }
+  if (!context.user.email || !context.user.email_confirmed_at) return { error: 'Ton adresse email doit être vérifiée' }
 
   const admin = createAdminClient()
   const [{ data: organization }, { data: entitlement }] = await Promise.all([
@@ -143,7 +143,7 @@ export async function activateTrialForCurrentOrganization(): Promise<{ ok: true 
   const context = await requireOwnerContext()
   if (!context.ok) return { error: context.error }
   if (!context.user.email || !context.user.email_confirmed_at) {
-    return { error: 'Votre adresse email doit être vérifiée' }
+    return { error: 'Ton adresse email doit être vérifiée' }
   }
 
   const admin = createAdminClient()

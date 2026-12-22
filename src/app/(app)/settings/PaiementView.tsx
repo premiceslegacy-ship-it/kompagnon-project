@@ -62,7 +62,7 @@ export default function PaiementView({ q }: { q: SettingsState }) {
               onChange={e => { setP({ bic: formatBicInput(e.target.value) }); q.setOrgFieldError('bic') }} />
             <Field type="text" label="Banque" placeholder="BNP Paribas" value={p.bank_name} onChange={e => setP({ bank_name: e.target.value })} />
           </div>
-          <p className={styles.hint}>L’IBAN est obligatoire pour permettre le virement sur vos factures.</p>
+          <p className={styles.hint}>L’IBAN est obligatoire pour permettre le virement sur tes factures.</p>
         </div>
 
         <div>
@@ -76,11 +76,11 @@ export default function PaiementView({ q }: { q: SettingsState }) {
               onChange={n => { setP({ late_penalty_rate: n ?? 0 }); q.setOrgFieldError('late_penalty_rate') }} />
             <Field type="text" label="Tribunal compétent" data-org-field="court_competent" placeholder="Paris" value={p.court_competent}
               onChange={e => setP({ court_competent: e.target.value })} />
-            <Field type="number" label="Coût horaire MO (€/h)" min={0} decimals={2} placeholder="35"
+            <Field type="number" label="Coût horaire main-d’œuvre (€/h)" min={0} decimals={2} placeholder="35"
               value={q.defaultLaborCost === '' ? null : q.defaultLaborCost}
               onChange={n => q.setDefaultLaborCostDirty(n ?? '')} />
           </div>
-          <p className={styles.hint}>Pénalités : au moins 3 fois le taux d’intérêt légal, souvent 10 %. Tribunal : tapez la ville, Atelier enregistre la mention complète. Coût horaire : taux utilisé dans les rapports et la rentabilité si aucun taux n’est défini sur le membre.</p>
+          <p className={styles.hint}>Pénalités : au moins 3 fois le taux d’intérêt légal, souvent 10 %. Tribunal : tape la ville, Atelier enregistre la mention complète. Coût horaire : taux utilisé dans les rapports et la rentabilité si aucun taux n’est défini sur le membre.</p>
         </div>
 
         <Field type="textarea" rows={3} label="Indemnité de recouvrement (obligatoire)" value={p.recovery_indemnity_text}

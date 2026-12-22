@@ -97,7 +97,7 @@ function CurrencyLocale({ currency, locale }: { currency?: string; locale?: stri
 
 export function NewClientSheet({ onClose }: { onClose: () => void }) {
   return (
-    <ContactFormSheet title="Nouveau client" description="Client ayant déjà travaillé avec vous ou dont le devis a été accepté." submitLabel="Créer" action={createClient} onClose={onClose}>
+    <ContactFormSheet title="Nouveau client" description="Client ayant déjà travaillé avec toi ou dont le devis a été accepté." submitLabel="Créer" action={createClient} onClose={onClose}>
       <ContactFields />
       <div className={styles.fields}>
         <Field type="select" name="status" label="Catégorie" defaultValue="active">
@@ -117,7 +117,7 @@ export function NewClientSheet({ onClose }: { onClose: () => void }) {
 export function NewLeadSheet({ onClose }: { onClose: () => void }) {
   const [leadStatus, setLeadStatus] = useState<'lead_cold' | 'lead_hot'>('lead_cold')
   return (
-    <ContactFormSheet title="Nouveau lead" description="Contact prospect, pas encore client. Vous pourrez le convertir en client à tout moment." submitLabel="Ajouter" action={createClient} onClose={onClose}>
+    <ContactFormSheet title="Nouveau lead" description="Contact prospect, pas encore client. Tu pourras le convertir en client à tout moment." submitLabel="Ajouter" action={createClient} onClose={onClose}>
       <input type="hidden" name="status" value={leadStatus} />
       <SegmentedControl
         fullWidth
@@ -163,7 +163,7 @@ export function EditClientSheet({ client, onClose }: { client: Client; onClose: 
         <CurrencyLocale currency={extra.currency} locale={extra.locale} />
       </div>
       <Field type="textarea" name="internal_notes" label="Notes internes" rows={4}
-        placeholder="Ex : Préfère les devis détaillés, décision prise par la responsable achats…"
+        placeholder="Ex : Préfère les devis détaillés, décision prise par la responsable achats."
         hint="Contexte commercial, habitudes, interlocuteurs clés. Non transmis au client."
         defaultValue={client.internal_notes ?? ''} />
     </ContactFormSheet>
@@ -222,7 +222,7 @@ export function ImportSheet({ isLeads, onClose }: { isLeads: boolean; onClose: (
       title={isLeads ? 'Importer des leads' : 'Importer des clients'}
       description={isLeads
         ? 'Les contacts importés seront créés en lead froid par défaut, sauf si une colonne Statut est renseignée.'
-        : 'Importez votre liste depuis Excel ou tout autre tableur.'}
+        : 'Importe ta liste depuis Excel ou tout autre tableur.'}
       cancelLabel={step === 3 ? 'Fermer' : 'Annuler'}
       onConfirm={step === 2 ? handleImport : undefined}
       confirmLabel={`Importer ${dataRows.length}`}
@@ -233,9 +233,9 @@ export function ImportSheet({ isLeads, onClose }: { isLeads: boolean; onClose: (
         {step === 1 && (
           <>
             <ListGroup title="Comment faire ?" description="Format accepté : .csv, séparateur point-virgule ou virgule.">
-              <ListRow title="1. Téléchargez le modèle" description="Un fichier d'exemple à ouvrir dans votre tableur." />
-              <ListRow title="2. Remplissez vos contacts" description="Une ligne par contact : entreprise ou nom, au minimum." />
-              <ListRow title="3. Importez le fichier" description="Enregistrez en .csv puis choisissez-le ci-dessous." />
+              <ListRow title="1. Télécharge le modèle" description="Un fichier d'exemple à ouvrir dans ton tableur." />
+              <ListRow title="2. Remplis tes contacts" description="Une ligne par contact : entreprise ou nom, au minimum." />
+              <ListRow title="3. Importe le fichier" description="Enregistre en .csv puis choisis-le ci-dessous." />
             </ListGroup>
             <input ref={fileInputRef} type="file" accept=".csv,.txt" hidden onChange={handleFileChange} aria-label="Fichier CSV" />
             <div className={styles.inline}>
@@ -246,7 +246,7 @@ export function ImportSheet({ isLeads, onClose }: { isLeads: boolean; onClose: (
         )}
         {step === 2 && (
           <>
-            <p className={styles.hint} style={{ marginTop: 0 }}>{dataRows.length} ligne(s) détectée(s). Associez les colonnes de votre fichier.</p>
+            <p className={styles.hint} style={{ marginTop: 0 }}>{dataRows.length} ligne(s) détectée(s). Associe les colonnes de ton fichier.</p>
             <div className={styles.fields}>
               {CSV_FIELDS.map(({ key, label }) => (
                 <Field key={key} type="select" label={label} value={mapping[key] ?? ''} onChange={e => setMapping(prev => ({ ...prev, [key]: e.target.value }))}>
@@ -262,7 +262,7 @@ export function ImportSheet({ isLeads, onClose }: { isLeads: boolean; onClose: (
         {step === 3 && result && (
           <div className={styles.total}>
             <b>{result.imported}</b>
-            <small>contact(s) importé(s) avec succès</small>
+            <small>contact(s) ajouté(s) à ta liste</small>
             {result.skipped > 0 && <small>{result.skipped} ligne(s) ignorée(s) (nom manquant).</small>}
           </div>
         )}

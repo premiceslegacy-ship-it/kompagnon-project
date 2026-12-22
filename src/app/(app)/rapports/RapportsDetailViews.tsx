@@ -16,7 +16,7 @@ import local from './Rapports.module.css'
 
 function Hero({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <section className={local.hero}>
+    <section className={`at-feutre ${local.hero}`}>
       <p className={local.heroLabel}>{label}</p>
       <p className={local.heroValue}>{value}</p>
       {note && <p className={local.heroNote}>{note}</p>}
@@ -28,7 +28,7 @@ const money = (n: number, show = true) => <span className={local.value}>{show ? 
 
 export function RentabiliteView({ q }: { q: RapportsState }) {
   const r = q.report
-  if (!r) return <p className={styles.hint}>Aucune donnée pour cette période.</p>
+  if (!r) return <p className={styles.hint}>Rien sur cette période. Change de mois ou d’année.</p>
   const billed = q.isVatSubject ? 'Facturé HT' : 'Facturé'
   const collected = q.isVatSubject ? 'Encaissé TTC' : 'Encaissé'
   const marginRatio = ratio(r.beneficeEstime, r.caHt)
@@ -38,7 +38,7 @@ export function RentabiliteView({ q }: { q: RapportsState }) {
       <Hero label="Bénéfice réel" value={r.hasCostData ? fmt(r.beneficeEstime) : '-'} note={r.hasCostData ? `${fmtPct(marginRatio)} - facturé HT moins dépenses et main-d’œuvre réelles` : `Aucun coût réel saisi ${periodWord}`} />
       {r.costsLikelyIncomplete && (
         <p className={local.notice} role="status">
-          <strong>Coûts probablement incomplets {periodWord}.</strong> Les dépenses et heures saisies pèsent moins de 5 % du facturé : « bénéfice réel » et « trésorerie nette » sont sans doute surestimés. Pensez à enregistrer le matériel acheté et les heures pointées.
+          <strong>Coûts probablement incomplets {periodWord}.</strong> Les dépenses et heures saisies pèsent moins de 5 % du facturé : « bénéfice réel » et « trésorerie nette » sont sans doute surestimés. Pense à enregistrer le matériel acheté et les heures pointées.
         </p>
       )}
       <ListGroup>
@@ -48,7 +48,7 @@ export function RentabiliteView({ q }: { q: RapportsState }) {
         <ListRow title="Marge théorique" description={r.hasProjectedCostData ? `${fmtPct(r.projectedMarginPct)} - d’après les prix de revient des lignes facturées` : 'Aucun prix de revient saisi'} trailing={money(r.projectedMarginHt, r.hasProjectedCostData)} />
       </ListGroup>
       <p className={styles.hint} style={{ margin: '0 16px' }}>
-        « Bénéfice réel » se base sur les dépenses et heures saisies sur vos chantiers. « Marge théorique » se base sur le prix de revient de chaque ligne facturée, indépendamment des dépenses réellement saisies.
+        « Bénéfice réel » se base sur les dépenses et heures saisies sur tes chantiers. « Marge théorique » se base sur le prix de revient de chaque ligne facturée, indépendamment des dépenses réellement saisies.
       </p>
       {q.membersWithoutRate.length > 0 && (
         <ListGroup title={membersWithoutRateTitle(q.membersWithoutRate.length)} description="Leurs heures ne sont pas valorisées : le coût de main-d’œuvre est sous-estimé dans le bénéfice.">
@@ -65,7 +65,7 @@ export function ActiviteView({ q }: { q: RapportsState }) {
   const m = q.monthlyReport
   const a = q.annualReport
   const r = q.report
-  if (!r) return <p className={styles.hint}>Aucune donnée pour cette période.</p>
+  if (!r) return <p className={styles.hint}>Rien sur cette période. Change de mois ou d’année.</p>
   const hoursDelta = m ? deltaText(delta(m.heuresTotal, m.prevHeuresTotal)) : null
   return (
     <div className={local.stack}>
@@ -163,7 +163,7 @@ export function ClassementsView({ q }: { q: RapportsState }) {
   return (
     <div className={local.stack}>
       <ListGroup title="Meilleurs clients" description="Classés par facturé sur la période.">
-        {q.topClients.length === 0 && <ListRow title="Aucune donnée pour cette période" />}
+        {q.topClients.length === 0 && <ListRow title="Rien sur cette période" />}
         {q.topClients.slice(0, 10).map((c, i) => (
           <ListRow key={c.clientId} leading={<span className={local.rank}>{i + 1}</span>} title={c.clientName}
             description={`Marge ${fmt(c.marginEur)}${c.chantiersCount > 0 ? ` - ${c.chantiersCount} chantier${c.chantiersCount > 1 ? 's' : ''}` : ''}`}
@@ -171,7 +171,7 @@ export function ClassementsView({ q }: { q: RapportsState }) {
         ))}
       </ListGroup>
       <ListGroup title="Meilleurs chantiers" description="Classés par marge HT encaissée.">
-        {bestChantiers.length === 0 && <ListRow title="Aucune donnée pour cette période" />}
+        {bestChantiers.length === 0 && <ListRow title="Rien sur cette période" />}
         {bestChantiers.map((c, i) => (
           <ListRow key={c.chantierId} leading={<span className={local.rank}>{i + 1}</span>} title={c.chantierTitle}
             description={[c.clientName, `${billed} ${fmt(c.caHt)}`, `Marge HT ${fmtPct(c.marginPct)}`].filter(Boolean).join(' - ')}

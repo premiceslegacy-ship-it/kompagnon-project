@@ -43,7 +43,7 @@ export default function ProfilView({ q }: { q: SettingsState }) {
         </div>
         <ListGroup className={undefined}>
           <ListRow
-            title={q.passwordSaveStatus === 'saving' ? 'Enregistrement…' : 'Changer le mot de passe'}
+            title={q.passwordSaveStatus === 'saving' ? 'Enregistrement en cours' : 'Changer le mot de passe'}
             className={styles.accentRow}
             disabled={q.isPending || q.passwordSaveStatus === 'saving'}
             onClick={q.handleSavePassword}

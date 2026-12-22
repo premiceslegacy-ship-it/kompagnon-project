@@ -59,7 +59,7 @@ describe('Sarah planning capabilities - guardrails', () => {
     expect(planning).toContain("'equipe'")
     expect(planning).toContain('validatePlanningAssigneeLabel(data)')
     expect(planning).toContain('validatePlanningAssigneeLabel(slot)')
-    expect(planning).toContain('Choisissez un membre, une équipe existante, ou saisissez un libellé précis')
+    expect(planning).toContain('Choisis un membre, une équipe existante, ou saisis un libellé précis')
   })
 
   it('keeps the member self-declared absence path session-scoped and separate from manager writes', () => {

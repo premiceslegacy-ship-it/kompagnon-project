@@ -111,7 +111,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
       {q.actionError && <p className={screen.error} role="alert">{q.actionError}</p>}
 
       {q.loadingDetail ? (
-        <p className={local.loading} role="status">Chargement du contrat…</p>
+        <p className={local.loading} role="status">Chargement du contrat</p>
       ) : (
         <>
           <ListGroup title="Contrat">
@@ -133,7 +133,7 @@ export default function ContractDetail({ q, contract: c, catalog, orgSector }: {
           </ListGroup>
 
           {sorted.length === 0 ? (
-            <ListGroup title="Interventions"><ListRow title="Aucune intervention enregistrée" description="Saisissez la première pour suivre le temps, les coûts et la facturation." /></ListGroup>
+            <ListGroup title="Interventions"><ListRow title="Aucune intervention enregistrée" description="Saisis la première pour suivre le temps, les coûts et la facturation." /></ListGroup>
           ) : (
             <>
               {planned.length > 0 && <ListGroup title="À venir">{planned.map(ivRow)}</ListGroup>}

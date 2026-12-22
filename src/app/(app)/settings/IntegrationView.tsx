@@ -26,13 +26,13 @@ export default function IntegrationView({ q }: { q: SettingsState }) {
   return (
     <div className={local.detail}>
       <div className={local.sections}>
-        <ListGroup title="Lien direct" description="À partager dans votre signature email, sur vos réseaux ou sur votre site.">
+        <ListGroup title="Lien direct" description="À partager dans ta signature email, sur tes réseaux ou sur ton site.">
           <ListRow title="Formulaire de demande de devis" description={url} />
           <CopyRow text={url} label="Copier le lien" doneLabel="Lien copié" />
           <ListRow title="Ouvrir dans un nouvel onglet" href={url} target="_blank" rel="noopener noreferrer" />
         </ListGroup>
-        <Snippet title="Intégration iframe" intro="Collez ce code HTML dans votre site pour afficher le formulaire directement dans la page." code={iframeSnippet(url)} />
-        <Snippet title="Bouton flottant" intro="Ajoute un bouton sur votre site qui ouvre le formulaire dans un nouvel onglet. À coller juste avant la balise de fin de page </body>." code={widgetSnippet(url)} />
+        <Snippet title="Intégration iframe" intro="Colle ce code HTML dans ton site pour afficher le formulaire directement dans la page." code={iframeSnippet(url)} />
+        <Snippet title="Bouton flottant" intro="Ce code ajoute un bouton sur ton site qui ouvre le formulaire dans un nouvel onglet. À coller juste avant la balise de fin de page </body>." code={widgetSnippet(url)} />
       </div>
     </div>
   )

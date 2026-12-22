@@ -70,6 +70,8 @@ export type AIQuoteMultiResult = {
 const TEXT_MODEL = 'google/gemini-2.5-flash'
 const VISION_MODEL = 'google/gemini-2.5-flash'
 const FALLBACK_MODEL = 'anthropic/claude-sonnet-4-6'
+// Une demande dictée contient des pauses, des reprises et des corrections à voix haute.
+const SPOKEN_REQUEST_RULE = 'La demande peut être dictée : ignore les hésitations et les mots de remplissage. Quand une précision en corrige une autre (« non », « plutôt », « en fait », « je me suis trompé »), seule la dernière compte. N’écris jamais la valeur abandonnée dans les lignes.'
 const FAST_MODEL_TIMEOUT_MS = 35_000
 const FALLBACK_MODEL_TIMEOUT_MS = 45_000
 
@@ -962,7 +964,7 @@ export async function POST(req: NextRequest) {
     model = TEXT_MODEL
     messages = [
       { role: 'system', content: systemPrompt },
-      { role: 'user', content: `Description des travaux :\n${text.trim()}\n\nRetourne uniquement le JSON.` },
+      { role: 'user', content: `Description des travaux :\n${text.trim()}\n\n${SPOKEN_REQUEST_RULE}\n\nRetourne uniquement le JSON.` },
     ]
   }
 
@@ -1008,7 +1010,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!quotes) {
-      return NextResponse.json({ error: 'Réponse IA invalide, veuillez réessayer' }, { status: 500 })
+      return NextResponse.json({ error: 'Réponse IA invalide, réessaie' }, { status: 500 })
     }
 
     const pricingBeforeNormalization = applyManualPriceKnowledge(
@@ -1059,7 +1061,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/analyze-quote]', err)
     return NextResponse.json({ error: 'Erreur lors de l\'analyse IA' }, { status: 500 })

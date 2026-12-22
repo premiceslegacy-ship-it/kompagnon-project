@@ -76,7 +76,7 @@ export function InviteSheet({ q, open, onClose }: { q: SettingsState; open: bool
   }
 
   async function submit() {
-    if (!isValidInviteEmail(q.inviteEmail)) { q.setInviteError('Saisissez une adresse email valide.'); q.setInviteStatus('error'); return }
+    if (!isValidInviteEmail(q.inviteEmail)) { q.setInviteError('Saisis une adresse email valide.'); q.setInviteStatus('error'); return }
     q.setInviteStatus('sending')
     q.setInviteError(null)
     const result = await sendTeamInvite(q.inviteEmail, q.inviteRoleId)

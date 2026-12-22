@@ -37,7 +37,7 @@ export default function GlobalError({
           symbol="alert"
           code="Erreur technique"
           title="Atelier fait une pause"
-          description="Un imprévu a interrompu l'affichage. Vos données sont à l'abri. Rechargez pour reprendre là où vous en étiez."
+          description="Un imprévu a interrompu l'affichage. Tes données sont à l'abri. Recharge pour reprendre là où tu en étais."
           actions={
             <>
               <ErrorRetryButton onRetry={reset} />

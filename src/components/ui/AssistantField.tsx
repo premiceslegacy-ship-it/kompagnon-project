@@ -20,7 +20,7 @@ export function AssistantField({
   value,
   onChange,
   onSubmit,
-  placeholder = 'Pose ta question…',
+  placeholder = 'Pose ta question',
   suggestions = [],
   disabled = false,
   loading = false,
@@ -40,7 +40,7 @@ export function AssistantField({
     <div className={styles.root} data-state={state} aria-busy={loading || undefined}>
       <div className={styles.surface}>
         <form className={styles.form} onSubmit={submit} aria-label="Assistant">
-          <label className={styles.visuallyHidden} htmlFor={inputId}>Votre demande</label>
+          <label className={styles.visuallyHidden} htmlFor={inputId}>Ta demande</label>
           <textarea
             id={inputId}
             className={styles.input}

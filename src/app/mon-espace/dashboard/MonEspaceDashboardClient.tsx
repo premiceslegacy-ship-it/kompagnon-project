@@ -194,7 +194,7 @@ export default function MonEspaceDashboardClient({
 
   const handleDeclareAbsence = async () => {
     setAbsenceError(null)
-    if (!absenceStart || !absenceEnd) { setAbsenceError('Indiquez une date de début et de fin.'); return }
+    if (!absenceStart || !absenceEnd) { setAbsenceError('Indique une date de début et de fin.'); return }
     if (absenceEnd < absenceStart) { setAbsenceError('La date de fin doit être après la date de début.'); return }
 
     setAbsenceSaving(true)
@@ -226,8 +226,8 @@ export default function MonEspaceDashboardClient({
   const handlePoint = async () => {
     setPError(null)
     const h = parseFloat(pHours.replace(',', '.'))
-    if (!pChantier) { setPError('Choisissez un chantier.'); return }
-    if (isNaN(h) || h <= 0 || h > 24) { setPError('Indiquez un nombre d’heures entre 0 et 24.'); return }
+    if (!pChantier) { setPError('Choisis un chantier.'); return }
+    if (isNaN(h) || h <= 0 || h > 24) { setPError('Indique un nombre d’heures entre 0 et 24.'); return }
     setPSaving(true)
     const { error } = await pointMyHoursFromSpace({
       chantierId: pChantier,
@@ -262,8 +262,8 @@ export default function MonEspaceDashboardClient({
 
   const handleUploadPhoto = async () => {
     setPhError(null)
-    if (!phChantier) { setPhError('Choisissez un chantier.'); return }
-    if (!phFile) { setPhError('Choisissez ou prenez une photo.'); return }
+    if (!phChantier) { setPhError('Choisis un chantier.'); return }
+    if (!phFile) { setPhError('Choisis ou prends une photo.'); return }
     if (phFile.size > MAX_MEMBER_PHOTO_SIZE) { setPhError('Photo trop volumineuse (10 Mo maximum).'); return }
 
     setPhSaving(true)
@@ -272,7 +272,7 @@ export default function MonEspaceDashboardClient({
       file = await compressImageToJpeg(phFile)
     } catch (err) {
       setPhSaving(false)
-      setPhError(err instanceof Error ? err.message : 'Photo illisible, réessayez avec un autre format.')
+      setPhError(err instanceof Error ? err.message : 'Photo illisible, réessaie avec un autre format.')
       return
     }
     const fd = new FormData()
@@ -372,7 +372,7 @@ export default function MonEspaceDashboardClient({
     setReportSending(false)
     if (error) { setReportError(error); return }
     setShowReport(false)
-    setHud(`Rapport envoyé à ${member.email ?? 'votre adresse'}`)
+    setHud(`Rapport envoyé à ${member.email ?? 'ton adresse'}`)
   }
 
   const handleLogout = async () => {
@@ -574,7 +574,7 @@ export default function MonEspaceDashboardClient({
       )}
 
       {sortedPointageDates.length === 0 ? (
-        <EmptyState title="Aucune heure pointée ce mois-ci" description="Vos pointages du mois apparaîtront ici." />
+        <EmptyState title="Aucune heure pointée ce mois-ci" description="Tes pointages du mois apparaîtront ici." />
       ) : sortedPointageDates.map(date => {
         const rows = pointagesByDay[date]
         const dayTotal = rows.reduce((s, p) => s + p.hours, 0)
@@ -643,7 +643,7 @@ export default function MonEspaceDashboardClient({
           </li>
           <ListRow
             title={phFile ? phFile.name : 'Prendre ou choisir une photo'}
-            description={phFile ? 'Appuyez pour changer de photo' : undefined}
+            description={phFile ? 'Appuie pour changer de photo' : undefined}
             onClick={() => photoInputRef.current?.click()}
           />
         </ListGroup>
@@ -686,7 +686,7 @@ export default function MonEspaceDashboardClient({
         ) : absenceConflicts.length > 0 ? (
           <ListGroup
             title={`${plural(absenceConflicts.length, 'créneau déjà planifié', 'créneaux déjà planifiés')} sur cette période`}
-            description="Prévenez votre responsable : ces créneaux restent à traiter."
+            description="Préviens ton responsable : ces créneaux restent à traiter."
           >
             {absenceConflicts.map(slot => (
               <ListRow key={slot.id} title={slot.chantier_title} description={`${fmtDate(slot.planned_date)}${slot.start_time ? ` - ${slot.start_time.slice(0, 5)}` : ''}`} />

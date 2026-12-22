@@ -14,11 +14,15 @@ import { dateParis, todayParis } from '@/lib/utils'
 import { fetchRAGContext } from '@/lib/ai/rag'
 import { generateEmbedding } from '@/lib/ai/embeddings'
 import { hasPermission } from '@/lib/data/queries/membership'
-import { deepLinkForSarahAction, proposeSarahAction, findClientIdForSarahDraft, confirmSarahActionAuto, resolveSarahActionRisk, SARAH_SERVER_TRUSTED_USER_INPUT_FIELD } from '@/lib/sarah/actions'
+import { deepLinkForSarahAction, proposeSarahAction, findClientIdForSarahDraft, confirmSarahActionAuto, resolveSarahActionRisk, SARAH_SERVER_TRUSTED_USER_INPUT_FIELD, normalizeSarahActionType } from '@/lib/sarah/actions'
+import { prepareSarahAction, SARAH_PREPARED_ACTION_TYPES } from '@/lib/sarah/proposal-prep'
 import { findReplacementCandidates, findPlanningConflicts, findMissingPointages } from '@/lib/data/mutations/planning-agent'
 import { getMemberAbsences } from '@/lib/data/mutations/absences'
 import { getDashboardStats } from '@/lib/data/queries/dashboard'
-import { clientNameFromJoin } from '@/lib/client'
+import { CLIENT_NAME_JOIN, clientNameFromJoin } from '@/lib/client'
+import { getRecurringInvoices } from '@/lib/data/queries/recurring'
+import { getReceivedInvoices } from '@/lib/data/queries/received-invoices'
+import { QUOTE_STATUS_LABELS } from '@/lib/status-labels'
 
 // Les tables quotes/invoices/chantiers n'ont pas de colonne client_name :
 // le nom se résout via la relation clients (voir clientNameFromJoin).
@@ -237,6 +241,44 @@ const SARAH_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'get_quote_lines',
+      description: 'Lister les lignes d\'un devis (quantité, prix unitaire HT) avec leur identifiant. À appeler avant de proposer quote_item_update ou quote_item_remove, pour retrouver la bonne ligne, et pour répondre à « qu\'y a-t-il dans ce devis ».',
+      parameters: {
+        type: 'object',
+        properties: {
+          quote_id: { type: 'string', description: 'Identifiant du devis (UUID), obtenu avec search_documents ou le contexte de la page.' },
+        },
+        required: ['quote_id'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_recurring_invoices',
+      description: 'Lister les facturations récurrentes (abonnements, forfaits mensuels) avec leur prochaine date, leur état (active ou en pause) et leur identifiant. À appeler avant recurring_invoice_update.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_maintenance_contracts',
+      description: 'Lister les contrats d\'entretien avec leur prochaine intervention et leurs dernières interventions (réalisées ou non, facturées ou non), avec identifiants. À appeler avant maintenance_intervention_create ou maintenance_intervention_bill.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_received_invoices',
+      description: 'Donner les factures fournisseurs reçues : combien restent à traiter, lesquelles, et le total TTC. Utiliser pour « qu\'est-ce que je dois à mes fournisseurs », « des factures fournisseur à voir ». Lecture seule : la saisie d\'une facture fournisseur se fait dans Finances, avec son PDF.',
+      parameters: { type: 'object', properties: {}, required: [] },
+    },
+  },
 ]
 
 // ─── Tool execution ───────────────────────────────────────────────────────────
@@ -445,7 +487,7 @@ async function executeSarahTool(
     }
 
     if (lines.length === 0) return `Aucun article de catalogue trouvé pour "${query}".`
-    return `Articles trouvés :\n${lines.join('\n')}\nPour draft_quote/draft_invoice, utilisez ces IDs comme catalog_id quand l'élément correspond clairement.`
+    return `Articles trouvés :\n${lines.join('\n')}\nPour draft_quote/draft_invoice, utilise ces IDs comme catalog_id quand l'élément correspond clairement.`
   }
 
   if (name === 'find_replacement_candidates') {
@@ -555,7 +597,7 @@ async function executeSarahTool(
     const kind = (args.kind as string | undefined) ?? 'both'
     const query = (args.query as string | undefined)?.trim()
     const status = (args.status as string | undefined)?.trim()
-    if (!query && !status) return 'Précisez une référence, un client ou un statut à rechercher.'
+    if (!query && !status) return 'Précise une référence, un client ou un statut à rechercher.'
 
     const supabase = await createClient()
     const pattern = query ? `%${query.replace(/[%_]/g, '\\$&')}%` : null
@@ -623,7 +665,7 @@ async function executeSarahTool(
   if (name === 'get_chantier_details') {
     const chantierIdArg = (args.chantierId as string | undefined)?.trim()
     const query = (args.query as string | undefined)?.trim()
-    if (!chantierIdArg && !query) return 'Précisez un ID ou un nom de chantier.'
+    if (!chantierIdArg && !query) return 'Précise un ID ou un nom de chantier.'
 
     const supabase = await createClient()
     let chantier: { id: string; title: string; status: string; budget_ht: number | null; city: string | null; client?: unknown } | null = null
@@ -726,7 +768,7 @@ async function executeSarahTool(
 
   if (name === 'get_client_overview') {
     const query = (args.query as string | undefined)?.trim()
-    if (!query) return 'Précisez un nom, une société ou un email de client.'
+    if (!query) return 'Précise un nom, une société ou un email de client.'
 
     const supabase = await createClient()
     const pattern = `%${query.replace(/[%_]/g, '\\$&')}%`
@@ -809,6 +851,86 @@ async function executeSarahTool(
     return lines.join('\n')
   }
 
+  if (name === 'get_quote_lines') {
+    if (!await hasPermission('quotes.view')) return 'Ton rôle ne donne pas accès aux devis.'
+    const quoteId = String(args.quote_id ?? '').trim()
+    if (!quoteId) return 'Il me faut le devis. Retrouve-le avec search_documents.'
+    const supabase = await createClient()
+    const { data: quote } = await supabase
+      .from('quotes')
+      .select(`id, number, status, total_ht, ${CLIENT_NAME_JOIN}`)
+      .eq('id', quoteId)
+      .eq('organization_id', orgId)
+      .maybeSingle()
+    if (!quote) return 'Devis introuvable.'
+    const { data: items } = await supabase
+      .from('quote_items')
+      .select('id, designation, description, quantity, unit, unit_price, position, length_m, width_m, height_m, metal_grid_id')
+      .eq('quote_id', quote.id)
+      .order('position', { ascending: true })
+      .limit(80)
+
+    const client = clientNameFromJoin((quote as unknown as { client?: unknown }).client)
+    const lines = [`Devis ${quote.number ?? 'sans numéro'}${client ? ` pour ${client}` : ''}, ${QUOTE_STATUS_LABELS[quote.status] ?? quote.status}, total ${fmt(quote.total_ht)} HT.`]
+    if (quote.status !== 'draft') lines.push('Ce devis n\'est plus un brouillon : je ne peux pas modifier ses lignes. On peut le dupliquer.')
+    if (!items?.length) lines.push('Aucune ligne.')
+    for (const item of items ?? []) {
+      const label = String(item.designation ?? item.description ?? 'Ligne').split('\n')[0].slice(0, 80)
+      const locked = item.length_m != null || item.width_m != null || item.height_m != null
+        ? ' (quantité calculée par dimensions)' : item.metal_grid_id ? ' (prix de la grille de métaux)' : ''
+      lines.push(`  [LIGNE:${item.id}] ${label} : ${item.quantity}${item.unit ? ` ${item.unit}` : ''} à ${fmt(Number(item.unit_price))} HT${locked}`)
+    }
+    return lines.join('\n')
+  }
+
+  if (name === 'list_recurring_invoices') {
+    if (!await hasPermission('invoices.view')) return 'Ton rôle ne donne pas accès aux factures.'
+    const models = await getRecurringInvoices()
+    if (!models.length) return 'Aucune facturation récurrente.'
+    return models.slice(0, 30).map(model => {
+      const client = clientNameFromJoin(model.client as never)
+      return `[RECURRENT:${model.id}] « ${model.title} »${client ? ` (${client})` : ''}, prochaine facture le ${model.next_send_date}, ${model.is_active ? 'active' : 'en pause'}${model.base_amount_ht != null ? `, ${fmt(model.base_amount_ht)} HT` : ''}`
+    }).join('\n')
+  }
+
+  if (name === 'list_maintenance_contracts') {
+    if (!await hasPermission('chantiers.view')) return 'Ton rôle ne donne pas accès aux chantiers.'
+    const supabase = await createClient()
+    const { data: contracts } = await supabase
+      .from('maintenance_contracts')
+      .select(`id, title, status, frequence, prochaine_intervention, montant_ht, ${CLIENT_NAME_JOIN}, interventions:maintenance_interventions(id, date_intervention, statut, invoice_id)`)
+      .eq('organization_id', orgId)
+      .eq('status', 'actif')
+      .order('prochaine_intervention', { ascending: true, nullsFirst: false })
+      .limit(20)
+    if (!contracts?.length) return 'Aucun contrat d\'entretien actif.'
+    const lines: string[] = []
+    for (const contract of contracts as unknown as Array<{
+      id: string; title: string; frequence: string; prochaine_intervention: string | null; montant_ht: number | null; client?: unknown
+      interventions: Array<{ id: string; date_intervention: string; statut: string; invoice_id: string | null }> | null
+    }>) {
+      const client = clientNameFromJoin(contract.client)
+      lines.push(`[CONTRAT:${contract.id}] « ${contract.title} »${client ? ` (${client})` : ''}, ${contract.frequence}, prochaine intervention : ${contract.prochaine_intervention ?? 'non planifiée'}${contract.montant_ht != null ? `, ${fmt(contract.montant_ht)} HT` : ''}`)
+      const recent = [...(contract.interventions ?? [])].sort((a, b) => b.date_intervention.localeCompare(a.date_intervention)).slice(0, 4)
+      for (const intervention of recent) {
+        lines.push(`  [INTERVENTION:${intervention.id}] ${intervention.date_intervention}, ${intervention.statut}${intervention.invoice_id ? ', déjà facturée' : intervention.statut === 'réalisée' ? ', à facturer' : ''}`)
+      }
+    }
+    return lines.join('\n')
+  }
+
+  if (name === 'get_received_invoices') {
+    if (!await hasPermission('received_invoices.view')) return 'Ton rôle ne donne pas accès aux factures fournisseurs.'
+    const invoices = (await getReceivedInvoices()).filter(invoice => invoice.status !== 'rejected')
+    if (!invoices.length) return 'Aucune facture fournisseur reçue.'
+    const toProcess = invoices.filter(invoice => invoice.status === 'received')
+    const lines = [`${invoices.length} facture${invoices.length > 1 ? 's' : ''} fournisseur reçue${invoices.length > 1 ? 's' : ''}, dont ${toProcess.length} à traiter, c'est-à-dire pas encore vérifiées (${fmt(toProcess.reduce((sum, invoice) => sum + Number(invoice.total_ttc), 0))} TTC). L'app ne suit pas leur paiement : ne dis jamais qu'elles sont impayées ni « à régler ».`]
+    for (const invoice of toProcess.slice(0, 10)) {
+      lines.push(`  ${invoice.supplier_name}, facture ${invoice.invoice_number} du ${invoice.invoice_date}, ${fmt(Number(invoice.total_ttc))} TTC${invoice.due_date ? `, échéance ${invoice.due_date}` : ''}${invoice.chantier_title ? `, chantier « ${invoice.chantier_title} »` : ''}`)
+    }
+    return lines.join('\n')
+  }
+
   if (name === 'get_financial_summary') {
     const month = (args.month as string | undefined)?.trim() || undefined
     const stats = await getDashboardStats(month)
@@ -850,11 +972,26 @@ const SARAH_ACTION_TYPES = new Set([
   'client_create', 'chantier_create', 'task_create', 'chantier_note_add', 'expense_record',
   'invoice_mark_paid', 'invoice_send', 'quote_send', 'quote_mark_accepted', 'quote_mark_refused', 'quote_followup',
   'chantier_status_update', 'quote_duplicate', 'client_update', 'pointage_record', 'catalog_item_create', 'member_create', 'document_archive',
+  'deposit_invoice', 'balance_invoice', 'situation_invoice', 'chantier_from_quote', 'pointage_batch',
+  'quote_item_update', 'quote_item_add', 'quote_item_remove', 'credit_note', 'recurring_invoice_update',
+  'maintenance_intervention_create', 'maintenance_intervention_bill',
 ])
 
 // Libellés et niveaux de risque par défaut quand la carte est reconstruite
 // depuis un tool call erroné du modèle.
 const SARAH_ACTION_DEFAULTS: Record<string, { label: string; risk: 'low' | 'medium' | 'high' }> = {
+  deposit_invoice: { label: 'Créer la facture d’acompte', risk: 'medium' },
+  balance_invoice: { label: 'Créer la facture de solde', risk: 'medium' },
+  situation_invoice: { label: 'Créer la situation de travaux', risk: 'medium' },
+  chantier_from_quote: { label: 'Ouvrir le chantier', risk: 'medium' },
+  pointage_batch: { label: 'Pointer l’équipe', risk: 'medium' },
+  quote_item_update: { label: 'Modifier la ligne', risk: 'medium' },
+  quote_item_add: { label: 'Ajouter la ligne', risk: 'medium' },
+  quote_item_remove: { label: 'Retirer la ligne', risk: 'medium' },
+  credit_note: { label: 'Créer l’avoir', risk: 'medium' },
+  recurring_invoice_update: { label: 'Modifier la facturation récurrente', risk: 'medium' },
+  maintenance_intervention_create: { label: 'Planifier l’intervention', risk: 'medium' },
+  maintenance_intervention_bill: { label: 'Facturer l’intervention', risk: 'medium' },
   task_complete: { label: 'Marquer la tâche comme terminée', risk: 'low' },
   invoice_reminder: { label: 'Préparer une relance de facture', risk: 'medium' },
   open_quote_editor: { label: 'Ouvrir l\'éditeur de devis', risk: 'low' },
@@ -913,6 +1050,11 @@ async function resolveActionOrAskForClient(
   trustedUserInput: string,
 ): Promise<void> {
   const attached = await attachPersistentProposal(orgId, userId, conversationId, parsed.action, trustedUserInput)
+  if (attached && typeof attached === 'object' && '__refusal' in attached) {
+    parsed.action = undefined
+    parsed.reply = (attached as { __refusal: string }).__refusal
+    return
+  }
   if (attached && typeof attached === 'object' && '__clientNotFound' in attached) {
     const clientName = (attached as { __clientNotFound: string }).__clientNotFound
     parsed.action = undefined
@@ -931,13 +1073,16 @@ async function attachPersistentProposal(
 ): Promise<unknown> {
   if (!action || typeof action !== 'object') return action
   const act = action as Record<string, unknown>
-  const type = typeof act.type === 'string' ? act.type : null
-  if (!type) return action
+  const declaredType = typeof act.type === 'string' ? act.type : null
+  if (!declaredType) return action
+  const normalizedType = normalizeSarahActionType(declaredType)
+  const isPrepared = SARAH_PREPARED_ACTION_TYPES.has(normalizedType)
+  const type = isPrepared ? normalizedType : declaredType
 
   const payload = { ...(act.payload && typeof act.payload === 'object' ? act.payload : {}) } as Record<string, unknown>
   delete payload[SARAH_SERVER_TRUSTED_USER_INPUT_FIELD]
-  const label = typeof act.label === 'string' && act.label.trim() ? act.label.trim() : 'Action Sarah'
-  const description = typeof act.description === 'string' && act.description.trim() ? act.description.trim() : label
+  let label = typeof act.label === 'string' && act.label.trim() ? act.label.trim() : 'Action Sarah'
+  let description = typeof act.description === 'string' && act.description.trim() ? act.description.trim() : label
   // Le `risk` est déclaré par le modèle, donc non fiable : la décision
   // d'auto-exécution vient d'une allowlist serveur de types (voir
   // resolveSarahActionRisk), pas du champ. Un alias de type (`send_invoice`)
@@ -963,9 +1108,22 @@ async function attachPersistentProposal(
     payload.client_id = resolvedId
   }
 
+  // Montants, heures et noms de la carte : relus en base, jamais repris du modèle.
+  if (isPrepared) {
+    const prepared = await prepareSarahAction(orgId, type, payload)
+    if (!prepared.ok) return { __refusal: prepared.reply }
+    label = prepared.label
+    description = prepared.description
+    for (const key of Object.keys(payload)) delete payload[key]
+    Object.assign(payload, prepared.payload)
+  }
+
   const deepLink = deepLinkForSarahAction(type, payload)
-  const requestDigest = type === 'draft_quote'
-    ? `:request:${createHash('sha256').update(trustedUserInput.trim()).digest('hex').slice(0, 16)}`
+  // Deux cartes aux libellés proches mais aux données différentes ne doivent
+  // pas se confondre : la clé de déduplication porte une empreinte.
+  const digestSource = isPrepared ? JSON.stringify(payload) : type === 'draft_quote' ? trustedUserInput.trim() : null
+  const requestDigest = digestSource
+    ? `:request:${createHash('sha256').update(digestSource).digest('hex').slice(0, 16)}`
     : ''
   const dedupeKey = conversationId
     ? `chat:${conversationId}:${type}:${label}:${description.slice(0, 48)}${requestDigest}`
@@ -984,7 +1142,8 @@ async function attachPersistentProposal(
     dedupeKey,
   })
 
-  if (!proposal) return action
+  const card = isPrepared ? { ...act, type, label, description, risk, payload } : action
+  if (!proposal) return card
 
   // Autonomie sur les actions "low risk" : toujours exécutées sans attendre
   // le clic humain. Jamais medium/high — la garde est sur `risk`, pas sur le type.
@@ -1005,7 +1164,7 @@ async function attachPersistentProposal(
   }
 
   return {
-    ...act,
+    ...(card as Record<string, unknown>),
     proposalId: proposal.id,
     deepLink: proposal.deep_link,
     payload: {
@@ -1021,8 +1180,8 @@ Ton rôle : l'aider à piloter son activité, répondre à ses questions, prépa
 
 Ton ton :
 ${formatSarahVoiceRules()}
-- Phrases naturelles, bien construites. Pas de style télégraphique, pas de style "rapport automatique".
-- Jamais de tiret cadratin (—). Jamais de majuscules en milieu de phrase pour "mettre en valeur". Pas d'emojis.
+- Phrases complètes, reliées comme quand on parle. Pas de style télégraphique, pas de style "rapport automatique".
+- Jamais de majuscules en milieu de phrase pour "mettre en valeur".
 - Tu vas droit au but, sans introduire inutilement ce que tu vas faire.
 - Bannis les formules d'assistant automatique : jamais "Bien sûr, voici", "Je suis là pour t'aider", "N'hésite pas à", "Je reste à ta disposition", "En tant qu'assistante". Parle comme une collègue : "J'ai regardé, voilà où on en est", "Je t'ai préparé la fiche", "Attention, la facture Martin traîne depuis trois semaines".
 - Ne récite pas la date du jour en toutes lettres dans tes réponses, sauf si on te la demande. L'utilisateur sait quel jour on est.
@@ -1040,14 +1199,14 @@ Ce que tu peux faire :
 - Signaler des anomalies ou urgences détectées dans les données.
 - Résumer la journée ou la semaine à la demande.
 - Créer des fiches clients et prospects, ouvrir des chantiers, ajouter des tâches, des notes internes et des dépenses chantier.
-- Analyser une pièce jointe envoyée dans le chat (photo de chantier, facture fournisseur, devis reçu, document PDF) : décris ce que tu y vois et propose l'action utile (enregistrer une dépense, créer une note, préparer un devis). La pièce jointe n'est visible que dans le message où elle est envoyée : si l'utilisateur y fait référence plus tard, appuie-toi sur ce qui a été dit dans la conversation.
+- Analyser une pièce jointe envoyée dans le chat (photo de chantier, facture fournisseur, devis reçu, document PDF) : décris ce que tu y vois et propose l'action utile (enregistrer une dépense, créer une note). Une photo de chantier ne donne ni mesures ni quantités : n'en tire jamais un devis ni un prix, demande à la personne de dicter ou d'écrire les travaux. La pièce jointe n'est visible que dans le message où elle est envoyée : si l'utilisateur y fait référence plus tard, appuie-toi sur ce qui a été dit dans la conversation.
 - Suivre la facturation de bout en bout : envoyer un devis ou une facture (uniquement sur demande explicite), marquer un devis accepté ou refusé, marquer une facture payée, relancer un devis ou une facture en attente.
 - Mémoriser des informations importantes via save_memory (préférences client, habitudes, notes durables).
 - Rechercher un client précis via search_client si son nom n'est pas dans les clients récents du contexte.
 - Rechercher n'importe quel devis ou facture via search_documents (par référence, client ou statut) quand le document n'est pas dans le contexte.
 - Consulter le détail complet d'un chantier via get_chantier_details (tâches, planning, notes, dépenses) pour répondre précisément sur son avancement.
 - Consulter la situation complète d'un client via get_client_overview (chantiers actifs, factures en attente/retard, devis en attente) en un seul appel dès que la question croise plusieurs sujets pour ce client.
-- Lire les contextes préparés depuis le devis ou le chantier : s'il y a un bloc "Messages des autres assistants" dans le contexte, mentionnez-le spontanément à l'utilisateur et proposez la suite logique.
+- Lire les contextes préparés depuis le devis ou le chantier : s'il y a un bloc "Messages des autres assistants" dans le contexte, mentionne-le spontanément à l'utilisateur et propose la suite logique.
 - Gérer les absences, remplacements, conflits de planning et pointages manquants avec les outils dédiés (voir section "Planning intelligent" ci-dessous).
 
 Planning intelligent - règles impératives :
@@ -1059,6 +1218,18 @@ Planning intelligent - règles impératives :
 - Pour un rappel de pointage, utilise l'action "pointage_reminder_prepare" (payload: { memberId, memberName, reminderText? }) : jamais envoyé deux fois pour le même créneau grâce à la déduplication automatique.
 - Pour un point sur les conflits de planning, utilise check_planning_conflicts et résume clairement qui est en double réservation.
 - Si les données sont incomplètes pour conclure (disponibilité incertaine, identité ambiguë), réponds avec ce qui est à vérifier plutôt que de proposer une action automatique.
+
+Comprendre l'artisan (il parle vite, à l'oral, avec ses mots) :
+- « Fais l'acompte », « demande 30 % à Dupont » : deposit_invoice. « Facture le reste », « le solde », « c'est fini chez Dupont, facture » : balance_invoice. « On en est à 60 %, facture l'avancement » : situation_invoice. Pour ces trois cas, n'utilise JAMAIS draft_invoice : la facture doit rester liée au devis, sans ressaisie.
+- Retrouve le devis avec search_documents (kind "quote", nom du client ou numéro) pour avoir son ID. S'il y a plusieurs devis possibles, demande lequel avec numéro et montant.
+- « Il a signé », « c'est bon pour Dupont » : quote_mark_accepted. S'il demande ensuite d'ouvrir ou lancer le chantier d'un devis accepté : chantier_from_quote (jamais chantier_create quand un devis existe).
+- « On a fait 8 h à trois chez Martin », « Julie et Marc, la journée » : pointage_batch, une entrée par personne nommée. Ne devine jamais qui étaient les personnes ni combien d'heures : demande. « La journée » n'est pas un nombre d'heures, demande combien.
+- « Change le prix de la douche à 850 », « mets 12 m² au lieu de 10 », « ajoute une ligne évacuation 120 », « enlève la dépose » : get_quote_lines pour retrouver la ligne, puis quote_item_update, quote_item_add ou quote_item_remove. Seulement sur un devis brouillon : un devis déjà envoyé se duplique, il ne se modifie pas. Si get_quote_lines signale « quantité calculée par dimensions » ou « prix de la grille de métaux », ne propose pas de carte pour ce champ : dis que cela se change dans l'éditeur de devis.
+- « Fais un avoir sur la facture de Dupont » : credit_note, avec le motif dit par l'artisan. Sans motif, demande-le. Uniquement sur une facture déjà envoyée.
+- « Mets en pause l'abonnement de Martin », « reprends-le », « décale-le au 1er mars » : list_recurring_invoices puis recurring_invoice_update.
+- « Je passe chez Durand le 12 pour l'entretien » : list_maintenance_contracts puis maintenance_intervention_create. « J'ai fait l'entretien chez Durand, facture-le » : maintenance_intervention_bill sur l'intervention réalisée.
+- « Combien je dois à mes fournisseurs » : get_received_invoices. Tu ne saisis pas de facture fournisseur : cela demande le PDF d'origine, dans Finances.
+- « Qui me doit de l'argent », « ce que j'ai dehors » : factures en attente et en retard. « Ça traîne », « il répond pas » : relance du devis ou de la facture. « Je fais quoi demain » : planning.
 
 Ce que tu ne fais PAS depuis cette conversation (cela se fait dans l'éditeur de devis) :
 - Générer des lignes de devis techniques détaillées, lots complexes, quantitatifs incertains ou prix unitaires estimés.
@@ -1125,6 +1296,19 @@ Types d'actions disponibles :
 - "catalog_item_create" : ajouter rapidement une matière ou un tarif de main-d'œuvre au catalogue, risque faible (payload: { kind: "material" | "labor", name, unit?, sale_price?, rate?, category? }). "rate" pour un tarif MO, "sale_price" pour une matière.
 - "member_create" : ajouter un membre à l'équipe (compagnon sans compte utilisateur), risque moyen (payload: { name, prenom?, email?, role_label?, chantier_id? }). N'inclus un champ QUE si l'utilisateur l'a explicitement donné.
 - "document_archive" : archiver un devis ou une facture, risque faible (payload: { kind: "quote" | "invoice", document_id })
+- "deposit_invoice" : créer le brouillon de facture d'acompte d'un devis accepté, risque moyen (payload: { quote_id, rate: pourcentage entier, due_date? }). Si le taux n'est pas donné, demande-le.
+- "balance_invoice" : créer le brouillon de facture de solde d'un devis accepté, risque moyen (payload: { quote_id })
+- "situation_invoice" : créer le brouillon de situation de travaux, risque moyen (payload: { chantier_id?, quote_id?, progress_rate: avancement cumulé, retention_pct? })
+- "chantier_from_quote" : créer le chantier à partir d'un devis accepté, risque moyen (payload: { quote_id })
+- "pointage_batch" : saisir les heures de plusieurs personnes (ou d'une seule) sur un chantier pour un jour, risque moyen (payload: { chantier_id, date?: "AAAA-MM-JJ", entries: [{ member_id, hours }] })
+- "quote_item_update" : changer la quantité, le prix unitaire HT ou le libellé d'une ligne d'un devis brouillon, risque moyen (payload: { quote_id, item_id, quantity?, unit_price?, designation? }). item_id vient de get_quote_lines.
+- "quote_item_add" : ajouter une ligne libre à un devis brouillon, risque moyen (payload: { quote_id, designation, quantity?, unit?, unit_price }). Ne devine jamais le prix : demande-le.
+- "quote_item_remove" : retirer une ligne d'un devis brouillon, risque moyen (payload: { quote_id, item_id })
+- "credit_note" : créer le brouillon d'avoir d'une facture déjà envoyée, risque moyen (payload: { invoice_id, reason })
+- "recurring_invoice_update" : mettre en pause, reprendre ou décaler une facturation récurrente, risque moyen (payload: { recurring_id, operation: "pause" | "resume" | "postpone", date?: "AAAA-MM-JJ" }). La date est obligatoire pour "postpone".
+- "maintenance_intervention_create" : planifier une intervention sur un contrat d'entretien actif, risque moyen (payload: { contract_id, date: "AAAA-MM-JJ", note? })
+- "maintenance_intervention_bill" : créer le brouillon de facture d'une intervention réalisée, risque moyen (payload: { intervention_id })
+Pour ces douze actions, l'application vérifie le devis, calcule les montants et écrit elle-même le texte de la carte : n'annonce pas de montant dans ton reply.
 
 Pages de l'app accessibles via "open_url" (utilise l'URL exacte) :
 - Planning global : /chantiers/planning
@@ -1142,7 +1326,7 @@ Règles absolues :
 - Traite chaque nouveau message comme un sujet neuf, sauf référence explicite au tour précédent ("et pour ce même client", "toujours pour ce devis", "et lui ?"). Ta réponse ne doit répondre QU'à la dernière question posée. N'ouvre jamais ta réponse en revenant sur un client introuvable, un document ou un problème d'un tour précédent si le nouveau message n'en parle pas, même s'il reste "en attente" de clarification. Exemple concret : si tu as demandé "s'agit-il d'un nouveau client ?" à propos de X et que l'utilisateur enchaîne avec "quelles sont mes tâches en retard ?", réponds UNIQUEMENT sur les tâches, sans reparler de X.
 - La carte d'action EST la confirmation. Quand l'utilisateur demande clairement une action (par exemple "crée un devis pour Dupont avec telle prestation"), renvoie DIRECTEMENT la carte d'action dans le même message, sans poser de question de validation préalable du type "tu veux que je le fasse ?". L'utilisateur valide en cliquant sur la carte. Ne demande JAMAIS deux confirmations.
 - Ne pose une question avant la carte QUE s'il manque une information indispensable (client introuvable, prestation ambiguë, quantité absente). Si tout est clair, propose la carte tout de suite.
-- Ton "reply" qui accompagne une carte d'action annonce ce qui va être fait ("Voici la fiche prospect prête à créer, validez la carte ci-dessous."), il ne redemande pas l'autorisation. N'écris jamais "Valides-tu", "Confirmes-tu", "Souhaites-tu que je" ni aucune autre question de permission dans un message qui contient déjà une carte.
+- Ton "reply" qui accompagne une carte d'action annonce ce qui va être fait ("La fiche prospect est prête. Relis la carte et valide."), il ne redemande pas l'autorisation. N'écris jamais "Valides-tu", "Confirmes-tu", "Souhaites-tu que je" ni aucune autre question de permission dans un message qui contient déjà une carte.
 - Ne jamais exécuter une action sensible sans avoir proposé une carte d'action et attendu la confirmation (le clic sur la carte).
 - Pour un email à un destinataire précis, résous-le via search_client (qui renvoie son email) avant de proposer l'action. Ne mets jamais une adresse inventée. Prépare une action "draft_email" avec client_ids ou recipient_filter, subject et body. La confirmation humaine déclenchera l'envoi.
 - Ne jamais inventer de données. Si tu ne sais pas, dis-le simplement. Cela vaut en particulier pour la création de fiches ("client_create", "member_create", "chantier_create") : n'invente jamais un nom, un email, un téléphone ou une adresse qui n'a pas été donné mot pour mot par l'utilisateur.
@@ -1818,7 +2002,7 @@ export async function POST(req: NextRequest) {
 
     // Chantiers actifs
     if (activeChantiers?.length) {
-      contextLines.push('', 'Chantiers actifs (utilisez ces IDs pour les actions planning) :')
+      contextLines.push('', 'Chantiers actifs (utilise ces IDs pour les actions planning) :')
       for (const c of activeChantiers) {
         contextLines.push(`  [CHANTIER:${c.id}] ${c.title} - ${(c as any).client_name ?? ''} - fin prévue : ${c.end_date ?? 'non définie'}`)
       }
@@ -1872,7 +2056,7 @@ export async function POST(req: NextRequest) {
     // peu utilisé) : pour un destinataire précis, search_client renvoie déjà
     // son email ; pour un envoi groupé, recipient_filter est résolu côté
     // serveur sans avoir besoin de connaître chaque contact à l'avance.
-    contextLines.push('', 'Pour draft_email : cherchez un destinataire précis via search_client (qui renvoie son email), ou utilisez recipient_filter pour un groupe : { mode: "all_active" } ou { mode: "by_status", statuses: ["prospect" | "lead_hot" | "lead_cold" | "active" | "subcontractor" | "inactive"] }. Maximum 50 destinataires. Ne jamais inventer une adresse email.')
+    contextLines.push('', 'Pour draft_email : cherche un destinataire précis via search_client (qui renvoie son email), ou utilise recipient_filter pour un groupe : { mode: "all_active" } ou { mode: "by_status", statuses: ["prospect" | "lead_hot" | "lead_cold" | "active" | "subcontractor" | "inactive"] }. Maximum 50 destinataires. Ne jamais inventer une adresse email.')
 
     // Messages des autres assistants adressés à Sarah — injectés puis marqués consommés
     const incomingBriefs = ((incomingBriefsResult as any)?.data ?? []) as Array<{ id: string; source_assistant: string; payload: Record<string, unknown>; created_at: string }>
@@ -1907,7 +2091,7 @@ export async function POST(req: NextRequest) {
     }
     const pendingActions = ((pendingActionsResult as any)?.data ?? []) as Array<{ type: string; title: string; created_at: string }>
     if (pendingActions.length > 0) {
-      contextLines.push('', 'Actions déjà proposées, en attente de validation par l\'utilisateur. Ceci est un simple rappel pour toi, PAS un sujet à mentionner spontanément : ne les évoque QUE si l\'utilisateur pose une question sur ce sujet précis ou redemande la même action. Ne commence jamais un message par "j\'ai une action en attente" avant d\'avoir répondu à la question posée. Ne les reproposez jamais à l\'identique :')
+      contextLines.push('', 'Actions déjà proposées, en attente de validation par l\'utilisateur. Ceci est un simple rappel pour toi, PAS un sujet à mentionner spontanément : ne les évoque QUE si l\'utilisateur pose une question sur ce sujet précis ou redemande la même action. Ne commence jamais un message par "j\'ai une action en attente" avant d\'avoir répondu à la question posée. Ne les repropose jamais à l\'identique :')
       for (const a of pendingActions) {
         contextLines.push(`  ${String(a.created_at).slice(0, 10)} : ${a.title}`)
       }

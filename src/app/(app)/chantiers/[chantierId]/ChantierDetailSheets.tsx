@@ -138,7 +138,7 @@ export function BillSheet({ q, onClose }: { q: ChantierDetailState; onClose: () 
         <ListGroup>
           {periodic && q.canCreateInvoice && (
             <ListRow
-              title={q.billingGenerating ? 'Génération…' : 'Facture de période'}
+              title={q.billingGenerating ? 'Préparation en cours' : 'Facture de période'}
               description={`${q.billingAmount}${NB}€ HT - prochaine le ${new Date(q.selectedBillingDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}
               disabled={q.billingGenerating}
               onClick={q.handleGeneratePeriodInvoice}
@@ -180,7 +180,7 @@ export function ReportSheet({ q, onClose }: { q: ChantierDetailState; onClose: (
   const preview = `${base}${params.toString() ? `?${params}` : ''}`
   const download = `${base}?download=1${params.toString() ? `&${params}` : ''}`
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Rapport de chantier" description="Laissez la période vide pour couvrir tout le chantier." cancelLabel="Fermer">
+    <Sheet open onOpenChange={o => { if (!o) onClose() }} title="Rapport de chantier" description="Laisse la période vide pour couvrir tout le chantier." cancelLabel="Fermer">
       <div className={styles.stack}>
         <div className={styles.fields}>
           <DateRow label="Du" value={q.pdfFrom} onChange={q.setPdfFrom} />
@@ -192,7 +192,7 @@ export function ReportSheet({ q, onClose }: { q: ChantierDetailState; onClose: (
         </div>
         <ListGroup description={q.emailStatus === 'error' ? q.emailError ?? undefined : q.emailStatus === 'done' ? `Rapport envoyé à ${q.emailRecipient}.` : undefined}>
           <ListRow
-            title={q.emailStatus === 'sending' ? 'Envoi en cours…' : 'Envoyer par email'}
+            title={q.emailStatus === 'sending' ? 'Envoi en cours' : 'Envoyer par email'}
             disabled={q.emailStatus === 'sending'}
             onClick={() => q.handleSendReportEmail()}
           />

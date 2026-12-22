@@ -60,8 +60,8 @@ export default function MaintenanceDepensesSection({
         fd.append('file', file)
         const res = await fetch('/api/ai/scan-receipt', { method: 'POST', body: fd })
         if (!res.ok) {
-          const { error } = await res.json().catch(() => ({ error: 'Erreur réseau' }))
-          return { error: error ?? "Erreur lors de l'analyse." }
+          const { error } = await res.json().catch(() => ({ error: 'Le ticket n’a pas été lu. Saisis le montant à la main.' }))
+          return { error: error ?? 'Le ticket n’a pas été lu. Saisis le montant à la main.' }
         }
         return res.json() as Promise<ScanReceiptResult>
       })(),
@@ -73,8 +73,8 @@ export default function MaintenanceDepensesSection({
 
     const warnings: string[] = []
     if (uploadRes.error) warnings.push(uploadRes.error)
-    if (ocrRes.amountSource === 'unknown') warnings.push('Montant non détecté - renseignez le montant manuellement.')
-    if (ocrRes.confidence === 'low') warnings.push('Ticket peu lisible - vérifiez les valeurs avant d\'enregistrer.')
+    if (ocrRes.amountSource === 'unknown') warnings.push('Montant non détecté - renseigne le montant manuellement.')
+    if (ocrRes.confidence === 'low') warnings.push('Ticket peu lisible - vérifie les valeurs avant d\'enregistrer.')
     if (warnings.length) setScanError(warnings.join(' '))
 
     setSheet({
@@ -145,8 +145,8 @@ export default function MaintenanceDepensesSection({
         {expenses.length > 0 && filtered.length === 0 && <ListRow title="Aucune dépense dans cette catégorie" />}
         <ListRow title="Ajouter une dépense" className={fiche.linkRow} onClick={() => { setScanError(null); setSheet({ expense: null, override: null }) }} />
         <ListRow
-          title={scanning ? 'Analyse du ticket…' : 'Scanner un ticket'}
-          description="Photographiez un ticket pour pré-remplir la dépense."
+          title={scanning ? 'Lecture du ticket' : 'Scanner un ticket'}
+          description="Photographie un ticket pour pré-remplir la dépense."
           leading={<ScanLine size={18} aria-hidden="true" />}
           disabled={scanning}
           onClick={() => scanInput.current?.click()}

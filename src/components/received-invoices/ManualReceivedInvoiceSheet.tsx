@@ -64,7 +64,7 @@ export default function ManualReceivedInvoiceSheet({ open, onOpenChange, onCreat
     if ((selected.type !== 'application/pdf' && !selected.name.toLowerCase().endsWith('.pdf')) || selected.size === 0 || selected.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES) {
       event.currentTarget.value = ''
       setFile(null)
-      setFileError(selected.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES ? 'Le PDF ne doit pas dépasser 10 Mo.' : selected.size === 0 ? 'Ce fichier est vide.' : 'Choisissez un fichier PDF.')
+      setFileError(selected.size > RECEIVED_INVOICE_SOURCE_MAX_BYTES ? 'Le PDF ne doit pas dépasser 10 Mo.' : selected.size === 0 ? 'Ce fichier est vide.' : 'Choisis un fichier PDF.')
       setError(null)
       setCreated(false)
       return
@@ -105,7 +105,7 @@ export default function ManualReceivedInvoiceSheet({ open, onOpenChange, onCreat
     }
 
     if (!createdInvoiceId) {
-      setError('La facture n’a pas été créée. Réessayez.')
+      setError('La facture n’a pas été créée. Réessaie.')
       return
     }
     setCreated(true)
@@ -117,7 +117,7 @@ export default function ManualReceivedInvoiceSheet({ open, onOpenChange, onCreat
       open={open}
       onOpenChange={onOpenChange}
       title="Ajouter une facture fournisseur"
-      description="Importez le PDF original, puis recopiez le fournisseur, le numéro, la date et les montants. Vous pourrez ensuite répartir le HT par chantier."
+      description="Importe le PDF original, puis recopie le fournisseur, le numéro, la date et les montants. Tu pourras ensuite répartir le HT par chantier."
       dismissible={!saving}
     >
       <form className={styles.form} onSubmit={submit} aria-busy={saving || undefined}>
@@ -202,11 +202,11 @@ export default function ManualReceivedInvoiceSheet({ open, onOpenChange, onCreat
         {error && (
           <>
             <p className={styles.error} role="alert">{error}</p>
-            <p className={styles.help}>Vos informations et le PDF restent saisis. Corrigez-les si besoin, puis réessayez.</p>
+            <p className={styles.help}>Tes informations et le PDF restent saisis. Corrige-les si besoin, puis réessaie.</p>
           </>
         )}
         {created && <p className={styles.status} role="status">Facture ajoutée.</p>}
-        <Button className={styles.saveButton} type="submit" loading={saving} loadingText="Ajout en cours…" disabled={!canSubmit}>
+        <Button className={styles.saveButton} type="submit" loading={saving} loadingText="Ajout en cours" disabled={!canSubmit}>
           Ajouter la facture
         </Button>
       </form>

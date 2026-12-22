@@ -209,7 +209,7 @@
   inset: 0;
   z-index: -2;
   border-radius: inherit;
-  background: conic-gradient(from var(--sarah-nav-angle), var(--at-accent), var(--at-ia-rose), var(--at-ia-violet), var(--at-ia-bleu), var(--at-accent));
+  background: conic-gradient(from var(--sarah-nav-angle), var(--at-aura-1), var(--at-aura-2), var(--at-aura-3), var(--at-aura-4), var(--at-aura-5), var(--at-aura-1));
   opacity: 0.9;
 }
 

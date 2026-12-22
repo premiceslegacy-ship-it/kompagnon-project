@@ -40,7 +40,7 @@ export default function ClientEmailRequiredModal({ open, client, documentLabel, 
     setError(null)
     const result = await updateClientEmailInline(client.id, email)
     if (result.error || !result.email) {
-      setError(result.error ?? 'Impossible d’enregistrer l’email.')
+      setError(result.error ?? 'L’email n’a pas été enregistré. Réessaie.')
       setSaving(false)
       return
     }
@@ -54,7 +54,7 @@ export default function ClientEmailRequiredModal({ open, client, documentLabel, 
       open
       onOpenChange={next => { if (!next && !saving) onCancel() }}
       title="Email du client manquant"
-      description={`Ajoutez l’email de ${getClientDisplayName(client)} pour envoyer ${documentLabel}.`}
+      description={`Ajoute l’email de ${getClientDisplayName(client)} pour envoyer ${documentLabel}.`}
       onConfirm={handleSubmit}
       confirmLabel="Enregistrer et envoyer"
       confirmLoading={saving}

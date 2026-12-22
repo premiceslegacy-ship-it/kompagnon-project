@@ -32,7 +32,7 @@ export default function RequestAccessForm() {
     return (
       <div>
         <AuthNotice tone="success">
-          Si cette adresse est enregistrée, un nouveau lien vient d&apos;être envoyé. Vérifiez votre boîte de réception, ainsi que les spams.
+          Si cette adresse est enregistrée, un nouveau lien vient d&apos;être envoyé. Vérifie ta boîte de réception, ainsi que les spams.
         </AuthNotice>
         <AuthLinkButton quiet onClick={() => { setDone(false); setEmail('') }}>
           Saisir une autre adresse
@@ -44,7 +44,7 @@ export default function RequestAccessForm() {
   return (
     <form onSubmit={handleSubmit}>
       <AuthFields>
-        <Field type="text" inputType="email" label="Email" required autoFocus autoComplete="email" placeholder="vous@exemple.fr" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <Field type="text" inputType="email" label="Email" required autoFocus autoComplete="email" placeholder="toi@exemple.fr" value={email} onChange={(event) => setEmail(event.target.value)} />
       </AuthFields>
       <AuthError>{error}</AuthError>
       <Button type="submit" size="lg" loading={loading} loadingText="Envoi…" aria-disabled={!email.trim() ? true : undefined} style={{ width: '100%', marginTop: 22 }}>

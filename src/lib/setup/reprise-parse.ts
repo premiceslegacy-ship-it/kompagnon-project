@@ -203,14 +203,14 @@ function clientRecords(source: RepriseSourceDescriptor, headers: string[], dataR
     const first = text(row.first_name)
     const last = text(row.last_name)
     const questions = []
-    if (!company && !first && !last) questions.push(question('company_name', 'Le nom du client manque dans cette ligne. Complétez-le ou excluez l’enregistrement.'))
+    if (!company && !first && !last) questions.push(question('company_name', 'Le nom du client manque dans cette ligne. Complète-le ou exclus l’enregistrement.'))
     const rawStatus = text(row.status)
     const status = normalizeClientStatus(rawStatus)
-    if (rawStatus && !status) questions.push(question('status', 'Le statut ne correspond pas à une valeur reconnue. Choisissez un statut ou laissez-le vide.', true))
+    if (rawStatus && !status) questions.push(question('status', 'Le statut ne correspond pas à une valeur reconnue. Choisis un statut ou laisse-le vide.', true))
     const paymentTerms = text(row.payment_terms_days)
     const paymentTermsDays = paymentTerms ? parseImportedNumber(paymentTerms) : null
     if (paymentTerms && (paymentTermsDays === null || !Number.isInteger(paymentTermsDays) || paymentTermsDays < 0 || paymentTermsDays > 365)) {
-      questions.push(question('payment_terms_days', 'Le délai de paiement ne peut pas être lu comme un nombre de jours. Corrigez-le ou laissez-le vide.', true))
+      questions.push(question('payment_terms_days', 'Le délai de paiement ne peut pas être lu comme un nombre de jours. Corrige-le ou laisse-le vide.', true))
     }
     const data = {
       company_name: company,
@@ -261,32 +261,32 @@ function quoteRecords(source: RepriseSourceDescriptor, headers: string[], dataRo
     const clientName = text(first.client_nom)
     const status = normalizeQuoteStatus(text(first.statut))
     const title = text(first.titre_projet)
-    if (!number) questions.push(question('number', 'Le numéro d’origine du devis manque. Renseignez-le depuis le document ou excluez le devis.'))
-    if (!issueDate) questions.push(question('issue_date', 'La date d’émission du devis manque ou n’est pas lisible. Renseignez-la depuis la source ou excluez le devis.'))
-    if (!clientName) questions.push(question('client.name', 'Le nom du client manque dans la source. Renseignez-le ou excluez le devis.'))
-    if (!status) questions.push(question('status', 'Le statut historique du devis n’est pas établi. Choisissez-le depuis la source ou excluez le devis.'))
-    if (!title) questions.push(question('title', 'Le titre du devis manque dans la source. Renseignez-le ou excluez le devis.'))
+    if (!number) questions.push(question('number', 'Le numéro d’origine du devis manque. Renseigne-le depuis le document ou exclus le devis.'))
+    if (!issueDate) questions.push(question('issue_date', 'La date d’émission du devis manque ou n’est pas lisible. Renseigne-la depuis la source ou exclus le devis.'))
+    if (!clientName) questions.push(question('client.name', 'Le nom du client manque dans la source. Renseigne-le ou exclus le devis.'))
+    if (!status) questions.push(question('status', 'Le statut historique du devis n’est pas établi. Choisis-le depuis la source ou exclus le devis.'))
+    if (!title) questions.push(question('title', 'Le titre du devis manque dans la source. Renseigne-le ou exclus le devis.'))
     const items = group.map(({ row }, itemIndex) => {
       const description = text(row.designation)
       const quantity = parseImportedNumber(text(row.quantite))
       const unit = text(row.unite)
       const unitPrice = parseImportedNumber(text(row.prix_unitaire_ht))
       const itemVat = parseImportedNumber(text(row.tva))
-      if (!description) questions.push(question(`items.${itemIndex}.description`, 'La désignation de cette ligne manque. Renseignez-la ou excluez le devis.'))
-      if (quantity === null || quantity <= 0) questions.push(question(`items.${itemIndex}.quantity`, 'La quantité de cette ligne manque ou n’est pas lisible. Renseignez-la ou excluez le devis.'))
-      if (!unit) questions.push(question(`items.${itemIndex}.unit`, 'L’unité de cette ligne manque. Renseignez-la depuis la source ou excluez le devis.'))
-      if (unitPrice === null) questions.push(question(`items.${itemIndex}.unit_price`, 'Le prix unitaire HT manque. N’inventez pas de prix : renseignez la valeur d’origine ou excluez le devis.'))
-      if (itemVat === null || itemVat < 0 || itemVat > 100) questions.push(question(`items.${itemIndex}.vat_rate`, 'Le taux de TVA manque ou n’est pas lisible. Renseignez-le depuis la source ou excluez le devis.'))
+      if (!description) questions.push(question(`items.${itemIndex}.description`, 'La désignation de cette ligne manque. Renseigne-la ou exclus le devis.'))
+      if (quantity === null || quantity <= 0) questions.push(question(`items.${itemIndex}.quantity`, 'La quantité de cette ligne manque ou n’est pas lisible. Renseigne-la ou exclus le devis.'))
+      if (!unit) questions.push(question(`items.${itemIndex}.unit`, 'L’unité de cette ligne manque. Renseigne-la depuis la source ou exclus le devis.'))
+      if (unitPrice === null) questions.push(question(`items.${itemIndex}.unit_price`, 'Le prix unitaire HT manque. N’invente pas de prix : renseigne la valeur d’origine ou exclus le devis.'))
+      if (itemVat === null || itemVat < 0 || itemVat > 100) questions.push(question(`items.${itemIndex}.vat_rate`, 'Le taux de TVA manque ou n’est pas lisible. Renseigne-le depuis la source ou exclus le devis.'))
       return { description, quantity, unit, unit_price: unitPrice, vat_rate: itemVat }
     })
     const validUntil = text(first.date_validite) ? parseDate(text(first.date_validite)) : null
-    if (text(first.date_validite) && !validUntil) questions.push(question('valid_until', 'La date de validité n’est pas lisible. Corrigez-la ou laissez-la vide.', true))
+    if (text(first.date_validite) && !validUntil) questions.push(question('valid_until', 'La date de validité n’est pas lisible. Corrige-la ou laisse-la vide.', true))
     const clientType = normalizeHeader(text(first.client_type) ?? '')
     const clientKind = ['particulier', 'individual', 'personnephysique'].includes(clientType)
       ? 'individual'
       : ['professionnel', 'company', 'entreprise', 'societe'].includes(clientType) ? 'company' : null
-    if (text(first.client_type) && !clientKind) questions.push(question('client.type', 'Le type de client n’est pas reconnu. Choisissez entreprise ou particulier.'))
-    if (!text(first.client_type)) questions.push(question('client.type', 'Le type de client manque dans la source. Choisissez entreprise ou particulier.'))
+    if (text(first.client_type) && !clientKind) questions.push(question('client.type', 'Le type de client n’est pas reconnu. Choisis entreprise ou particulier.'))
+    if (!text(first.client_type)) questions.push(question('client.type', 'Le type de client manque dans la source. Choisis entreprise ou particulier.'))
     const data = {
       number,
       title,
@@ -331,14 +331,14 @@ function catalogRecords(source: RepriseSourceDescriptor, headers: string[], data
     if (labor) {
       kind = 'catalog_labor'
       const designation = text(row.designation)
-      if (!designation) questions.push(question('designation', 'La désignation manque dans cette ligne. Complétez-la ou excluez l’enregistrement.'))
+      if (!designation) questions.push(question('designation', 'La désignation manque dans cette ligne. Complète-la ou exclus l’enregistrement.'))
       const costRateRaw = text(row.cost_rate)
       const costRate = parseImportedNumber(costRateRaw)
       if (costRateRaw && costRate === null) questions.push(question('cost_rate', 'Le coût interne n’est pas lisible comme un nombre.'))
       const rawType = normalizeHeader(text(row.type) ?? '')
       const types: Record<string, string> = { humain: 'human', human: 'human', machine: 'machine', equipement: 'equipment', subcontractant: 'subcontractor', sousraitant: 'subcontractor', autre: 'other', other: 'other' }
       const type = types[rawType] ?? null
-      if (text(row.type) && !type) questions.push(question('type', 'Le type de ressource n’est pas reconnu. Choisissez-le ou laissez-le vide.'))
+      if (text(row.type) && !type) questions.push(question('type', 'Le type de ressource n’est pas reconnu. Choisis-le ou laisse-le vide.'))
       const vat = parseImportedNumber(text(row.vat_rate))
       data = {
         designation,
@@ -353,11 +353,11 @@ function catalogRecords(source: RepriseSourceDescriptor, headers: string[], data
     } else {
       kind = 'catalog_material'
       const name = text(row.name)
-      if (!name) questions.push(question('name', 'La désignation manque dans cette ligne. Complétez-la ou excluez l’enregistrement.'))
+      if (!name) questions.push(question('name', 'La désignation manque dans cette ligne. Complète-la ou exclus l’enregistrement.'))
       const rawItemKind = normalizeHeader(text(row.item_kind) ?? '')
       const itemKind = rawItemKind === 'service' ? 'service' : rawItemKind === 'article' ? 'article' : null
       if (text(row.item_kind) && !itemKind) questions.push(question('item_kind', 'Le type doit être article ou service.'))
-      if (!itemKind) questions.push(question('item_kind', 'Le type de catalogue manque. Choisissez article ou service, ou excluez l’enregistrement.'))
+      if (!itemKind) questions.push(question('item_kind', 'Le type de catalogue manque. Choisis article ou service, ou exclus l’enregistrement.'))
       const numberFields = ['purchase_price', 'margin_rate', 'sale_price', 'vat_rate'] as const
       const parsedNumbers = Object.fromEntries(numberFields.map((field) => [field, parseImportedNumber(text(row[field]))]))
       for (const field of numberFields) {

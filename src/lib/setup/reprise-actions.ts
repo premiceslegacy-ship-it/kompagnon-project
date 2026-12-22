@@ -35,8 +35,8 @@ import {
 
 const uuidSchema = z.string().uuid()
 const revisionSchema = z.number().int().min(0)
-const noJobMessage = 'Cette reprise n’est plus disponible. Rechargez la page.'
-const expiredMessage = 'Cette proposition a expiré. Déposez à nouveau vos fichiers.'
+const noJobMessage = 'Cette reprise n’est plus disponible. Recharge la page.'
+const expiredMessage = 'Cette proposition a expiré. Dépose à nouveau tes fichiers.'
 const sourceKinds = ['auto', 'clients', 'quotes', 'catalog_material', 'catalog_labor'] as const
 const sourceKindSchema = z.enum(sourceKinds)
 const editInputSchema = z.object({
@@ -70,12 +70,12 @@ function safeFilename(name: string, extension: string): string | null {
 }
 
 function failureMessage(code: string, row?: number): string {
-  if (code === 'invalid_record') return `La ligne ${row ?? '?'} ne respecte pas le format attendu. Le fichier entier a été refusé, sans reprise partielle. Corrigez la ligne et déposez-le à nouveau.`
+  if (code === 'invalid_record') return `La ligne ${row ?? '?'} ne respecte pas le format attendu. Le fichier entier a été refusé, sans reprise partielle. Corrige la ligne et dépose-le à nouveau.`
   if (code === 'invalid_utf8') return 'Le CSV doit être encodé en UTF-8.'
   if (code === 'limit_exceeded') return 'Le fichier dépasse les limites de lecture autorisées.'
   if (code === 'empty_file' || code === 'no_rows') return 'Aucune ligne exploitable n’a été trouvée dans ce fichier.'
-  if (code === 'unreadable_file') return 'Ce fichier ne peut pas être lu. Vérifiez son format et réessayez.'
-  return 'Choisissez un CSV, un fichier Excel (.xlsx) ou un PDF.'
+  if (code === 'unreadable_file') return 'Ce fichier ne peut pas être lu. Vérifie son format et réessaie.'
+  return 'Choisis un CSV, un fichier Excel (.xlsx) ou un PDF.'
 }
 
 function meaningful(value: unknown): boolean {
@@ -164,11 +164,11 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
   if (!session) return { ok: false, error: 'Cette reprise est réservée au propriétaire de l’organisation pendant sa configuration.' }
   const rawIdempotencyKey = formData.get('idempotencyKey')
   const idempotencyKey = uuidSchema.safeParse(rawIdempotencyKey)
-  if (!idempotencyKey.success) return { ok: false, error: 'Rechargez le formulaire avant de déposer les fichiers.' }
+  if (!idempotencyKey.success) return { ok: false, error: 'Recharge le formulaire avant de déposer les fichiers.' }
   const uploaded = formData.getAll('files').filter((value): value is File => value instanceof File && value.name.length > 0)
   if (uploaded.some((file) => file.size === 0)) return { ok: false, error: 'Un fichier déposé est vide.' }
   const files = uploaded
-  if (files.length < 1 || files.length > MAX_REPRISE_FILES) return { ok: false, error: `Déposez entre 1 et ${MAX_REPRISE_FILES} fichiers.` }
+  if (files.length < 1 || files.length > MAX_REPRISE_FILES) return { ok: false, error: `Dépose entre 1 et ${MAX_REPRISE_FILES} fichiers.` }
 
   const drafts: Array<{
     file: File
@@ -197,10 +197,10 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
     if (!filename) return { ok: false, error: 'Le nom du fichier est trop long ou invalide.' }
     const kind = sourceKindSchema.safeParse(formData.get(`kind_${index}`))
     if (!kind.success || (extension !== 'pdf' && kind.data === 'auto')) {
-      return { ok: false, error: 'Précisez le type de données de chaque fichier tabulaire.' }
+      return { ok: false, error: 'Précise le type de données de chaque fichier tabulaire.' }
     }
     const bytes = new Uint8Array(await file.arrayBuffer())
-    if (bytes.byteLength !== file.size) return { ok: false, error: 'Le fichier est incomplet. Réessayez le dépôt.' }
+    if (bytes.byteLength !== file.size) return { ok: false, error: 'Le fichier est incomplet. Réessaie le dépôt.' }
     if (extension === 'pdf' && new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') {
       return { ok: false, error: 'Le contenu de ce fichier ne correspond pas à un PDF.' }
     }
@@ -225,7 +225,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
     return { ok: false, error: 'La lecture externe des PDF n’est pas configurée. Aucun PDF n’a été transmis.' }
   }
   if (includesPdf && (formData.get('pdfConsent') !== 'yes' || formData.get('readerProvider') !== configuration.providerName)) {
-    return { ok: false, error: 'Confirmez votre accord pour transmettre les PDF au service de lecture indiqué avant de continuer.' }
+    return { ok: false, error: 'Confirme ton accord pour transmettre les PDF au service de lecture indiqué avant de continuer.' }
   }
 
   const admin = createAdminClient()
@@ -234,7 +234,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
     .eq('organization_id', session.owner.organizationId)
     .eq('idempotency_key', idempotencyKey.data)
     .maybeSingle()
-  if (existingJobError) return { ok: false, error: 'Impossible de vérifier le dépôt. Réessayez.' }
+  if (existingJobError) return { ok: false, error: 'Impossible de vérifier le dépôt. Réessaie.' }
   if (existingJob) {
     if (existingJob.created_by !== session.user.id) return { ok: false, error: noJobMessage }
     const { data: existingSources, error: existingSourcesError } = await loadRepriseSources(session.owner.organizationId, existingJob.id)
@@ -261,10 +261,10 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
   try {
     annotated = await annotateRepriseAmbiguities(session.owner.organizationId, records)
   } catch {
-    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessayez.' }
+    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessaie.' }
   }
   if (new TextEncoder().encode(JSON.stringify(annotated)).byteLength > MAX_REPRISE_PROPOSAL_BYTES) {
-    return { ok: false, error: 'La proposition dépasse la taille maximale. Déposez moins de données à la fois.' }
+    return { ok: false, error: 'La proposition dépasse la taille maximale. Dépose moins de données à la fois.' }
   }
   if (includesPdf) {
     const rateLimit = await checkRateLimit({
@@ -273,7 +273,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
       limit: 10,
       windowSeconds: 60 * 60,
     })
-    if (!rateLimit.allowed) return { ok: false, error: 'La limite de lectures PDF est atteinte pour cette organisation. Réessayez plus tard.' }
+    if (!rateLimit.allowed) return { ok: false, error: 'La limite de lectures PDF est atteinte pour cette organisation. Réessaie plus tard.' }
   }
 
   const jobId = randomUUID()
@@ -291,7 +291,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
   })
   if (jobInsert.error) {
     if (jobInsert.error.code === '23505') return { ok: false, error: 'Une reprise est déjà en cours pour cette organisation.' }
-    return { ok: false, error: 'Impossible de créer la proposition. Réessayez.' }
+    return { ok: false, error: 'Impossible de créer la proposition. Réessaie.' }
   }
   const sourceRows = drafts.map((draft, index) => ({
     id: draft.source.id,
@@ -350,7 +350,7 @@ export async function createRepriseJob(formData: FormData): Promise<RepriseActio
 
 export async function updateRepriseRecord(input: unknown): Promise<RepriseActionResult<RepriseSnapshot | null>> {
   const parsedInput = editInputSchema.safeParse(input)
-  if (!parsedInput.success) return { ok: false, error: 'La modification est invalide. Rechargez la proposition.' }
+  if (!parsedInput.success) return { ok: false, error: 'La modification est invalide. Recharge la proposition.' }
   const session = await getSetupOwnerSession()
   if (!session) return { ok: false, error: noJobMessage }
   const { jobId, expectedRevision, recordId, excluded, resolveBlankQuestionIds, acknowledgeQuestionIds } = parsedInput.data
@@ -361,21 +361,21 @@ export async function updateRepriseRecord(input: unknown): Promise<RepriseAction
     await markExpired(session.owner.organizationId, jobId)
     return { ok: false, error: expiredMessage }
   }
-  if (job.status !== 'ready' || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de poursuivre.' }
+  if (job.status !== 'ready' || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Recharge-la avant de poursuivre.' }
   const proposal = repriseStoredRecordSchema.array().safeParse(job.proposal)
   if (!proposal.success) return { ok: false, error: 'La proposition ne peut pas être modifiée.' }
   const index = proposal.data.findIndex((record) => record.id === recordId)
   if (index < 0) return { ok: false, error: 'Cet enregistrement n’existe plus dans la proposition.' }
   const previous = proposal.data[index]
   const updatedRecord = editedRecordWithData(previous, parsedInput.data.data, excluded)
-  if (!updatedRecord) return { ok: false, error: 'Corrigez les valeurs avant de les enregistrer.' }
+  if (!updatedRecord) return { ok: false, error: 'Corrige les valeurs avant de les enregistrer.' }
   const updated = [...proposal.data]
   updated[index] = updatedRecord
   let annotated: RepriseStoredRecord[]
   try {
     annotated = await annotateRepriseAmbiguities(session.owner.organizationId, updated)
   } catch {
-    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessayez avant de confirmer.' }
+    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessaie avant de confirmer.' }
   }
   const targetIndex = annotated.findIndex((record) => record.id === recordId)
   const blankIds = new Set(resolveBlankQuestionIds)
@@ -390,7 +390,7 @@ export async function updateRepriseRecord(input: unknown): Promise<RepriseAction
     .eq('status', 'ready')
     .select('id')
     .maybeSingle()
-  if (saveError || !saved) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de poursuivre.' }
+  if (saveError || !saved) return { ok: false, error: 'La proposition a changé. Recharge-la avant de poursuivre.' }
   revalidatePath('/cle-en-main/reprise')
   return { ok: true, value: await getRepriseSnapshot(jobId) }
 }
@@ -414,7 +414,7 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
   const configuration = getHermesReaderConfiguration()
   if (!configuration.enabled) return { ok: false, error: 'L’assistance d’Atelier est indisponible pour le moment.' }
   if (job.provider_name !== configuration.providerName) {
-    return { ok: false, error: 'Le service de lecture a changé. Recommencez le dépôt pour donner votre accord.' }
+    return { ok: false, error: 'Le service de lecture a changé. Recommence le dépôt pour donner ton accord.' }
   }
   const capability = newJobCapability()
   const admin = createAdminClient()
@@ -422,7 +422,7 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
   // Never revoke a capability created after our snapshot.
   const { data: previous, error: lookupError } = await admin.from('setup_reprise_job_capabilities')
     .select('id').eq('organization_id', session.owner.organizationId).eq('job_id', jobId).is('revoked_at', null)
-  if (lookupError) return { ok: false, error: 'Impossible de relancer la lecture. Réessayez.' }
+  if (lookupError) return { ok: false, error: 'Impossible de relancer la lecture. Réessaie.' }
   const capabilityInsert = await admin.from('setup_reprise_job_capabilities').insert({
     job_id: jobId,
     organization_id: session.owner.organizationId,
@@ -441,7 +441,7 @@ export async function retryRepriseJob(input: unknown): Promise<RepriseActionResu
   if (updateError || !updatedJob) {
     await admin.from('setup_reprise_job_capabilities').update({ revoked_at: new Date().toISOString() })
       .eq('organization_id', session.owner.organizationId).eq('job_id', jobId).eq('token_hash', hashJobCapability(capability))
-    return { ok: false, error: 'La proposition a changé. Rechargez-la.' }
+    return { ok: false, error: 'La proposition a changé. Recharge-la.' }
   }
   if (previous.length) {
     await admin.from('setup_reprise_job_capabilities').update({ revoked_at: new Date().toISOString() })
@@ -470,7 +470,7 @@ export async function excludeFailedRepriseSource(input: unknown): Promise<Repris
     await markExpired(session.owner.organizationId, jobId)
     return { ok: false, error: expiredMessage }
   }
-  if (!['failed', 'ready'].includes(job.status) || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de poursuivre.' }
+  if (!['failed', 'ready'].includes(job.status) || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Recharge-la avant de poursuivre.' }
   const proposal = repriseStoredRecordSchema.array().safeParse(job.proposal)
   if (!proposal.success) return { ok: false, error: 'La proposition ne peut pas être modifiée.' }
   const records = proposal.data.map((record) => record.source.sourceId === sourceId ? { ...record, excluded: true, edited: true } : record)
@@ -489,7 +489,7 @@ export async function excludeFailedRepriseSource(input: unknown): Promise<Repris
     p_source_id: sourceId,
     p_proposal: annotated,
   })
-  if (exclusionError || excluded !== true) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de poursuivre.' }
+  if (exclusionError || excluded !== true) return { ok: false, error: 'La proposition a changé. Recharge-la avant de poursuivre.' }
   revalidatePath('/cle-en-main/reprise')
   return { ok: true, value: await getRepriseSnapshot(jobId) }
 }
@@ -510,34 +510,34 @@ export async function confirmReprise(input: unknown): Promise<RepriseActionResul
     await markExpired(session.owner.organizationId, jobId)
     return { ok: false, error: expiredMessage }
   }
-  if (job.status !== 'ready' || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de confirmer.' }
+  if (job.status !== 'ready' || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Recharge-la avant de confirmer.' }
   const proposal = repriseStoredRecordSchema.array().safeParse(job.proposal)
   if (!proposal.success) return { ok: false, error: 'La proposition ne peut pas être confirmée.' }
   const included = proposal.data.filter((record) => !record.excluded)
   if (!included.length) return { ok: false, error: 'Aucun enregistrement n’est sélectionné.' }
   if (included.some((record) => record.questions.some((question) => !question.resolved))) {
-    return { ok: false, error: 'Répondez aux questions encore ouvertes ou excluez ces enregistrements.' }
+    return { ok: false, error: 'Réponds aux questions encore ouvertes ou exclus ces enregistrements.' }
   }
   const { data: sources, error: sourceError } = await loadRepriseSources(session.owner.organizationId, jobId)
   if (sourceError) return { ok: false, error: 'Impossible de vérifier les fichiers de la proposition.' }
   if ((sources ?? []).some((source) => source.failure_code && !source.excluded_at)) {
-    return { ok: false, error: 'Excluez les fichiers qui n’ont pas pu être lus avant de confirmer.' }
+    return { ok: false, error: 'Exclus les fichiers qui n’ont pas pu être lus avant de confirmer.' }
   }
   let annotated: RepriseStoredRecord[]
   try {
     annotated = await annotateRepriseAmbiguities(session.owner.organizationId, proposal.data)
   } catch {
-    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessayez avant de confirmer.' }
+    return { ok: false, error: 'Impossible de vérifier les correspondances. Réessaie avant de confirmer.' }
   }
   if (JSON.stringify(annotated) !== JSON.stringify(proposal.data)) {
     const admin = createAdminClient()
     await admin.from('setup_reprise_jobs').update({ proposal: annotated, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
       .eq('organization_id', session.owner.organizationId).eq('id', jobId).eq('revision', expectedRevision).eq('status', 'ready')
-    return { ok: false, error: 'Une correspondance a changé. Relisez la proposition avant de confirmer.' }
+    return { ok: false, error: 'Une correspondance a changé. Relis la proposition avant de confirmer.' }
   }
   const currentSession = await getSetupOwnerSession()
   if (!currentSession || currentSession.user.id !== session.user.id || currentSession.owner.organizationId !== session.owner.organizationId) {
-    return { ok: false, error: 'Votre accès a changé. Rechargez la page.' }
+    return { ok: false, error: 'Ton accès a changé. Recharge la page.' }
   }
   const admin = createAdminClient()
   const { data: result, error: confirmError } = await admin.rpc('confirm_setup_reprise', {
@@ -548,12 +548,12 @@ export async function confirmReprise(input: unknown): Promise<RepriseActionResul
   })
   if (confirmError) {
     const message = confirmError.message.toLowerCase()
-    if (message.includes('quote number already exists')) return { ok: false, error: 'Un devis porte déjà ce numéro dans votre organisation. Corrigez la référence d’origine ou excluez ce devis.' }
-    if (message.includes('client match is ambiguous')) return { ok: false, error: 'Plusieurs clients correspondent à ce devis. Corrigez le nom ou l’e-mail depuis la source, ou excluez le devis.' }
-    if (message.includes('revision changed')) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de confirmer.' }
-    if (message.includes('actor is not the active organization owner')) return { ok: false, error: 'Votre accès de propriétaire a changé. Rechargez la page.' }
-    if (message.includes('unresolved questions')) return { ok: false, error: 'Répondez aux questions encore ouvertes ou excluez ces enregistrements.' }
-    return { ok: false, error: 'La reprise n’a pas pu être enregistrée. Vos données existantes n’ont pas été modifiées.' }
+    if (message.includes('quote number already exists')) return { ok: false, error: 'Un devis porte déjà ce numéro dans ton organisation. Corrige la référence d’origine ou exclus ce devis.' }
+    if (message.includes('client match is ambiguous')) return { ok: false, error: 'Plusieurs clients correspondent à ce devis. Corrige le nom ou l’e-mail depuis la source, ou exclus le devis.' }
+    if (message.includes('revision changed')) return { ok: false, error: 'La proposition a changé. Recharge-la avant de confirmer.' }
+    if (message.includes('actor is not the active organization owner')) return { ok: false, error: 'Ton accès de propriétaire a changé. Recharge la page.' }
+    if (message.includes('unresolved questions')) return { ok: false, error: 'Réponds aux questions encore ouvertes ou exclus ces enregistrements.' }
+    return { ok: false, error: 'La reprise n’a pas pu être enregistrée. Tes données existantes n’ont pas été modifiées.' }
   }
   const resultObject = result && typeof result === 'object' ? result as Record<string, number> : {}
   await removeStoredSources(session.owner.organizationId, jobId)
@@ -576,7 +576,7 @@ export async function deferReprise(input: unknown): Promise<RepriseActionResult<
     const job = rawJob as { status: string; revision: number }
     if (job.status === 'confirmed') return { ok: false, error: 'Cette reprise est déjà confirmée.' }
     if (job.status !== 'deferred') {
-      if (expectedRevision === undefined || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Rechargez-la avant de la reporter.' }
+      if (expectedRevision === undefined || job.revision !== expectedRevision) return { ok: false, error: 'La proposition a changé. Recharge-la avant de la reporter.' }
       const admin = createAdminClient()
       const now = new Date().toISOString()
       const { data: updated, error: updateError } = await admin.from('setup_reprise_jobs')

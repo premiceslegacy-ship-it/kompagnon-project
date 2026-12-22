@@ -16,7 +16,7 @@ export default function AICreditsErrorModal({ onClose }: Props) {
       open
       onOpenChange={open => { if (!open) onClose() }}
       title="L’assistante est en pause"
-      description="Le crédit de votre compte IA est épuisé, ou la clé n’est plus valide. Rechargez-le pour reprendre. Vos documents ne sont pas touchés."
+      description="Le crédit de ton compte IA est épuisé, ou la clé n’est plus valide. Recharge-le pour reprendre. Tes documents ne sont pas touchés."
       confirmLabel="Recharger le crédit"
       cancelLabel="Plus tard"
       onConfirm={() => {

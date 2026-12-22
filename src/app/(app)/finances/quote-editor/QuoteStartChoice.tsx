@@ -16,18 +16,18 @@ export function QuoteStartChoice({ onSelectManual, onSelectAI }: { onSelectManua
       open
       onOpenChange={open => { if (!open) onSelectManual() }}
       title="Nouveau devis"
-      description="Comment voulez-vous le préparer ?"
+      description="Comment veux-tu le préparer ?"
       cancelLabel="Fermer"
     >
       <ListGroup>
         <ListRow
           title="Je fais le devis moi-même"
-          description="Ajoutez vos lignes, prix et conditions directement dans l'éditeur."
+          description="Ajoute tes lignes, prix et conditions directement dans l'éditeur."
           onClick={onSelectManual}
         />
         <ListRow
           title={`Assisté par ${AI_NAME}`}
-          description={`Décrivez le besoin à l'oral, collez un email ou importez un document : ${AI_NAME} prépare les lignes.`}
+          description={`Décris le besoin à l'oral, colle un email ou importe un document : ${AI_NAME} prépare les lignes.`}
           onClick={onSelectAI}
         />
       </ListGroup>

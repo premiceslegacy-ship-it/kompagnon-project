@@ -13,11 +13,11 @@ import styles from '../finances/quote-editor/QuoteEditor.module.css'
 import settings from './Settings.module.css'
 
 function openRouterMessage(code: unknown): string {
-  if (code === 'denied') return 'Connexion annulée. Vous pouvez réessayer ou saisir une clé manuellement.'
-  if (code === 'expired') return 'La demande de connexion a expiré. Recommencez la connexion : cela ne prend que quelques instants.'
-  if (code === 'session') return 'Votre session Atelier a expiré. Reconnectez-vous, puis relancez la connexion.'
+  if (code === 'denied') return 'Connexion annulée. Tu peux réessayer ou saisir une clé manuellement.'
+  if (code === 'expired') return 'La demande de connexion a expiré. Recommence la connexion : cela ne prend que quelques instants.'
+  if (code === 'session') return 'Ta session Atelier a expiré. Reconnecte-toi, puis relance la connexion.'
   if (code === 'owner_required') return 'Seul le propriétaire de cet espace peut activer l’assistance.'
-  return 'Connexion impossible. Réessayez ou saisissez une clé manuellement.'
+  return 'Connexion impossible. Réessaie ou saisis une clé manuellement.'
 }
 
 export default function OpenRouterKeyGroup({ initialState = null, showGuideLink = true }: {
@@ -74,7 +74,7 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
 
         if (!cancelled) {
           setState(previous => previous ? { ...previous, hasOwnKey: true } : previous)
-          setOAuthFeedback('L’assistance est activée. Vos prochaines demandes seront déduites de votre solde.')
+          setOAuthFeedback('L’assistance est activée. Tes prochaines demandes seront déduites de ton solde.')
         }
       })
       .catch(() => {
@@ -159,7 +159,7 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
         return
       }
       setState(previous => previous ? { ...previous, hasOwnKey: false } : previous)
-      setOAuthFeedback('Connexion retirée. Pour désactiver la clé, supprimez-la aussi sur le site partenaire.')
+      setOAuthFeedback('Connexion retirée. Pour désactiver la clé, supprime-la aussi sur le site partenaire.')
     })
   }
 
@@ -167,7 +167,7 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
     <div id="openrouter-key">
       <ListGroup
         title="Mon budget IA"
-        description="Votre consommation est payée avec votre solde, à part du prix d’Atelier."
+        description="Ta consommation est payée avec ton solde, à part du prix d’Atelier."
       >
         {state.hasOwnKey ? (
           <>
@@ -178,8 +178,8 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
         ) : (
           state.canConnectWithOAuth ? (
             <ListRow
-              title={oauthPending ? 'Connexion en cours…' : 'Connecter mon compte'}
-              description="Vous allez sur openrouter.ai, le site qui gère votre solde. Atelier ne vous demande pas votre mot de passe."
+              title={oauthPending ? 'Connexion en cours' : 'Connecter mon compte'}
+              description="Tu vas sur openrouter.ai, le site qui gère ton solde. Atelier ne te demande pas ton mot de passe."
               className={styles.accentRow}
               disabled={oauthPending}
               onClick={() => void connectOpenRouter()}
@@ -197,7 +197,7 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
 
       {state.hasOwnKey && (
         <p className={settings.notice} data-tone="warn">
-          Fixez un plafond pour limiter vos dépenses, même si les recharges automatiques sont activées.
+          Fixe un plafond pour limiter tes dépenses, même si les recharges automatiques sont activées.
         </p>
       )}
 
@@ -205,13 +205,13 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
         <details className={settings.manual} open={manualOpen} onToggle={event => setManualOpen(event.currentTarget.open)}>
           <summary className={settings.groupAction}>Saisir une clé manuellement</summary>
           <p className={screen.note}>
-            Collez la clé du site partenaire. Après enregistrement, Atelier ne l’affichera plus.
+            Colle la clé du site partenaire. Après enregistrement, Atelier ne l’affichera plus.
           </p>
           <div className={styles.fields} style={{ marginTop: 16 }}>
             <Field type="text" inputType="password" label="Clé de connexion" autoComplete="off" placeholder="sk-or-v1-…" value={keyInput} onChange={event => setKeyInput(event.target.value)} />
           </div>
           <ListGroup>
-            <ListRow title={pending ? 'Enregistrement…' : 'Enregistrer la clé'} className={styles.accentRow} disabled={pending || !keyInput} onClick={save} />
+            <ListRow title={pending ? 'Enregistrement en cours' : 'Enregistrer la clé'} className={styles.accentRow} disabled={pending || !keyInput} onClick={save} />
           </ListGroup>
         </details>
       )}
@@ -223,7 +223,7 @@ export default function OpenRouterKeyGroup({ initialState = null, showGuideLink 
         open={confirmRemove}
         onOpenChange={setConfirmRemove}
         title="Retirer la clé de cet Atelier ?"
-        description="L’assistance sera suspendue dans Atelier. Pour désactiver la clé, supprimez-la aussi sur le site partenaire."
+        description="L’assistance sera suspendue dans Atelier. Pour désactiver la clé, supprime-la aussi sur le site partenaire."
         confirmLabel="Retirer la clé"
         confirmLoading={pending}
         onConfirm={remove}

@@ -209,7 +209,7 @@ export const PRESTATION_HEADERS_FIELDS = [
   { key: 'template_ref', label: 'Référence (template_ref)', required: true },
   { key: 'name', label: 'Nom du modèle', required: true },
   { key: 'description', label: 'Description' },
-  { key: 'unit', label: 'Unité (forfait, m², h…)' },
+  { key: 'unit', label: 'Unité (forfait, m², h)' },
   { key: 'category', label: 'Catégorie' },
   { key: 'base_price_ht', label: 'Prix de vente HT (€)' },
   { key: 'base_cost_ht', label: 'Coût de revient HT (€)' },

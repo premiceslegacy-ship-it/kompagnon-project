@@ -81,7 +81,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
 
   const submit = async () => {
     const amt = computed ? computed.costHt : parseFloat(form.amountHt.replace(',', '.'))
-    if (isNaN(amt) || amt < 0) { setError('Saisissez un montant HT valide, égal ou supérieur à 0 €.'); return }
+    if (isNaN(amt) || amt < 0) { setError('Saisis un montant HT valide, égal ou supérieur à 0 €.'); return }
     setSaving(true)
     setError(null)
     const payload = buildExpensePayload(chantierId, form, amt)
@@ -98,7 +98,7 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
     } else {
       const { error: err, id } = await createChantierExpense(payload)
       setSaving(false)
-      if (err || !id) { setError(err ?? 'Erreur inconnue.'); return }
+      if (err || !id) { setError(err ?? 'La dépense n’a pas été enregistrée. Réessaie.'); return }
       onSaved({ ...base, id, created_at: new Date().toISOString() })
     }
   }
@@ -127,10 +127,10 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
                 <Field type="select" label="Équipement loué" value={form.rentalSubcategory} onChange={e => set('rentalSubcategory', e.target.value)}>
                   <option value="">Sélectionner</option>
                   {rentalCatalog.map(it => <option key={it.slug} value={it.slug}>{it.label}</option>)}
-                  <option value="autre">Autre…</option>
+                  <option value="autre">Autre</option>
                 </Field>
                 {form.rentalSubcategory === 'autre' && (
-                  <Field type="text" label="Précisez" placeholder="Équipement" value={form.rentalItemLabel} onChange={e => set('rentalItemLabel', e.target.value)} />
+                  <Field type="text" label="Précise" placeholder="Équipement" value={form.rentalItemLabel} onChange={e => set('rentalItemLabel', e.target.value)} />
                 )}
               </>
             ) : (
@@ -173,18 +173,18 @@ export default function ExpenseSheet({ chantierId, expense, override, today, org
               {materials.filter(m => m.is_active).map(m => <option key={m.id} value={m.id}>{m.name}{m.reference ? ` - ${m.reference}` : ''}</option>)}
             </Field>
             <Field type="text" label="Quantité" inputMode="decimal" value={form.quantity} onChange={e => set('quantity', e.target.value)} />
-            <Field type="text" label="Unité" placeholder="u, m², kg…" value={form.unit} onChange={e => set('unit', e.target.value)} />
+            <Field type="text" label="Unité" placeholder="u, m², kg" value={form.unit} onChange={e => set('unit', e.target.value)} />
             <Field type="text" label="Prix HT par unité (€)" inputMode="decimal" value={form.unitPriceHt} onChange={e => set('unitPriceHt', e.target.value)} />
           </div>
         )}
         {form.category === 'materiel' && (
           <p className={screen.note}>
             {materials.some(m => m.is_active)
-              ? 'Choisissez un article pour reprendre son unité et son prix, puis saisissez la quantité. Sans article ou prix repris, indiquez le montant HT directement.'
-              : 'Saisissez le montant HT de l’achat. Il sera ajouté aux coûts du chantier.'}
+              ? 'Choisis un article pour reprendre son unité et son prix, puis saisis la quantité. Sans article ou prix repris, indique le montant HT directement.'
+              : 'Saisis le montant HT de l’achat. Il sera ajouté aux coûts du chantier.'}
           </p>
         )}
-        <p className={screen.note}>Si vous avez réparti la facture fournisseur, ne ressaisissez pas le même achat.</p>
+        <p className={screen.note}>Si tu as réparti la facture fournisseur, ne ressaisis pas le même achat.</p>
 
         <div className={styles.fields}>
           <Field

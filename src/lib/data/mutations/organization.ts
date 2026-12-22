@@ -182,7 +182,7 @@ function normalizeOrganizationInput(input: UpdateOrganizationInput): {
   if (hasInputKey(input, 'default_vat_rate')) {
     const rate = input.default_vat_rate
     if (rate != null && !LEGAL_VAT_RATES.includes(rate as typeof LEGAL_VAT_RATES[number])) {
-      fieldErrors.default_vat_rate = 'Choisissez un taux de TVA légal : 0, 5,5, 10 ou 20 %.'
+      fieldErrors.default_vat_rate = 'Choisis un taux de TVA légal : 0, 5,5, 10 ou 20 %.'
     }
   }
 

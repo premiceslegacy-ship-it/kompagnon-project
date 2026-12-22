@@ -370,7 +370,7 @@ export function NavigationCommandsProvider({ children }: { children: ReactNode }
                   className={styles.searchEmpty}
                   title="Aucun écran correspondant"
                   headingLevel={3}
-                  description="Modifiez votre recherche."
+                  description="Modifie ta recherche."
                 />
               )}
             </div>
@@ -381,7 +381,7 @@ export function NavigationCommandsProvider({ children }: { children: ReactNode }
         open={signOutFailed}
         onOpenChange={setSignOutFailed}
         variant="error"
-        message="Déconnexion impossible. Réessayez."
+        message="Déconnexion impossible. Réessaie."
         onRetry={() => { void signOut() }}
         retrying={signingOut}
       />
@@ -583,17 +583,17 @@ function NotificationPanel({ select }: { select: NavigationMenuSelect }) {
   )
   const pushAction = notifications.pushPermission === 'default' ? (
     <Button variant="text" size="sm" className={styles.pushButton} onClick={() => notifications.enablePush()}>
-      Activer les pushs
+      Activer les notifications
     </Button>
   ) : notifications.pushPermission === 'denied' ? (
-    <span className={styles.pushStatus}><BellOff size={14} aria-hidden="true" />Pushs bloqués</span>
+    <span className={styles.pushStatus}><BellOff size={14} aria-hidden="true" />Notifications bloquées</span>
   ) : undefined
 
   if (notifications.total === 0) {
     return (
       <ListGroup className={styles.menuGroup} action={pushAction}>
         <li>
-          <EmptyState title="Aucune action requise" headingLevel={4} description="Aucune notification à traiter pour le moment." className={styles.notificationEmpty} />
+          <EmptyState title="Rien à traiter" headingLevel={4} description="Tu es à jour." className={styles.notificationEmpty} />
         </li>
       </ListGroup>
     )
@@ -645,7 +645,7 @@ function NotificationPanel({ select }: { select: NavigationMenuSelect }) {
       )}
       {(data.signatureLinkRequests ?? 0) > 0 && row(
         `${data.signatureLinkRequests} nouveau${(data.signatureLinkRequests ?? 0) > 1 ? 'x' : ''} lien${(data.signatureLinkRequests ?? 0) > 1 ? 's' : ''} de signature demandé${(data.signatureLinkRequests ?? 0) > 1 ? 's' : ''}`,
-        'Renvoyez le devis pour envoyer un lien neuf',
+        'Renvoie le devis pour envoyer un lien neuf',
         '/finances',
         icon(MailWarning, 'accent'),
       )}

@@ -102,11 +102,11 @@ async function downloadAccountingExport(req: Request) {
   }
 
   if (!options.includeInvoices && !options.includeAvoirs && !options.includePayments && !options.includeReceived) {
-    return errorResponse('Sélectionnez au moins un contenu à exporter.', 400)
+    return errorResponse('Sélectionne au moins un contenu à exporter.', 400)
   }
 
   if (format === 'csv' && !options.includeInvoices && !options.includeAvoirs && !options.includePayments) {
-    return errorResponse('Le CSV simplifié exporte les factures émises, les avoirs ou les paiements enregistrés. Sélectionnez au moins un de ces contenus.', 400)
+    return errorResponse('Le CSV simplifié exporte les factures émises, les avoirs ou les paiements enregistrés. Sélectionne au moins un de ces contenus.', 400)
   }
 
   const admin = createAdminClient()
@@ -137,13 +137,13 @@ async function downloadAccountingExport(req: Request) {
     return errorResponse('Les factures sélectionnées relèvent de plusieurs SIREN historiques et ne peuvent pas être exportées dans un FEC unique.', 422)
   }
   if (format === 'fec' && invoiceIdentityRows.length === 0 && !org.siren) {
-    return errorResponse('Le numéro SIREN est obligatoire pour générer un FEC. Complétez votre profil entreprise dans les Paramètres.', 422)
+    return errorResponse('Le numéro SIREN est obligatoire pour générer un FEC. Complète ton profil entreprise dans les Paramètres.', 422)
   }
   if (format === 'fec' && invoiceIdentityRows.some(invoice => invoice.is_vat_subject && !invoice.seller_vat_number)) {
     return errorResponse('Le numéro de TVA historique d’une facture assujettie est absent de son autorité d’émission.', 422)
   }
   if (format === 'fec' && options.includeReceived && org.is_vat_subject && !org.vat_number) {
-    return errorResponse('Le numéro de TVA intracommunautaire est obligatoire pour les achats d’une entreprise assujettie. Complétez votre profil entreprise.', 422)
+    return errorResponse('Le numéro de TVA intracommunautaire est obligatoire pour les achats d’une entreprise assujettie. Complète ton profil entreprise.', 422)
   }
 
   const receivedInvoices = options.includeReceived ? await getReceivedInvoicesForExport(from, to) : []
@@ -153,7 +153,7 @@ async function downloadAccountingExport(req: Request) {
   if (numberingResult.hasGaps && preset === 'fiscal_year' && format === 'fec') {
     const gapList = numberingResult.gaps.slice(0, 5).map(g => g.expected).join(', ')
     return errorResponse(
-      `Trou(s) détecté(s) dans la numérotation des factures : ${gapList}${numberingResult.gaps.length > 5 ? '...' : ''}. La numérotation continue est obligatoire pour un FEC d'exercice complet (art. 242 nonies A annexe II CGI). Vérifiez vos factures avant d'exporter.`,
+      `Trou(s) détecté(s) dans la numérotation des factures : ${gapList}${numberingResult.gaps.length > 5 ? '...' : ''}. La numérotation continue est obligatoire pour un FEC d'exercice complet (art. 242 nonies A annexe II CGI). Vérifie tes factures avant d'exporter.`,
       422,
     )
   }

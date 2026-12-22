@@ -910,7 +910,7 @@ export async function updatePublicFormSettings(
 
   if (error || !data) {
     console.error('[updatePublicFormSettings] échec mise à jour', { error, orgId })
-    return { error: error?.message ?? 'Mise à jour échouée. Veuillez réessayer.' }
+    return { error: error?.message ?? 'Mise à jour échouée. Réessaie.' }
   }
 
   revalidatePath('/settings')

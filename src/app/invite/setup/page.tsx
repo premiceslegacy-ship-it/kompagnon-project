@@ -56,7 +56,7 @@ export default async function InviteSetupPage({
   return (
     <Suspense>
       <InviteSetupClient
-        orgName={org?.name ?? 'votre entreprise'}
+        orgName={org?.name ?? 'Ton entreprise'}
         initialFullName={profile?.full_name ?? null}
         invitationId={invitationId}
         requiresPasswordSetup={invitation.password_setup_required}

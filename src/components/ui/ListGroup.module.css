@@ -42,6 +42,7 @@
   list-style: none;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .item {
@@ -78,6 +79,18 @@
   display: grid;
   flex: none;
   place-items: center;
+  transition: scale var(--at-duree-ressort) var(--at-courbe-ressort-vif);
+}
+
+.item:has(> button.rowAction:active:not(:disabled), > a.rowAction:active) > .leading {
+  scale: 0.9;
+  transition-duration: var(--at-duree-appui);
+}
+
+@media (hover: hover) {
+  .item:has(> button.rowAction:hover:not(:disabled), > a.rowAction:hover) > .leading {
+    scale: 1.06;
+  }
 }
 
 .rowAction {

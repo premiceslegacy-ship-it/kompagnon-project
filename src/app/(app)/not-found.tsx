@@ -10,7 +10,7 @@ export default function AppNotFound() {
       symbol="doc"
       code="Erreur 404"
       title="Cette page n'est pas aux plans"
-      description="Le lien est peut-être ancien, ou la page a été déplacée. Vos devis, factures et chantiers sont intacts."
+      description="Le lien est peut-être ancien, ou la page a été déplacée. Tes devis, factures et chantiers sont intacts."
       actions={
         <>
           <ErrorPrimaryLink href="/dashboard">Retourner à Aujourd&apos;hui</ErrorPrimaryLink>

@@ -92,7 +92,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
         {actions.error && <p className={screen.error} role="alert">{actions.error}</p>}
 
         <div className={fiche.layout}>
-            <section className={fiche.hero} aria-label="Avancement">
+            <section className={`at-feutre ${fiche.hero}`} aria-label="Avancement">
               <div className={fiche.heroTop}>
                 <ProgressRing value={q.donePct} size={92} stroke={9} label={`Avancement : ${q.donePct}${NB}%`}>{q.donePct}{NB}%</ProgressRing>
                 <div className={fiche.next}>
@@ -101,7 +101,7 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                     {' - '}
                     <StatusPill status={pill.status}>{pill.label}</StatusPill>
                   </p>
-                  <p className={fiche.nextTitle}>{nextTask ? nextTask.title : q.taches.length ? 'Toutes les tâches sont faites' : 'Ajoutez les premières tâches'}</p>
+                  <p className={fiche.nextTitle}>{nextTask ? nextTask.title : q.taches.length ? 'Toutes les tâches sont faites' : 'Ajoute les premières tâches'}</p>
                   <p className={fiche.nextSub}>{nextTask ? (nextWho ? `Assignée à ${nextWho}` : 'Non assignée') : `${q.tachesDone}${NB}/${NB}${q.tachesCount}${NB}tâches`}</p>
                 </div>
               </div>

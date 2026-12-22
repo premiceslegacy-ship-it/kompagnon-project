@@ -93,8 +93,9 @@ export async function GET(req: NextRequest) {
           .select('chantier_planning_id, chantier_id, date, member_id, user_id')
           .eq('date', today),
         admin.from('quotes')
-          .select(`reference, total_ttc, valid_until, ${CLIENT_NAME_JOIN}`)
+          .select(`number, total_ttc, valid_until, ${CLIENT_NAME_JOIN}`)
           .eq('organization_id', orgId)
+          .eq('is_archived', false)
           .in('status', ['sent', 'viewed'])
           .lte('valid_until', new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10))
           .gte('valid_until', today)
@@ -122,12 +123,12 @@ export async function GET(req: NextRequest) {
         contextLines.push(`Factures impayées : ${overdueInvoices.map(i => `${i.number} (${clientNameFromJoin((i as any).client) ?? '?'}, ${i.total_ttc}€, échue ${i.due_date})`).join('; ')}`)
       }
       if (expiringQuotes?.length) {
-        contextLines.push(`Devis expirant bientôt : ${expiringQuotes.map(q => `${q.reference} (${clientNameFromJoin((q as any).client) ?? '?'}, expire ${q.valid_until})`).join('; ')}`)
+        contextLines.push(`Devis expirant bientôt : ${expiringQuotes.map(q => `${q.number ?? 'Devis'} (${clientNameFromJoin((q as any).client) ?? '?'}, expire ${q.valid_until})`).join('; ')}`)
       }
 
       const userPrompt = `${contextLines.join('\n\n')}
 
-Génère le brief du jour pour l'artisan. 3 à 5 points concis, du plus urgent au moins urgent. Format : une phrase par point, sans numérotation, sans tiret, sans emoji. Commence directement par le premier point. Langue : français professionnel.`
+Génère le brief du jour pour l'artisan. 3 à 5 points concis, du plus urgent au moins urgent. Format : une phrase par point, sans numérotation, sans tiret, sans emoji. Commence directement par le premier point. Chaque point dit où on en est, puis ce qu’il y a à faire. Français parlé et simple, tu tutoies, aucun chiffre qui n’est pas ci-dessus.`
 
       const result = await callAI<any>({
         organizationId: orgId,

@@ -21,20 +21,20 @@ export async function verifyEmailOtp(
   const token = (formData.get('token') as string)?.trim()
 
   if (!email || !token) {
-    return { error: 'Veuillez saisir le code reçu par email.' }
+    return { error: 'Saisis le code reçu par email.' }
   }
 
   // Un OTP à 6 chiffres est devinable si rien ne borne les essais.
   const limit = await checkRateLimit({ scope: 'auth:otp-verify', identifier: email, limit: 5, windowSeconds: 15 * 60 })
   if (!limit.allowed) {
-    return { error: 'Trop de codes essayés. Demandez un nouveau code.' }
+    return { error: 'Trop de codes essayés. Demande un nouveau code.' }
   }
 
   const supabase = await createClient()
   const { error } = await supabase.auth.verifyOtp({ email, token, type: 'signup' })
 
   if (error) {
-    return { error: 'Code invalide ou expiré. Vérifiez le code ou recommencez l\'inscription.' }
+    return { error: 'Code invalide ou expiré. Vérifie-le ou recommence l’inscription.' }
   }
 
   revalidatePath('/', 'layout')

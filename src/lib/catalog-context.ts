@@ -409,11 +409,11 @@ export const BUSINESS_PROFILE_CONFIGS: Record<BusinessProfile, BusinessProfileCo
     onboardingDescription: "Produits, prestations et modèles de devis prêts à l'emploi.",
     labelSet: buildLabelSet({
       catalogTitle: 'Catalogue & tarifs',
-      catalogSubtitle: 'Produits, prestations, ressources internes et modèles adaptés à votre activité de nettoyage.',
-      material: ['Produit', 'Produits', 'Nouveau produit', "Aucun produit pour l'instant", 'Commencez par ajouter vos premiers produits.'],
-      service: ['Prestation', 'Prestations', 'Nouvelle prestation', "Aucune prestation pour l'instant", 'Commencez par ajouter vos premières prestations.'],
-      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commencez par ajouter vos ressources internes.'],
-      bundleTemplate: ['Modèle de devis', 'Modèles de devis', 'Nouveau modèle de devis', "Aucun modèle de devis pour l'instant", 'Créez des modèles réutilisables pour accélérer vos devis.'],
+      catalogSubtitle: 'Produits, prestations, ressources internes et modèles adaptés à ton activité de nettoyage.',
+      material: ['Produit', 'Produits', 'Nouveau produit', "Aucun produit pour l'instant", 'Commence par ajouter tes premiers produits.'],
+      service: ['Prestation', 'Prestations', 'Nouvelle prestation', "Aucune prestation pour l'instant", 'Commence par ajouter tes premières prestations.'],
+      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commence par ajouter tes ressources internes.'],
+      bundleTemplate: ['Modèle de devis', 'Modèles de devis', 'Nouveau modèle de devis', "Aucun modèle de devis pour l'instant", 'Crée des modèles réutilisables pour accélérer tes devis.'],
     }),
     unitSet: ['h', 'forfait', 'm²', 'm', 'ml', 'u', 'jour'],
     unitSetsByKind: {
@@ -527,11 +527,11 @@ export const BUSINESS_PROFILE_CONFIGS: Record<BusinessProfile, BusinessProfileCo
     onboardingDescription: "Fournitures, main-d'œuvre vendue, taux horaires et modèles de devis chantier.",
     labelSet: buildLabelSet({
       catalogTitle: 'Catalogue & tarifs',
-      catalogSubtitle: "Fournitures, prestations, ressources internes et modèles de devis adaptés à vos chantiers.",
-      material: ['Fourniture', 'Fournitures', 'Nouvelle fourniture', "Aucune fourniture pour l'instant", 'Commencez par ajouter vos premières fournitures.'],
-      service: ["Main-d'œuvre", "Main-d'œuvre", "Nouvelle ligne de main-d'œuvre", "Aucune main-d'œuvre pour l'instant", "Commencez par ajouter vos postes vendus de main-d'œuvre."],
-      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commencez par ajouter vos ressources internes de chantier.'],
-      bundleTemplate: ['Modèle de devis', 'Modèles de devis', 'Nouveau modèle de devis', "Aucun modèle de devis pour l'instant", 'Créez des modèles réutilisables pour accélérer la saisie de vos devis.'],
+      catalogSubtitle: "Fournitures, prestations, ressources internes et modèles de devis adaptés à tes chantiers.",
+      material: ['Fourniture', 'Fournitures', 'Nouvelle fourniture', "Aucune fourniture pour l'instant", 'Commence par ajouter tes premières fournitures.'],
+      service: ["Main-d'œuvre", "Main-d'œuvre", "Nouvelle ligne de main-d'œuvre", "Aucune main-d'œuvre pour l'instant", "Commence par ajouter tes postes vendus de main-d'œuvre."],
+      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commence par ajouter tes ressources internes de chantier.'],
+      bundleTemplate: ['Modèle de devis', 'Modèles de devis', 'Nouveau modèle de devis', "Aucun modèle de devis pour l'instant", 'Crée des modèles réutilisables pour accélérer la saisie de tes devis.'],
     }),
     unitSet: ['h', 'u', 'ml', 'm²', 'm³', 'forfait', 'jour'],
     unitSetsByKind: {
@@ -645,11 +645,11 @@ export const BUSINESS_PROFILE_CONFIGS: Record<BusinessProfile, BusinessProfileCo
     onboardingDescription: 'Matières, opérations, postes de charge et gammes atelier.',
     labelSet: buildLabelSet({
       catalogTitle: 'Catalogue atelier',
-      catalogSubtitle: 'Matières, opérations, ressources internes et gammes adaptées à votre production.',
-      material: ['Matière', 'Matières', 'Nouvelle matière', "Aucune matière pour l'instant", 'Commencez par ajouter vos premières matières.'],
-      service: ['Opération', 'Opérations', 'Nouvelle opération', "Aucune opération pour l'instant", 'Commencez par ajouter vos opérations vendues.'],
-      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commencez par ajouter vos postes de charge internes.'],
-      bundleTemplate: ['Gamme', 'Gammes', 'Nouvelle gamme', "Aucune gamme pour l'instant", 'Créez des gammes réutilisables pour vos chiffrages atelier.'],
+      catalogSubtitle: 'Matières, opérations, ressources internes et gammes adaptées à ta production.',
+      material: ['Matière', 'Matières', 'Nouvelle matière', "Aucune matière pour l'instant", 'Commence par ajouter tes premières matières.'],
+      service: ['Opération', 'Opérations', 'Nouvelle opération', "Aucune opération pour l'instant", 'Commence par ajouter tes opérations vendues.'],
+      laborRate: ['Ressource interne', 'Ressources internes', 'Nouvelle ressource interne', "Aucune ressource interne pour l'instant", 'Commence par ajouter tes postes de charge internes.'],
+      bundleTemplate: ['Gamme', 'Gammes', 'Nouvelle gamme', "Aucune gamme pour l'instant", 'Crée des gammes réutilisables pour tes chiffrages atelier.'],
     }),
     unitSet: ['kg', 't', 'ml', 'm²', 'h', 'u', 'forfait', 'jour'],
     unitSetsByKind: {
@@ -869,7 +869,7 @@ const BUSINESS_ACTIVITY_OVERRIDES: Partial<Record<BusinessActivityId, BusinessAc
     ],
   },
   electricite: {
-    labelSet: { catalogSubtitle: 'Fournitures, prestations et ressources cohérentes avec vos interventions électriques.' },
+    labelSet: { catalogSubtitle: 'Fournitures, prestations et ressources cohérentes avec tes interventions électriques.' },
     defaultCategories: {
       material: ['Tableau', 'Câblage', 'Appareillage', 'Dépannage'],
       service: ['Pose', 'Recherche de panne', 'Mise en conformité'],
@@ -1589,7 +1589,7 @@ const BUSINESS_ACTIVITY_OVERRIDES: Partial<Record<BusinessActivityId, BusinessAc
     ],
   },
   metallerie: {
-    labelSet: { catalogSubtitle: 'Fournitures métal, prestations de fabrication et pose pour vos ouvrages.' },
+    labelSet: { catalogSubtitle: 'Fournitures métal, prestations de fabrication et pose pour tes ouvrages.' },
     unitSet: ['ml', 'm²', 'u', 'h', 'forfait', 'kg', 't', 'jour'],
     unitSetsByKind: {
       material: ['kg', 't', 'ml', 'm²', 'u', 'forfait'],

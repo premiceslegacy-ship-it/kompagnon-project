@@ -19,7 +19,7 @@ export function OfflineBanner() {
   if (online) return null
   return (
     <div className={styles.banner} role="status">
-      Vous êtes hors ligne. Reconnectez-vous pour enregistrer vos changements.
+      Tu es hors ligne. Reconnecte-toi pour enregistrer tes changements.
     </div>
   )
 }

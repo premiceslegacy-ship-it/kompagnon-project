@@ -42,8 +42,8 @@ export function settingsGroups(access: SettingsAccess, counts: SettingsCounts): 
     { title: 'Documents et relances', entries: [
       ...(access.canEditOrg ? [{ tab: 'devis' as const, title: 'Devis', description: 'Validité, clauses, prix matières', icon: 'document' as const }] : []),
       { tab: 'emails', title: 'Relances et emails', description: 'Relances automatiques, modèles d’email', icon: 'mail' },
-      { tab: 'formulaire', title: 'Formulaire public', description: 'Demandes de devis de vos prospects', icon: 'message' },
-      { tab: 'integration', title: 'Intégration', description: 'Lien, iframe et bouton pour votre site', icon: 'link' },
+      { tab: 'formulaire', title: 'Formulaire public', description: 'Demandes de devis de tes prospects', icon: 'message' },
+      { tab: 'integration', title: 'Intégration', description: 'Lien, iframe et bouton pour ton site', icon: 'link' },
     ] },
     { title: 'Équipe et rôles', entries: [
       { tab: 'equipe', title: 'Équipe', description: `${plural(counts.members, 'membre', 'membres')}, invitations`, icon: 'users' },

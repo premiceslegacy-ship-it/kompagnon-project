@@ -152,7 +152,7 @@ export async function saveInvoiceItems(
   // Intangibilité : une facture émise ne peut plus voir ses lignes modifiées.
   // Corriger par un avoir. (Garde applicatif ; le trigger DB fait foi en dernier ressort.)
   if (inv.status !== 'draft') {
-    return { error: 'Cette facture est émise et ne peut plus être modifiée. Créez un avoir pour la corriger.' }
+    return { error: 'Cette facture est émise et ne peut plus être modifiée. Crée un avoir pour la corriger.' }
   }
   if (inv.invoice_type === 'solde' || inv.invoice_type === 'avoir') {
     return { error: 'Les montants de ce décompte proviennent du document source et ne peuvent pas être remplacés.' }
@@ -445,7 +445,7 @@ export async function updateInvoice(
   const { data: current } = await supabase.from('invoices')
     .select('id, status, invoice_type').eq('id', invoiceId).eq('organization_id', orgId).maybeSingle()
   if (!current) return { error: 'Facture introuvable.' }
-  if (current.status !== 'draft') return { error: 'Cette facture est émise. Corrigez-la par un avoir.' }
+  if (current.status !== 'draft') return { error: 'Cette facture est émise. Corrige-la par un avoir.' }
   if (current.invoice_type === 'solde' || current.invoice_type === 'avoir') {
     if (Object.keys(parsed.data).some(key => !derivedInvoiceEditableFields[key])) {
       return { error: 'Le destinataire et les montants de ce décompte sont repris du document source.' }

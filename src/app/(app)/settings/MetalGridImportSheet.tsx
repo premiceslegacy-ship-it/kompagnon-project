@@ -59,7 +59,7 @@ export default function MetalGridImportSheet({ open, onClose }: { open: boolean;
         <ListGroup description={`Colonnes dans l’ordre : ${GRID_CSV_HEADERS.join(' | ')}. Prix manuel HT par unité. Métal : ALU, XCU, ZNC, PB, STEEL, NI, ou le nom en français.`}>
           <ListRow
             title="Choisir un fichier CSV"
-            description="Exportez votre tableur en CSV (séparateur « ; » ou « , »)."
+            description="Exporte ton tableur en CSV (séparateur « ; » ou « , »)."
             leading={<span className={local.logoEmpty}><FileSpreadsheet size={22} aria-hidden="true" /></span>}
             onClick={() => fileRef.current?.click()}
           />
@@ -68,7 +68,7 @@ export default function MetalGridImportSheet({ open, onClose }: { open: boolean;
           <div role="alert">{parseErrors.map((m, i) => <p key={i} className={screen.error}>{m}</p>)}</div>
         )}
         {rows.length > 0 && (
-          <ListGroup title={`${plural(rows.length, 'grille détectée', 'grilles détectées')} : vérifiez avant d’importer`}>
+          <ListGroup title={`${plural(rows.length, 'grille détectée', 'grilles détectées')} : vérifie avant d’importer`}>
             {rows.map((row, i) => (
               <ListRow
                 key={i}

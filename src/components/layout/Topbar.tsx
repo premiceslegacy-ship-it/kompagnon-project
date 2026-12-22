@@ -278,17 +278,17 @@ const NotificationBell = ({ notifications, onNavigate }: { notifications: Notifi
                                 onClick={handleEnablePush}
                                 className="text-xs font-semibold text-accent hover:underline"
                             >
-                                Activer les pushs
+                                Activer les notifications
                             </button>
                         )}
                         {pushPermission === 'denied' && (
                             <span className="flex items-center gap-1 text-xs text-secondary">
-                                <BellOff className="w-3 h-3" /> Pushs bloqués
+                                <BellOff className="w-3 h-3" /> Notifications bloquées
                             </span>
                         )}
                     </div>
                     {total === 0 ? (
-                        <p className="px-4 py-4 text-sm text-secondary text-center">Aucune action requise</p>
+                        <p className="px-4 py-4 text-sm text-secondary text-center">Rien à traiter</p>
                     ) : (
                         <div className="py-1">
                             {notifications.overdueInvoices > 0 && (

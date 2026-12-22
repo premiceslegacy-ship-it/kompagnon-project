@@ -66,7 +66,7 @@ export function SenderSheet({ q, open, onClose }: { q: SettingsState; open: bool
             <Field type="text" inputType="email" label="Adresse" placeholder="contact@dupont-btp.fr" disabled={q.selfService} value={q.emailSettings.from_address} onChange={e => q.setEmailSettings({ ...q.emailSettings, from_address: e.target.value })} />
           </div>
           <p className={styles.hint}>
-            {q.selfService ? 'Adresse gérée par Atelier BTP, en lecture seule.' : 'L’adresse doit être vérifiée sur votre compte Resend.'} Utilisée pour les invitations et les emails métier (devis, factures, relances). La réponse d’un client arrive toujours à votre « Email de contact » (Entreprise), jamais à ce domaine d’envoi.
+            {q.selfService ? 'Adresse gérée par Atelier BTP, en lecture seule.' : 'L’adresse doit être vérifiée sur ton compte Resend.'} Utilisée pour les invitations et les emails métier (devis, factures, relances). La réponse d’un client arrive toujours à ton « Email de contact » (Entreprise), jamais à ce domaine d’envoi.
           </p>
         </div>
         {q.emailSaveStatus === 'error' && <p className={screen.error} role="alert">Les réglages n’ont pas pu être enregistrés.</p>}
@@ -90,7 +90,7 @@ export function SignatureSheet({ q, open, onClose }: { q: SettingsState; open: b
         <Field type="textarea" rows={4} label="Signature des emails" placeholder={'Cordialement,\nDupont BTP\n+33 6 12 34 56 78'}
           hint="Texte brut ajouté après le corps de chaque email."
           value={q.emailSignature} onChange={e => q.setEmailSignature(e.target.value)} />
-        <Field type="textarea" rows={6} label="Conditions générales de vente" placeholder={'Article 1 - Objet\nLes présentes conditions…'}
+        <Field type="textarea" rows={6} label="Conditions générales de vente" placeholder={'Article 1 - Objet\nLes présentes conditions'}
           hint="Imprimées au verso des devis et factures (texte brut, 3 000 caractères au plus)."
           value={q.cgvText} onChange={e => q.setCgvText(e.target.value)} />
         <div>
@@ -142,7 +142,7 @@ export function TemplateSheet({ q, slug, onClose }: { q: SettingsState; slug: Em
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="Revenir au modèle d’origine ?"
-        description="Votre texte personnalisé sera remplacé par le modèle fourni."
+        description="Ton texte personnalisé sera remplacé par le modèle fourni."
         confirmLabel="Rétablir"
         confirmLoading={slug ? q.tplResetStatus[slug] === 'pending' : false}
         onConfirm={() => { if (slug) { q.handleResetEmailTemplate(slug); setConfirmReset(false); onClose() } }}

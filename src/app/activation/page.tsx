@@ -35,11 +35,11 @@ export default async function ActivationPage({ searchParams: searchParamsPromise
   if (entitlement?.billingModel === 'setup') {
     return (
       <AuthLayout
-        title="Votre accès Atelier est suspendu"
-        subtitle={`L’accès de ${organization?.name || 'votre entreprise'} doit être vérifié avec Orsayn. Votre achat setup reste enregistré : aucun nouvel achat ni abonnement n’est demandé.`}
+        title="Ton accès Atelier est suspendu"
+        subtitle={`Orsayn doit vérifier l’accès de ${organization?.name || 'ton entreprise'}. Ton achat reste enregistré, il n’y a rien à repayer.`}
       >
         <AuthCenter>
-          <AuthLink href="mailto:contact@orsayn.fr">Contacter Orsayn pour vérifier mon accès</AuthLink>
+          <AuthLink href="mailto:contact@orsayn.fr">Écrire à Orsayn pour rouvrir mon accès</AuthLink>
         </AuthCenter>
         {membership.roleSlug === 'owner' && (
           <AuthCenter>
@@ -61,11 +61,12 @@ export default async function ActivationPage({ searchParams: searchParamsPromise
   })
   const isUnpaid = status === 'unpaid'
   const hasConsumedTrial = Boolean(entitlement?.trialStartedAt) && !activationState.canStartTrial
-  const companyName = organization?.name || 'votre entreprise'
+  const companyName = organization?.name || 'mon entreprise'
 
   return (
     <ActivationView
       mood={activationMood({ isUnpaid, canStartTrial: activationState.canStartTrial, hasConsumedTrial })}
+      companyName={organization?.name || 'Ton atelier'}
       isOwner={membership.roleSlug === 'owner'}
       canStartTrial={activationState.canStartTrial}
       showPortal={activationState.showPortal}

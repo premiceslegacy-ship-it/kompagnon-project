@@ -52,7 +52,7 @@ export async function createOrganizationExport(): Promise<{ error: string | null
     .lt('created_at', staleBefore)
   if (staleUpdateError) {
     console.error('[createOrganizationExport] recover:', staleUpdateError.message)
-    return { error: "Impossible de vérifier l'état des exports. Réessayez plus tard.", warning: null }
+    return { error: "Impossible de vérifier l'état des exports. Réessaie plus tard.", warning: null }
   }
 
   const { data: exportRow, error: insertError } = await admin
@@ -68,7 +68,7 @@ export async function createOrganizationExport(): Promise<{ error: string | null
     .single()
 
   if (insertError?.code === '23505') {
-    return { error: 'Un export est déjà en cours. Attendez sa fin avant de relancer.', warning: null }
+    return { error: 'Un export est déjà en cours. Attends sa fin avant de relancer.', warning: null }
   }
   if (insertError || !exportRow?.id) {
     console.error('[createOrganizationExport] insert:', insertError?.message)
@@ -122,7 +122,7 @@ export async function createOrganizationExport(): Promise<{ error: string | null
       && finalSummary.received_invoice_documents_complete
       && finalSummary.warnings.length === 0
       ? null
-      : 'L’export contient des avertissements : certaines données ou pièces n’ont pas pu être vérifiées ou incluses. Consultez le manifeste du ZIP.'
+      : 'L’export contient des avertissements : certaines données ou pièces n’ont pas pu être vérifiées ou incluses. Consulte le manifeste du ZIP.'
     if (signedError || !signedData?.signedUrl) {
       warning = [warning, "L'export a ete genere, mais le lien securise n'a pas pu etre prepare."].filter(Boolean).join(' ')
     } else if (!membership.email) {
@@ -177,7 +177,7 @@ export async function createOrganizationExport(): Promise<{ error: string | null
 
     if (published) {
       revalidatePath('/settings')
-      return { error: null, warning: 'Export prêt. Vérifiez le lien dans les réglages.' }
+      return { error: null, warning: 'Export prêt. Vérifie le lien dans les réglages.' }
     }
 
     const { data: failed } = await admin
@@ -199,7 +199,7 @@ export async function createOrganizationExport(): Promise<{ error: string | null
         .select('status').eq('id', exportRow.id).maybeSingle()).data?.status
       if (state === 'ready') {
         revalidatePath('/settings')
-        return { error: null, warning: 'Export prêt. Vérifiez le lien dans les réglages.' }
+        return { error: null, warning: 'Export prêt. Vérifie le lien dans les réglages.' }
       }
       if (state === 'failed') await admin.storage.from(ORGANIZATION_EXPORT_BUCKET).remove([uploadedBundlePath])
     }

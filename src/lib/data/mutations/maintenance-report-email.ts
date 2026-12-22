@@ -54,7 +54,7 @@ export async function sendMaintenanceInterventionReportEmail(
   const intervention = normalizeIntervention(interventionRes.data)
   const contract = intervention.contract
   const recipient = contract?.site_contact_email || contract?.client?.email
-  if (!recipient) return { error: "Aucune adresse email trouvée. Ajoutez un email de contact site ou un email client." }
+  if (!recipient) return { error: "Aucune adresse email trouvée. Ajoute un email de contact site ou un email client." }
 
   const [logoDataUrl, reportPhotos] = await Promise.all([
     fetchAsDataUrl(organization.logo_url),

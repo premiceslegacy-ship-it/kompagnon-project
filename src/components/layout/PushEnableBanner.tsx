@@ -76,8 +76,8 @@ export function PushEnableBanner() {
   return (
     <div className={styles.banner} role="region" aria-label="Notifications">
       <div className={styles.copy}>
-        <p className={styles.title}>Restez informé en temps réel</p>
-        <p className={styles.text}>Demandes de devis, signatures, paiements : recevez les alertes sur cet appareil.</p>
+        <p className={styles.title}>Sois prévenu dès que le client signe</p>
+        <p className={styles.text}>Demandes de devis, signatures, paiements : reçois les alertes sur cet appareil.</p>
       </div>
       <div className={styles.actions}>
         <Button variant="text" size="sm" onClick={dismiss}>Plus tard</Button>

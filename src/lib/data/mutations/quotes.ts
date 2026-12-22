@@ -742,7 +742,7 @@ export async function sendQuote(quoteId: string, options?: { attachContractIds?:
     ])
     if (!client?.email) {
       revalidatePath('/finances')
-      return { error: 'Ce client n’a pas d’adresse email. Ajoutez-en une dans sa fiche.', signUrl }
+      return { error: 'Ce client n’a pas d’adresse email. Ajoute-en une dans sa fiche.', signUrl }
     }
     if (!organization) return { error: 'Organisation introuvable.', signUrl }
     const clientName = getClientGreetingName(client)

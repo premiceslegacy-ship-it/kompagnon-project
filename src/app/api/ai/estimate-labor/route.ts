@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
       result = JSON.parse(extractJson(raw))
     } catch {
       console.error('[ai/estimate-labor] JSON parse error', { responseLength: raw.length })
-      return NextResponse.json({ error: 'Réponse IA invalide, veuillez réessayer' }, { status: 500 })
+      return NextResponse.json({ error: 'Réponse IA invalide, réessaie' }, { status: 500 })
     }
 
     if (!Array.isArray(result)) {
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/estimate-labor]', err)
     return NextResponse.json({ error: "Erreur lors de l'estimation IA" }, { status: 500 })

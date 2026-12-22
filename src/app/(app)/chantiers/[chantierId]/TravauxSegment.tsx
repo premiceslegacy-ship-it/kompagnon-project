@@ -31,7 +31,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
     <>
       <ListGroup
         title={q.taches.length ? `${done} sur ${q.taches.length} terminée${done > 1 ? 's' : ''}` : 'Tâches'}
-        description={q.taches.length === 0 ? canEdit ? 'Ajoutez une tâche ci-dessous, puis touchez son rond pour suivre son état.' : 'Aucune tâche pour l’instant.' : canEdit ? 'Touchez le rond pour changer l’état d’une tâche.' : undefined}
+        description={q.taches.length === 0 ? canEdit ? 'Ajoute une tâche ci-dessous, puis touche son rond pour suivre son état.' : 'Aucune tâche pour l’instant.' : canEdit ? 'Touche le rond pour changer l’état d’une tâche.' : undefined}
       >
         {q.taches.map(t => {
           const who = (t.assignments ?? []).map(a => a.label).join(', ')
@@ -61,7 +61,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
         {canEdit && <ListRow title="Ajouter une tâche" className={fiche.linkRow} onClick={() => setNewTask(true)} />}
       </ListGroup>
 
-      {q.suggestTasksLoading && <p className={screen.note} role="status">Sarah prépare les tâches d’après le devis…</p>}
+      {q.suggestTasksLoading && <p className={screen.note} role="status">Sarah prépare les tâches d’après le devis</p>}
       {!q.showTaskSuggestions && q.suggestTasksError && <p className={screen.error} role="alert">{q.suggestTasksError}</p>}
 
       {canEdit && (

@@ -75,7 +75,7 @@ export default function AttachmentPickerModal({
         {description && <p className={styles.hint}>{description}</p>}
         {error && <p className={`${styles.hint} ${styles.warn}`} role="alert" style={{ marginTop: 0 }}>{error}</p>}
         {loading ? (
-          <p className={styles.hint} role="status">Chargement des documents…</p>
+          <p className={styles.hint} role="status">Chargement des documents</p>
         ) : nothingToAttach ? (
           <p className={styles.hint}>Le document est prêt à être envoyé, sans pièce jointe supplémentaire.</p>
         ) : (

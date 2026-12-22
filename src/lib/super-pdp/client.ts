@@ -142,23 +142,23 @@ export async function getValidAccessToken(
     return { ok: false, status: 404, message: 'Aucune connexion Super PDP pour cette organisation' }
   }
   if (claim.result_state === 'environment_mismatch') {
-    return { ok: false, status: 409, message: 'Reconnectez le compte Super PDP dans l’environnement configuré côté cockpit' }
+    return { ok: false, status: 409, message: 'Reconnecte le compte Super PDP dans l’environnement configuré côté cockpit' }
   }
   if (claim.result_state === 'busy') {
-    return { ok: false, status: 503, message: 'Actualisation Super PDP en cours; réessayez dans quelques instants' }
+    return { ok: false, status: 503, message: 'Actualisation Super PDP en cours; réessaie dans quelques instants' }
   }
   if (claim.result_state === 'reconnect_required') {
-    return { ok: false, status: 409, message: 'Reconnectez le compte Super PDP avant de continuer' }
+    return { ok: false, status: 409, message: 'Reconnecte le compte Super PDP avant de continuer' }
   }
 
   if (claim.result_state === 'fresh') {
     if (!claim.access_token_encrypted) {
-      return { ok: false, status: 503, message: 'Identifiants Super PDP illisibles; reconnectez le compte' }
+      return { ok: false, status: 503, message: 'Identifiants Super PDP illisibles; reconnecte le compte' }
     }
     try {
       return { ok: true, data: await decryptSecret(claim.access_token_encrypted, encryptionKey) }
     } catch {
-      return { ok: false, status: 503, message: 'Identifiants Super PDP illisibles; reconnectez le compte' }
+      return { ok: false, status: 503, message: 'Identifiants Super PDP illisibles; reconnecte le compte' }
     }
   }
 
@@ -171,7 +171,7 @@ export async function getValidAccessToken(
     refreshToken = await decryptSecret(claim.refresh_token_encrypted, encryptionKey)
   } catch {
     await failRefreshClaim(operator, sourceInstance, organizationId, claimOwner, claim.credential_revision)
-    return { ok: false, status: 409, message: 'Reconnectez le compte Super PDP avant de continuer' }
+    return { ok: false, status: 409, message: 'Reconnecte le compte Super PDP avant de continuer' }
   }
 
   let tokenResponse: SuperPdpTokenResponse
@@ -190,12 +190,12 @@ export async function getValidAccessToken(
     const body: unknown = await resp.json()
     if (!resp.ok || !isUsableRefreshResponse(body)) {
       await failRefreshClaim(operator, sourceInstance, organizationId, claimOwner, claim.credential_revision)
-      return { ok: false, status: 502, message: 'Échec du rafraîchissement; reconnectez le compte Super PDP' }
+      return { ok: false, status: 502, message: 'Échec du rafraîchissement; reconnecte le compte Super PDP' }
     }
     tokenResponse = body
   } catch {
     await failRefreshClaim(operator, sourceInstance, organizationId, claimOwner, claim.credential_revision)
-    return { ok: false, status: 502, message: 'Résultat du rafraîchissement incertain; reconnectez le compte Super PDP' }
+    return { ok: false, status: 502, message: 'Résultat du rafraîchissement incertain; reconnecte le compte Super PDP' }
   }
 
   let accessTokenEncrypted: string
@@ -207,7 +207,7 @@ export async function getValidAccessToken(
     ])
   } catch {
     await failRefreshClaim(operator, sourceInstance, organizationId, claimOwner, claim.credential_revision)
-    return { ok: false, status: 503, message: 'Impossible de conserver le renouvellement; reconnectez le compte Super PDP' }
+    return { ok: false, status: 503, message: 'Impossible de conserver le renouvellement; reconnecte le compte Super PDP' }
   }
 
   let completion: { data: unknown; error: unknown }
@@ -223,7 +223,7 @@ export async function getValidAccessToken(
     })
   } catch {
     await failRefreshClaim(operator, sourceInstance, organizationId, claimOwner, claim.credential_revision)
-    return { ok: false, status: 503, message: 'Impossible de confirmer le renouvellement; reconnectez le compte Super PDP' }
+    return { ok: false, status: 503, message: 'Impossible de confirmer le renouvellement; reconnecte le compte Super PDP' }
   }
 
   if (completion.error || completion.data !== true) {
@@ -231,7 +231,7 @@ export async function getValidAccessToken(
     return {
       ok: false,
       status: completion.error ? 503 : 409,
-      message: 'Le renouvellement n’a pas été conservé; réessayez ou reconnectez le compte Super PDP',
+      message: 'Le renouvellement n’a pas été conservé; réessaie ou reconnecte le compte Super PDP',
     }
   }
 

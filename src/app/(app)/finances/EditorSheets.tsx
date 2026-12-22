@@ -172,7 +172,7 @@ export function EquipmentSheet({ q }: { q: EquipmentState }) {
           <Field type="number" label="Prix d'achat (€)" min={0} decimals={2} value={q.equipmentPurchase || null} onChange={v => q.setEquipmentPurchase(v ?? 0)} />
           <Field type="number" label="Usages sur la vie" min={1} decimals={0} value={q.equipmentUses} onChange={v => q.setEquipmentUses(v ?? 1)} />
         </div>
-        <p className={styles.hint}>Le coût par usage est ajouté à votre coût interne, sans modifier les prix visibles.</p>
+        <p className={styles.hint}>Le coût par usage est ajouté à ton coût interne, sans modifier les prix visibles.</p>
       </div>
     </Sheet>
   )

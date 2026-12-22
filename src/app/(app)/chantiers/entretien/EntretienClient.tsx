@@ -49,9 +49,9 @@ export default function EntretienClient(props: EntretienProps) {
 
               {q.filtered.length === 0 ? (
                 count === 0 ? (
-                  <EmptyState title="Aucun contrat d’entretien" description="Créez votre premier contrat pour planifier les passages, rédiger les rapports et facturer chaque période." actionLabel="Nouveau contrat" onAction={q.openCreateContract} />
+                  <EmptyState title="Aucun contrat d’entretien" description="Crée ton premier contrat pour planifier les passages, rédiger les rapports et facturer chaque période." actionLabel="Nouveau contrat" onAction={q.openCreateContract} />
                 ) : (
-                  <EmptyState title="Aucun contrat trouvé" description="Modifiez la recherche ou le statut." actionLabel="Voir les contrats actifs" onAction={() => { q.setSearch(''); q.setFilterTab('all') }} />
+                  <EmptyState title="Aucun contrat trouvé" description="Modifie la recherche ou le statut." actionLabel="Voir les contrats actifs" onAction={() => { q.setSearch(''); q.setFilterTab('all') }} />
                 )
               ) : (
                 <ListGroup>
@@ -98,7 +98,7 @@ export default function EntretienClient(props: EntretienProps) {
         open={confirm !== null}
         onOpenChange={o => { if (!o) q.setConfirmDelete(null) }}
         title={confirm?.type === 'contract' ? 'Résilier ce contrat ?' : 'Supprimer cette intervention ?'}
-        description={confirm?.type === 'contract' ? 'Le contrat passera au statut « Résilié ». Vous pourrez le rétablir en le modifiant.' : 'Cette intervention sera supprimée définitivement.'}
+        description={confirm?.type === 'contract' ? 'Le contrat passera au statut « Résilié ». Tu pourras le rétablir en le modifiant.' : 'Cette intervention sera supprimée définitivement.'}
         confirmLabel={confirm?.type === 'contract' ? 'Résilier' : 'Supprimer'}
         onConfirm={() => {
           if (!confirm) return

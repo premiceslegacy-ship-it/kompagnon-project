@@ -102,7 +102,7 @@ export default function MetalGridSheet({ open, grid, materials, suppliers, onClo
           </div>
 
           {grid?.source_type === 'lme' && (
-            <p className={styles.hint}>Les cours automatiques sont désactivés. Saisissez un prix manuel pour réutiliser cette grille.</p>
+            <p className={styles.hint}>Les cours automatiques sont désactivés. Saisis un prix manuel pour réutiliser cette grille.</p>
           )}
 
           <div>
@@ -110,7 +110,7 @@ export default function MetalGridSheet({ open, grid, materials, suppliers, onClo
               <Field type="number" label={`Prix de référence HT (€/${unit})`} min={0} decimals={4} placeholder="0,95" allowEmpty value={price} onChange={setPrice} />
             </div>
             <p className={styles.hint}>
-              Prix manuel : à mettre à jour quand votre fournisseur change ses tarifs.
+              Prix manuel : à mettre à jour quand ton fournisseur change ses tarifs.
             </p>
           </div>
 

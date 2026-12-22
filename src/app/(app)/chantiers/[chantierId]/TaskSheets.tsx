@@ -82,7 +82,7 @@ export function TaskSheet({ q, tacheId, onClose, onDelete }: {
         <div className={styles.fields}>
           <Field type="text" label="Intitulé" value={title} onChange={e => setTitle(e.target.value)} disabled={!canEdit} />
         </div>
-        <Field type="textarea" label="Note d'avancement" placeholder="Ce qui a été fait, les difficultés, ce qui reste…" value={note} onChange={e => setNote(e.target.value)} disabled={!canEdit} />
+        <Field type="textarea" label="Note d'avancement" placeholder="Ce qui a été fait, les difficultés, ce qui reste" value={note} onChange={e => setNote(e.target.value)} disabled={!canEdit} />
         {canEdit && (
           <>
             <ListGroup title="Équipes" description={q.allEquipes.length === 0 ? 'Aucune équipe créée.' : undefined}>
@@ -158,7 +158,7 @@ export function NewTaskSheet({ q, onClose, onSuggest }: { q: ChantierDetailState
           </ListGroup>
         )}
         {q.taskLibraryTitles.length > 0 && (
-          <ListGroup title="Tâches de vos autres chantiers" description="Touchez une tâche pour pré-remplir l'intitulé.">
+          <ListGroup title="Tâches de tes autres chantiers" description="Touche une tâche pour pré-remplir l'intitulé.">
             <li className={styles.fields} style={{ listStyle: 'none' }}>
               <Field type="text" label="Filtrer" value={filter} onChange={e => setFilter(e.target.value)} />
             </li>
@@ -181,8 +181,8 @@ export function SuggestionsSheet({ q }: { q: ChantierDetailState }) {
       open={open}
       onOpenChange={o => { if (!o) close() }}
       title={`${q.taskSuggestions.length} tâche${q.taskSuggestions.length > 1 ? 's' : ''} proposée${q.taskSuggestions.length > 1 ? 's' : ''}`}
-      description="Corrigez les intitulés, puis validez."
-      confirmLabel="Tout valider"
+      description="Corrige les intitulés, puis valide."
+      confirmLabel="Tout ajouter"
       confirmLoading={q.validateAllLoading}
       onConfirm={q.handleValidateAllSuggestions}
       cancelLabel="Tout ignorer"

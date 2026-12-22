@@ -68,7 +68,7 @@ export default function RelancesView({ q }: { q: SettingsState }) {
             </div>
             <DaysGroup q={q} kind="invoice" title="Factures impayées" description="Jours après l’envoi de la facture. La première relance part au plus tôt à J+3." />
             <DaysGroup q={q} kind="quote" title="Devis sans réponse" description="Jours après l’envoi du devis." />
-            <p className={styles.hint}>Les emails de relance sont rédigés automatiquement. Les clients sans adresse email sont ignorés. Marquez une facture comme payée dès réception du règlement pour bloquer les relances suivantes.</p>
+            <p className={styles.hint}>Les emails de relance sont rédigés automatiquement. Les clients sans adresse email sont ignorés. Marque une facture comme payée dès réception du règlement pour bloquer les relances suivantes.</p>
           </>
         )}
 
@@ -77,7 +77,7 @@ export default function RelancesView({ q }: { q: SettingsState }) {
             <ListGroup title="Rapport mensuel d’heures" description="Le 1er du mois, chaque intervenant ayant un email reçoit son rapport PDF des heures pointées le mois précédent. Les membres peuvent aussi le demander depuis leur espace personnel.">
               <ListRow
                 title="Envoi automatique"
-                description={q.autoMemberReportsSaveStatus === 'saved' ? 'Préférence enregistrée' : q.autoMemberReportsSaveStatus === 'saving' ? 'Enregistrement…' : q.autoMemberReports ? 'Activé' : 'Désactivé'}
+                description={q.autoMemberReportsSaveStatus === 'saved' ? 'Préférence enregistrée' : q.autoMemberReportsSaveStatus === 'saving' ? 'Enregistrement en cours' : q.autoMemberReports ? 'Activé' : 'Désactivé'}
                 trailing={<Switch label="Rapport mensuel d’heures" checked={q.autoMemberReports} disabled={q.isPending || q.autoMemberReportsSaveStatus === 'saving'} onChange={q.handleSaveAutoMemberReports} />}
               />
             </ListGroup>

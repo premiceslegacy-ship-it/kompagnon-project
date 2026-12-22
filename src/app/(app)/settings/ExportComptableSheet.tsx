@@ -48,10 +48,10 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ from, to, include_invoices: content.invoices, include_avoirs: content.avoirs, include_payments: content.payments, include_received: content.received }),
         })
-        if (!res.ok) { setPreviewError(await readErrorMessage(res, 'Impossible de charger l’aperçu.')); return }
+        if (!res.ok) { setPreviewError(await readErrorMessage(res, 'L’aperçu ne se charge pas. Réessaie.')); return }
         setPreview(await res.json())
       } catch {
-        setPreviewError('Erreur lors du chargement de l’aperçu.')
+        setPreviewError('L’aperçu ne se charge pas. Réessaie.')
       }
     })
   }, [open, from, to, content])
@@ -61,7 +61,7 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
     setDownloading(true)
     try {
       const res = await fetch(`/api/exports/fec?${downloadParams({ from, to, format, period, content }).toString()}`)
-      if (!res.ok) { setDownloadError(await readErrorMessage(res, 'Erreur lors de la génération du fichier.')); return }
+      if (!res.ok) { setDownloadError(await readErrorMessage(res, 'Le fichier n’a pas été préparé. Réessaie.')); return }
       const blob = await res.blob()
       const filename = (res.headers.get('content-disposition') ?? '').match(/filename="([^"]+)"/)?.[1] ?? defaultFilename(format)
       const url = URL.createObjectURL(blob)
@@ -71,7 +71,7 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
       a.click()
       URL.revokeObjectURL(url)
     } catch {
-      setDownloadError('Erreur inattendue lors du téléchargement.')
+      setDownloadError('Le téléchargement a été interrompu. Réessaie.')
     } finally {
       setDownloading(false)
     }
@@ -84,12 +84,12 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
   const notes: Array<{ tone: 'warn' | 'danger'; text: string }> = []
   if (isMicro) notes.push({ tone: 'warn', text: 'Micro-entrepreneur : export CSV uniquement (le FEC ne s’applique pas aux régimes micro, art. 50-0 CGI).' })
   if (!isVatSubject && !isMicro) notes.push({ tone: 'warn', text: 'Organisation en franchise art. 293 B CGI : export sans TVA.' })
-  if (preview && preview.autoLiqCount > 0) notes.push({ tone: 'warn', text: `${preview.autoLiqCount} facture${preview.autoLiqCount > 1 ? 's' : ''} avec auto-liquidation de TVA (sous-traitance BTP) : vérifiez les écritures avec votre comptable.` })
-  if (blocking && preview) notes.push({ tone: 'danger', text: `Trou(s) dans la numérotation : ${preview.numberingGaps.join(', ')}${preview.numberingGaps.length >= 5 ? '…' : ''}. La numérotation continue est obligatoire pour un FEC d’exercice complet.` })
-  else if (preview?.numberingHasGaps) notes.push({ tone: 'warn', text: `Trou(s) détecté(s) dans la numérotation (${preview.numberingGaps.join(', ')}) : vérifiez avec votre comptable.` })
-  if (!hasSelectedContent(content)) notes.push({ tone: 'danger', text: 'Sélectionnez au moins un contenu à exporter.' })
+  if (preview && preview.autoLiqCount > 0) notes.push({ tone: 'warn', text: `${preview.autoLiqCount} facture${preview.autoLiqCount > 1 ? 's' : ''} avec auto-liquidation de TVA (sous-traitance BTP) : vérifie les écritures avec ton comptable.` })
+  if (blocking && preview) notes.push({ tone: 'danger', text: `Trou(s) dans la numérotation : ${preview.numberingGaps.join(', ')}${preview.numberingGaps.length >= 5 ? ' et d’autres' : ''}. La numérotation continue est obligatoire pour un FEC d’exercice complet.` })
+  else if (preview?.numberingHasGaps) notes.push({ tone: 'warn', text: `Trou(s) détecté(s) dans la numérotation (${preview.numberingGaps.join(', ')}) : vérifie avec ton comptable.` })
+  if (!hasSelectedContent(content)) notes.push({ tone: 'danger', text: 'Sélectionne au moins un contenu à exporter.' })
   else if (!hasDownloadableContent(content, format)) notes.push({ tone: 'warn', text: 'Le CSV simplifié exporte les factures émises, les avoirs ou les paiements. Les factures fournisseurs reçues sont incluses dans le FEC.' })
-  if (!siren && format === 'fec') notes.push({ tone: 'danger', text: 'Le SIREN est obligatoire pour générer un FEC. Complétez l’identité de votre entreprise dans les réglages.' })
+  if (!siren && format === 'fec') notes.push({ tone: 'danger', text: 'Le SIREN est obligatoire pour générer un FEC. Complète l’identité de ton entreprise dans les réglages.' })
 
   return (
     <Sheet
@@ -102,7 +102,7 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
       confirmDisabled={!allowed}
     >
       <div className={local.sheetBody}>
-        <ListGroup description="Détecté d’après votre entreprise.">
+        <ListGroup description="Détecté d’après ton entreprise.">
           <ListRow title="Régime" description={tvaLabel} />
         </ListGroup>
 
@@ -128,7 +128,7 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
           ))}
         </ListGroup>
 
-        <ListGroup title={loadingPreview ? 'Aperçu (mise à jour…)' : 'Aperçu'} description={format === 'fec' && preview ? `Écritures estimées : environ ${preview.estimatedLines}.` : undefined}>
+        <ListGroup title={loadingPreview ? 'Aperçu (mise à jour)' : 'Aperçu'} description={format === 'fec' && preview ? `Écritures estimées : environ ${preview.estimatedLines}.` : undefined}>
           {previewError && <ListRow title="Aperçu indisponible" description={previewError} />}
           {preview && !previewError && (
             <>
@@ -142,12 +142,12 @@ export default function ExportComptableSheet({ open, isVatSubject, isMicro, tvaL
               {isVatSubject && <ListRow title="TVA collectée" description={fmtEur(preview.vatBreakdowns.total)} />}
             </>
           )}
-          {!preview && !previewError && <ListRow title="Chargement…" />}
+          {!preview && !previewError && <ListRow title="Chargement en cours" />}
         </ListGroup>
 
         {notes.map(n => <p key={n.text} className={local.notice} data-tone={n.tone} role={n.tone === 'danger' ? 'alert' : 'status'}>{n.text}</p>)}
         {downloadError && <p className={screen.error} role="alert">{downloadError}</p>}
-        <p className={styles.hint}>Conservez ce fichier 6 ans minimum (art. L. 102 B LPF).</p>
+        <p className={styles.hint}>Conserve ce fichier 6 ans minimum (art. L. 102 B LPF).</p>
       </div>
     </Sheet>
   )

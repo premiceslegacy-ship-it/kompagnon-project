@@ -90,15 +90,15 @@ export async function GET(req: NextRequest) {
       if (quoteId) {
         const { data } = await supabase
           .from('quotes')
-          .select(`reference, status, total_ttc, ${CLIENT_NAME_JOIN}`)
+          .select(`number, status, total_ttc, ${CLIENT_NAME_JOIN}`)
           .eq('id', quoteId)
           .eq('organization_id', orgId)
           .single()
         if (data) {
           const clientName = clientNameFromJoin((data as any).client)
           return NextResponse.json({
-            label: `Devis ${data.reference}${clientName ? ` - ${clientName}` : ''}`,
-            context: { type: 'quote', id: quoteId, reference: data.reference, status: humanStatus(QUOTE_STATUS_LABELS, data.status), clientName, totalTtc: data.total_ttc },
+            label: `Devis ${data.number}${clientName ? ` - ${clientName}` : ''}`,
+            context: { type: 'quote', id: quoteId, reference: data.number, status: humanStatus(QUOTE_STATUS_LABELS, data.status), clientName, totalTtc: data.total_ttc },
           })
         }
       }

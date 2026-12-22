@@ -40,7 +40,7 @@ export function useChantierActions(chantier: ChantierDetail) {
       budgetHt: chantier.budget_ht ?? 0,
     })
     setPending(false)
-    if (err || !chantierId) { setError(err ?? 'Duplication impossible.'); return }
+    if (err || !chantierId) { setError(err ?? 'La copie n’a pas été créée. Réessaie.'); return }
     router.push(`/chantiers/${chantierId}`)
   }
 

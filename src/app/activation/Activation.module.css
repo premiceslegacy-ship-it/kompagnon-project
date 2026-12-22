@@ -67,6 +67,7 @@
   padding: 22px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .plan[data-featured='true'] {

@@ -76,19 +76,19 @@ export function getCatalogLabelsForProfile(catalogContext: ResolvedCatalogContex
 
   const dimensionEditorLabels: DimensionEditorLabels = catalogContext.businessProfile === 'cleaning'
     ? {
-        schemaHelp: "Ces réglages sont facultatifs. Vous pouvez renommer les axes (ex : \"Surface\" → \"Surface à traiter\") ou changer l'unité.",
-        variantExampleHelp: "Si ce produit existe en plusieurs conditionnements avec des prix différents (ex : bidon 5L = 18 €, bidon 20L = 58 €), ajoutez une variante par conditionnement. Le bon prix sera sélectionné automatiquement.",
+        schemaHelp: "Ces réglages sont facultatifs. Tu peux renommer les axes (ex : \"Surface\" → \"Surface à traiter\") ou changer l'unité.",
+        variantExampleHelp: "Si ce produit existe en plusieurs conditionnements avec des prix différents (ex : bidon 5L = 18 €, bidon 20L = 58 €), ajoute une variante par conditionnement. Le bon prix sera sélectionné automatiquement.",
         variantMaskedHelp: "Variantes masquées. La plupart des produits n'en ont pas besoin -- le prix de base s'applique.",
       }
     : catalogContext.businessProfile === 'industry'
       ? {
-          schemaHelp: "Ces réglages sont facultatifs. Vous pouvez renommer les axes (ex : \"Longueur\" → \"Longueur utile\") ou changer l'unité.",
-          variantExampleHelp: "Si cette matière existe en plusieurs épaisseurs ou formats avec des prix différents (ex : tôle 1mm = 8 €/m², tôle 2mm = 14 €/m²), ajoutez une variante par format. Le bon prix sera sélectionné automatiquement au chiffrage.",
+          schemaHelp: "Ces réglages sont facultatifs. Tu peux renommer les axes (ex : \"Longueur\" → \"Longueur utile\") ou changer l'unité.",
+          variantExampleHelp: "Si cette matière existe en plusieurs épaisseurs ou formats avec des prix différents (ex : tôle 1mm = 8 €/m², tôle 2mm = 14 €/m²), ajoute une variante par format. Le bon prix sera sélectionné automatiquement au chiffrage.",
           variantMaskedHelp: "Variantes masquées. La plupart des matières n'en ont pas besoin -- le prix de base s'applique.",
         }
       : {
-          schemaHelp: "Ces réglages sont facultatifs. Vous pouvez renommer les axes (ex : \"Longueur\" → \"Longueur de chantier\") ou changer l'unité.",
-          variantExampleHelp: "Si cette fourniture existe en plusieurs formats avec des prix différents (ex : lame 1m20 = 12 €, lame 2m10 = 19 €), ajoutez une variante par format. Le bon prix sera sélectionné automatiquement dans le devis.",
+          schemaHelp: "Ces réglages sont facultatifs. Tu peux renommer les axes (ex : \"Longueur\" → \"Longueur de chantier\") ou changer l'unité.",
+          variantExampleHelp: "Si cette fourniture existe en plusieurs formats avec des prix différents (ex : lame 1m20 = 12 €, lame 2m10 = 19 €), ajoute une variante par format. Le bon prix sera sélectionné automatiquement dans le devis.",
           variantMaskedHelp: "Variantes masquées. La plupart des fournitures n'en ont pas besoin -- le prix de base s'applique.",
         }
 

@@ -41,7 +41,7 @@ export function NameSheet({ header, onChange, onClose }: { header: ModeleHeader;
           <Field type="text" label="Nom" placeholder="Pose de bardage acier" value={name} onChange={e => setName(e.target.value)} />
         </div>
         <div className={local.sheetSection}>
-          <Field type="textarea" label="Description" rows={3} placeholder="Détails optionnels…" value={description} onChange={e => setDescription(e.target.value)} />
+          <Field type="textarea" label="Description" rows={3} placeholder="Détails optionnels" value={description} onChange={e => setDescription(e.target.value)} />
         </div>
       </div>
     </Sheet>
@@ -129,13 +129,13 @@ export function LineSheet({ initial, isNew, ctx, materials, laborRates, onSave, 
           </Field>
           {t === 'labor' && laborRates.length > 0 && (
             <Field type="select" label="Du catalogue" value={d.labor_rate_id ?? ''} onChange={e => { const lr = laborRates.find(l => l.id === e.target.value); if (lr) setD(prev => pickLaborRate(prev, lr)) }}>
-              <option value="">Choisir…</option>
+              <option value="">Choisir</option>
               {laborRates.map(l => <option key={l.id} value={l.id}>{l.designation}</option>)}
             </Field>
           )}
           {(t === 'material' || t === 'service') && catalogMaterials.length > 0 && (
             <Field type="select" label="Du catalogue" value={d.material_id ?? ''} onChange={e => { const m = materials.find(x => x.id === e.target.value); if (m) setD(prev => pickMaterial(prev, m)) }}>
-              <option value="">Choisir…</option>
+              <option value="">Choisir</option>
               {catalogMaterials.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </Field>
           )}
@@ -145,7 +145,7 @@ export function LineSheet({ initial, isNew, ctx, materials, laborRates, onSave, 
         </div>
 
         {(t === 'material' || t === 'service') && !d.material_id && d.designation.trim() && (
-          <ListGroup description="Réutilisable ensuite dans vos devis et vos autres modèles.">
+          <ListGroup description="Réutilisable ensuite dans tes devis et tes autres modèles.">
             <ListRow title="Enregistrer dans le catalogue" trailing={<Switch label="Enregistrer dans le catalogue" checked={d.save_to_catalog} onChange={v => set({ save_to_catalog: v })} />} />
           </ListGroup>
         )}

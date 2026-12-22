@@ -88,7 +88,7 @@ export function useContracts({ initialContracts }: ContractsProps) {
         { key: 'invoices', label: 'Factures du client', items: docs.invoices },
       ])
     } catch (err) {
-      setSendModalError(err instanceof Error ? err.message : 'Erreur de chargement des documents.')
+      setSendModalError(err instanceof Error ? err.message : 'Les documents ne se chargent pas. Réessaie.')
     } finally {
       setSendModalLoading(false)
     }
@@ -134,7 +134,7 @@ export function useContracts({ initialContracts }: ContractsProps) {
     setError(null)
     const pdfWindow = window.open('', '_blank')
     if (pdfWindow) {
-      pdfWindow.document.write('<p style="font-family: system-ui; padding: 24px;">Génération du PDF...</p>')
+      pdfWindow.document.write('<p style="font-family: system-ui; padding: 24px;">Préparation du PDF</p>')
     }
     const result = await generateContractPdfSnapshot(contractId)
     setBusyId(null)
@@ -215,7 +215,7 @@ export function useContractForm({ contract, clients, chantiers, templates, quote
 
   const submit = async () => {
     if (!form.title.trim() || !form.counterpartyName.trim()) {
-      setError('Renseignez le titre et la partie contractante.')
+      setError('Renseigne le titre et la partie contractante.')
       return
     }
     setLoading(true)
@@ -263,7 +263,7 @@ export function useContractTemplates({ templates, onSaved }: { templates: Contra
   }
 
   const submit = async () => {
-    if (!title.trim()) { setError('Donnez un nom au modèle.'); return }
+    if (!title.trim()) { setError('Donne un nom au modèle.'); return }
     setLoading(true)
     setError(null)
     const result = await createContractTemplate({ title, contractType, clauses, customSections })

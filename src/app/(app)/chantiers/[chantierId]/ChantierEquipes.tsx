@@ -104,11 +104,11 @@ export function EquipesTab({
         description: `${sugg.quantity} ${sugg.unit} estimés`,
       })
     } catch {
-      setError('Impossible de créer cette équipe. Veuillez réessayer.')
+      setError('Impossible de créer cette équipe. Réessaie.')
       return
     }
     if (result.error || !result.equipeId) {
-      setError(result.error ?? 'Impossible de créer cette équipe. Veuillez réessayer.')
+      setError(result.error ?? 'Impossible de créer cette équipe. Réessaie.')
       return
     }
 
@@ -131,7 +131,7 @@ export function EquipesTab({
       }
     } catch {
       setAssignedIds(prev => { const next = new Set(prev); next.delete(equipeId); return next })
-      setError('Impossible d’assigner cette équipe au chantier. Veuillez réessayer.')
+      setError('Impossible d’assigner cette équipe au chantier. Réessaie.')
     } finally {
       assignmentLocks.current.delete(equipeId)
       setAssigningEquipes(prev => { const next = new Set(prev); next.delete(equipeId); return next })
@@ -197,7 +197,7 @@ export function EquipesTab({
         else next.delete(equipeId)
         return next
       })
-      setError('Impossible de modifier l’assignation. Veuillez réessayer.')
+      setError('Impossible de modifier l’assignation. Réessaie.')
     } finally {
       assignmentLocks.current.delete(equipeId)
       setAssigningEquipes(prev => { const next = new Set(prev); next.delete(equipeId); return next })
@@ -302,10 +302,10 @@ export function EquipesTab({
     <div className={styles.detail}>
       <ListGroup
         title="Équipes terrain"
-        description="Créez des équipes libres et assignez-les à ce chantier."
+        description="Crée des équipes libres et assigne-les à ce chantier."
         action={<Button variant="secondary" size="sm" onClick={() => setShowCreate(true)}>Créer une équipe</Button>}
       >
-        {allEquipes.length === 0 && <ListRow title="Aucune équipe créée" description="Créez des équipes pour organiser votre personnel sur le chantier." />}
+        {allEquipes.length === 0 && <ListRow title="Aucune équipe créée" description="Crée des équipes pour organiser ton personnel sur le chantier." />}
         {allEquipes.map(equipe => (
           <ListRow
             key={equipe.id}
@@ -406,7 +406,7 @@ export function EquipesTab({
             </ListGroup>
 
             <ListGroup title="Membres">
-              {openEquipe.membres.length === 0 && <ListRow title="Aucun membre" description="Ajoutez-en ci-dessous." />}
+              {openEquipe.membres.length === 0 && <ListRow title="Aucun membre" description="Ajoute-en ci-dessous." />}
               {openEquipe.membres.map(m => {
                 const isMe = Boolean(currentUserId && m.profile_id === currentUserId)
                 return (

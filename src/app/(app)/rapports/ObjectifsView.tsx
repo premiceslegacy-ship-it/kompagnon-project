@@ -35,7 +35,7 @@ function EntryFields({ entry, opts, used, onChange, onRemove }: {
           <Field type="number" label={opt?.unit ? `Cible (${opt.unit})` : 'Cible'} min={0} allowEmpty placeholder={opt?.placeholder} value={entry.value} onChange={n => onChange({ ...entry, value: n })} />
         ) : (
           <>
-            <Field type="text" label="Libellé" placeholder="Avis Google, leads…" value={entry.label} onChange={e => onChange({ ...entry, label: e.target.value })} />
+            <Field type="text" label="Libellé" placeholder="Avis Google, leads" value={entry.label} onChange={e => onChange({ ...entry, label: e.target.value })} />
             <Field type="number" label="Cible" min={0} allowEmpty placeholder="50" value={entry.target || null} onChange={n => onChange({ ...entry, target: n ?? 0 })} />
             <Field type="text" label="Unité" placeholder="avis" value={entry.unit} onChange={e => onChange({ ...entry, unit: e.target.value })} />
           </>
@@ -80,7 +80,7 @@ function ObjectivesSheet({ q, open, onClose }: { q: RapportsState; open: boolean
   return (
     <Sheet open={open} onOpenChange={o => { if (!o) onClose() }} title={title} onConfirm={save} confirmLabel="Enregistrer" confirmLoading={pending}>
       <div className={local.stack} style={{ paddingTop: 0 }}>
-        {entries.length === 0 && <p className={styles.hint} style={{ margin: '0 16px' }}>Aucun objectif. Ajoutez-en un ci-dessous.</p>}
+        {entries.length === 0 && <p className={styles.hint} style={{ margin: '0 16px' }}>Aucun objectif. Ajoute-en un ci-dessous.</p>}
         {entries.map((entry, i) => (
           <EntryFields key={i} entry={entry} opts={opts} used={used}
             onChange={next => setEntries(es => es.map((e, idx) => (idx === i ? next : e)))}
@@ -114,7 +114,7 @@ export default function ObjectifsView({ q }: { q: RapportsState }) {
 
   return (
     <div className={local.stack}>
-      <ListGroup title={q.vue === 'mois' ? `Objectifs ${MONTH_LABELS[q.month - 1]} ${q.year}` : `Objectifs annuels ${q.year}`} description={empty ? 'Aucun objectif défini pour cette période.' : 'Touchez un objectif pour le modifier.'}>
+      <ListGroup title={q.vue === 'mois' ? `Objectifs ${MONTH_LABELS[q.month - 1]} ${q.year}` : `Objectifs annuels ${q.year}`} description={empty ? 'Aucun objectif défini pour cette période.' : 'Touche un objectif pour le modifier.'}>
         {rows.map(row => {
           const pct = progressPct(row.current, row.target)
           return (

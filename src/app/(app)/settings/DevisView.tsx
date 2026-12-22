@@ -49,7 +49,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
         <ListGroup description="Affiche le montant HT de chaque lot en bas du lot sur le PDF. Modifiable devis par devis.">
           <ListRow
             title="Sous-totaux par lot"
-            description={q.subtotalsSaveStatus === 'saved' ? 'Préférence enregistrée' : q.subtotalsSaveStatus === 'saving' ? 'Enregistrement…' : q.defaultShowSectionSubtotals ? 'Affichés' : 'Masqués'}
+            description={q.subtotalsSaveStatus === 'saved' ? 'Préférence enregistrée' : q.subtotalsSaveStatus === 'saving' ? 'Enregistrement en cours' : q.defaultShowSectionSubtotals ? 'Affichés' : 'Masqués'}
             trailing={<Switch label="Sous-totaux par lot" checked={q.defaultShowSectionSubtotals} disabled={q.isPending || q.subtotalsSaveStatus === 'saving'} onChange={q.handleSaveDefaultShowSectionSubtotals} />}
           />
         </ListGroup>
@@ -58,7 +58,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
         {q.hasMetalPricing && (
           <ListGroup
             title="Prix matières métaux"
-            description="Vos prix fournisseur HT, saisis et mis à jour par votre entreprise. Ils pré-remplissent les devis sans cours automatique. Les documents déjà validés ne changent pas."
+            description="Tes prix fournisseur HT, saisis et mis à jour par ton entreprise. Ils pré-remplissent les devis sans cours automatique. Les documents déjà validés ne changent pas."
           >
             {grids.map(grid => {
               const detail = [METAL_LABELS[grid.metal_code], gridPriceLabel(grid), ...gridDetails(grid)]
@@ -73,7 +73,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
                 />
               )
             })}
-            {grids.length === 0 && <ListRow title="Aucune grille" description="Ajoutez votre premier métal source." />}
+            {grids.length === 0 && <ListRow title="Aucune grille" description="Ajoute ton premier métal source." />}
             <ListRow title="Ajouter une grille" className={styles.accentRow} onClick={() => openGrid()} />
             <ListRow title="Importer un fichier CSV" className={styles.accentRow} onClick={() => setImportOpen(true)} />
           </ListGroup>
@@ -91,7 +91,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
               onClick={() => setClauseForm(clauseToForm(clause))}
             />
           ))}
-          {clauses.length === 0 && <ListRow title="Aucune clause" description="Créez votre première clause type : délais, tolérances, paiement…" />}
+          {clauses.length === 0 && <ListRow title="Aucune clause" description="Crée ta première clause type : délais, tolérances, paiement." />}
           <ListRow title="Nouvelle clause" className={styles.accentRow} onClick={() => setClauseForm(emptyClauseForm(clauses.length))} />
         </ListGroup>
       </div>

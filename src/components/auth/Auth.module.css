@@ -120,6 +120,7 @@
   overflow: hidden;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .list > * + * {
@@ -164,6 +165,7 @@
   padding: 12px 16px;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
   color: var(--at-encre);
   font: 400 15px/20px var(--font-inter);
   letter-spacing: -0.014em;

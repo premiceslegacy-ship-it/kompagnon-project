@@ -156,10 +156,10 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
               <ListRow
                 title={`Retenue de garantie - ${retention}${NB}%`}
                 description={released
-                  ? 'Toutes les réserves sont levées. Créez une facture de libération de la retenue de garantie.'
+                  ? 'Toutes les réserves sont levées. Crée une facture de libération de la retenue de garantie.'
                   : openReserves.length > 0
                     ? `${openReserves.length} réserve${openReserves.length > 1 ? 's' : ''} ouverte${openReserves.length > 1 ? 's' : ''}. Elle sera libérable à la levée de toutes les réserves.`
-                    : 'Prononcez la réception pour gérer la libération de la retenue de garantie.'}
+                    : 'Prononce la réception pour gérer la libération de la retenue de garantie.'}
               />
             )}
             <ListRow
@@ -193,7 +193,7 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
             <div className={styles.fields}>
               <DateRow label="Date du PV" value={receptionAt} onChange={setReceptionAt} />
             </div>
-            <Field type="textarea" label="Notes et observations" placeholder="Conditions de réception, présents…" value={receptionNotes} onChange={e => setReceptionNotes(e.target.value)} />
+            <Field type="textarea" label="Notes et observations" placeholder="Conditions de réception, présents" value={receptionNotes} onChange={e => setReceptionNotes(e.target.value)} />
           </div>
         </Sheet>
       )}
@@ -212,7 +212,7 @@ export default function ReceptionSection({ chantier, reserves: initialReserves, 
             <div className={styles.fields}>
               <Field type="text" label="Lot" placeholder="Peinture (facultatif)" value={newLot} onChange={e => setNewLot(e.target.value)} />
             </div>
-            <Field type="textarea" label="Description" placeholder="Décrire la réserve…" value={newDesc} onChange={e => setNewDesc(e.target.value)} />
+            <Field type="textarea" label="Description" placeholder="Décrire la réserve" value={newDesc} onChange={e => setNewDesc(e.target.value)} />
           </div>
         </Sheet>
       )}

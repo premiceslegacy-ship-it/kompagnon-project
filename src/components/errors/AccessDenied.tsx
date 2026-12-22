@@ -8,7 +8,7 @@ export function AccessDenied({ what = 'cette page' }: { what?: string }) {
       symbol="lock"
       code="Erreur 403"
       title="Accès réservé"
-      description={`Votre rôle ne donne pas accès à ${what}. Demandez au propriétaire du compte si vous en avez besoin.`}
+      description={`Ton rôle ne donne pas accès à ${what}. Demande au propriétaire du compte si tu en as besoin.`}
       actions={
         <>
           <ErrorPrimaryLink href="/dashboard">Retourner à Aujourd&apos;hui</ErrorPrimaryLink>

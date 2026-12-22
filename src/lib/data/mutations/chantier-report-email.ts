@@ -43,7 +43,7 @@ export async function sendChantierReportEmail(
   if (!organization)  return { error: 'Organisation introuvable.' }
 
   const recipient = chantier.contact_email || chantier.client?.email
-  if (!recipient) return { error: 'Aucune adresse email trouvée pour ce chantier. Ajoutez un email de contact référent ou liez le chantier à un client.' }
+  if (!recipient) return { error: 'Aucune adresse email trouvée pour ce chantier. Ajoute un email de contact référent ou lie le chantier à un client.' }
 
   const { dateFrom, dateTo } = options ?? {}
 

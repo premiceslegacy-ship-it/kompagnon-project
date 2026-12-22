@@ -1,4 +1,35 @@
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--at-rayon-carte);
+  background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
+}
+
+.figure[data-hero] {
+  grid-column: 1 / -1;
+}
+
+.figure .secondaryLine {
+  width: 34%;
+}
+
+.value {
+  width: 58%;
+  height: 32px;
+  border-radius: 8px;
+}
+
 .root {
+  box-shadow: var(--at-matiere-carte);
   display: flex;
   padding: 18px;
   flex-direction: column;
@@ -55,7 +86,8 @@
 
 .line,
 .secondaryLine,
-.avatar {
+.avatar,
+.value {
   background: linear-gradient(
     90deg,
     var(--at-remplissage) 25%,
@@ -120,7 +152,8 @@
 @media (prefers-reduced-motion: reduce) {
   .line,
   .secondaryLine,
-  .avatar {
+  .avatar,
+  .value {
     animation: none;
     background: var(--at-remplissage);
   }

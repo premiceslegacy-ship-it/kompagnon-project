@@ -14,11 +14,11 @@ export default function AuthPage() {
 
   return (
     <AuthLayout
-      title={mode === 'login' ? 'Bon retour' : 'Créer votre compte'}
-      subtitle={mode === 'login' ? 'Connectez-vous à votre espace de travail.' : 'Une minute, puis votre espace est prêt.'}
+      title={mode === 'login' ? 'Bon retour' : 'Crée ton compte'}
+      subtitle={mode === 'login' ? 'Tes devis et tes chantiers t’attendent.' : 'Juste après, tu prépares ton premier devis.'}
     >
       {mode === 'login' && searchParams.get('session') === 'expired' && (
-        <AuthNotice tone="warning">Votre session a expiré. Reconnectez-vous pour continuer.</AuthNotice>
+        <AuthNotice tone="warning">Ta session a expiré. Reconnecte-toi pour reprendre.</AuthNotice>
       )}
       {mode === 'login' ? <LoginForm /> : <SignupForm />}
       <AuthFooterLine>

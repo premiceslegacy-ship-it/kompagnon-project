@@ -102,10 +102,10 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
           fd.append('audio', blob, 'recording.webm')
           const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
           const data = await res.json()
-          if (!res.ok) setError(data.error ?? 'Erreur transcription')
+          if (!res.ok) setError(data.error ?? 'La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
           else setText(data.text ?? '')
         } catch {
-          setError('Impossible de transcrire l\'audio.')
+          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
         } finally {
           setIsTranscribing(false)
         }
@@ -115,7 +115,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       recorder.start()
       setIsRecording(true)
     } catch {
-      setError('Accès micro refusé ou non disponible.')
+      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
     }
   }, [])
 
@@ -164,10 +164,10 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 402) { setCreditsError(true); return }
-        setError(data.error ?? 'Erreur inconnue')
+        setError(data.error ?? 'L’analyse n’a pas abouti. Réessaie dans un instant.')
       } else if (mode === 'measure') {
         const nextMeasurement = (data as { measurement?: PlanMeasurementResult }).measurement ?? null
-        if (!nextMeasurement?.items?.length) setError('Aucun métré exploitable trouvé. Essayez un plan plus lisible ou ajoutez des précisions.')
+        if (!nextMeasurement?.items?.length) setError('Aucun métré exploitable trouvé. Essaie un plan plus lisible ou ajoute des précisions.')
         else {
           setFormulaError(null)
           setMeasurementSettings(nextMeasurement.settings)
@@ -175,7 +175,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
         }
       } else setResults((data as { quotes: AIQuoteResult[] }).quotes ?? [])
     } catch {
-      setError('Impossible de contacter l\'IA. Vérifiez votre connexion.')
+      setError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
     } finally {
       setIsAnalyzing(false)
       setAnalyzeStage('Préparation')
@@ -194,7 +194,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       for (const quote of results) {
         const quoteRes = await createQuoteFromAIResult(quote)
         if (quoteRes.error || !quoteRes.quoteId) {
-          setError(quoteRes.error ?? 'Impossible de créer le devis')
+          setError(quoteRes.error ?? 'Le devis n’a pas été créé. Réessaie.')
           setIsCreating(false)
           return
         }
@@ -205,7 +205,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       const params = new URLSearchParams({ id: targetId, returnTo: '/atelier-ia' })
       router.push(`/finances/quote-editor?${params}`)
     } catch {
-      setError('Erreur lors de la création du devis')
+      setError('Le devis n’a pas été créé. Tes lignes restent là, réessaie.')
       setIsCreating(false)
     }
   }
@@ -213,7 +213,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
   async function handleCreateMeasurementInEditor() {
     if (!measurement) return
     if (hasBlockingMeasurementIssues(measurement)) {
-      setError('Confirmez la calibration et validez ou excluez les lignes critiques avant de créer le devis.')
+      setError('Confirme la calibration et valide ou exclus les lignes critiques avant de créer le devis.')
       return
     }
     setIsCreating(true)
@@ -222,7 +222,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
     try {
       const quoteRes = await createQuoteFromAIResult(measurementToQuote(measurement))
       if (quoteRes.error || !quoteRes.quoteId) {
-        setError(quoteRes.error ?? 'Impossible de créer le devis')
+        setError(quoteRes.error ?? 'Le devis n’a pas été créé. Réessaie.')
         setIsCreating(false)
         return
       }
@@ -230,7 +230,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       const params = new URLSearchParams({ id: quoteRes.quoteId, returnTo: '/atelier-ia' })
       router.push(`/finances/quote-editor?${params}`)
     } catch {
-      setError('Erreur lors de la création du devis')
+      setError('Le devis n’a pas été créé. Tes lignes restent là, réessaie.')
       setIsCreating(false)
     }
   }
@@ -322,23 +322,23 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
   async function saveMeasurementDraft() {
     if (!measurement) return
     if (JSON.stringify(measurement.settings) !== JSON.stringify(measurementSettings)) {
-      setDraftStatus('Recalculez les lignes avant d’enregistrer')
+      setDraftStatus('Recalcule les lignes avant d’enregistrer')
       return
     }
-    setDraftStatus('Enregistrement…')
+    setDraftStatus('Enregistrement en cours')
     const next = { ...measurement, settings: measurementSettings }
     const result = await savePlanMeasurementDraft(next)
-    setDraftStatus(result.error ? `Erreur : ${result.error}` : 'Brouillon enregistré')
+    setDraftStatus(result.error ? `Brouillon non enregistré : ${result.error}` : 'Brouillon enregistré')
   }
 
   async function resumeLatestMeasurement() {
     setError(null)
-    setDraftStatus('Chargement…')
+    setDraftStatus('Chargement en cours')
     try {
       const response = await fetch('/api/ai/measure-plan')
       const data = await response.json()
       if (!response.ok || !data.measurement) {
-        setDraftStatus('Aucun brouillon disponible')
+        setDraftStatus('Aucun brouillon à reprendre')
         return
       }
       const latest = data.measurement as PlanMeasurementResult
@@ -349,7 +349,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       setWorkScopes(latest.scope.workScopes)
       setDraftStatus('Brouillon repris')
     } catch {
-      setDraftStatus('Impossible de charger le brouillon')
+      setDraftStatus('Brouillon non chargé. Réessaie.')
     }
   }
 

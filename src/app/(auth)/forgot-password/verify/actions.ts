@@ -19,21 +19,21 @@ export async function verifyRecoveryOtp(
   const token = (formData.get('token') as string)?.trim()
 
   if (!email || !token) {
-    return { error: 'Veuillez saisir le code reçu par email.' }
+    return { error: 'Saisis le code reçu par email.' }
   }
 
   // Même borne que la confirmation d'inscription : un OTP de 6 chiffres doit
   // être limité en essais, sinon il est devinable dans son heure de validité.
   const limit = await checkRateLimit({ scope: 'auth:otp-verify', identifier: email, limit: 5, windowSeconds: 15 * 60 })
   if (!limit.allowed) {
-    return { error: 'Trop de codes essayés. Demandez un nouveau code.' }
+    return { error: 'Trop de codes essayés. Demande un nouveau code.' }
   }
 
   const supabase = await createClient()
   const { error } = await supabase.auth.verifyOtp({ email, token, type: 'recovery' })
 
   if (error) {
-    return { error: 'Code invalide ou expiré. Demandez un nouveau lien de réinitialisation.' }
+    return { error: 'Code invalide ou expiré. Demande un nouveau lien.' }
   }
 
   // Session créée → rediriger vers la page de saisie du nouveau mot de passe

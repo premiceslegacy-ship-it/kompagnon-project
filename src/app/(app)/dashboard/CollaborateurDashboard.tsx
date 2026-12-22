@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Loader2, Play } from 'lucide-react'
+import { Check, Play } from 'lucide-react'
 import type { CollaborateurDashboard, MyTask } from '@/lib/data/queries/dashboard-collaborateur'
 import type { MemberGoalWithProgress } from '@/lib/data/queries/member-goals'
 import { updateMyAssignedTaskStatus } from '@/lib/data/mutations/chantiers'
@@ -27,22 +27,23 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
   const router = useRouter()
   const { todayPlanning, weekPointage } = data
   const [tasks, setTasks] = useState(data.tasks)
-  const [taskLoadingId, setTaskLoadingId] = useState<string | null>(null)
   const [taskError, setTaskError] = useState<string | null>(null)
 
   const overdueTasks = tasks.filter(t => t.is_overdue)
   const activeTasks = tasks.filter(t => !t.is_overdue && t.status !== 'termine')
 
+  // Geste optimiste : la ligne change tout de suite, seule cette tâche revient en cas d'échec.
   const handleTaskStatus = async (task: MyTask, status: 'en_cours' | 'termine') => {
     setTaskError(null)
-    setTaskLoadingId(`${task.id}:${status}`)
     if (status === 'termine') setTasks(prev => prev.filter(t => t.id !== task.id))
     else setTasks(prev => prev.map(t => (t.id === task.id ? { ...t, status } : t)))
     const { error } = await updateMyAssignedTaskStatus(task.id, status)
-    setTaskLoadingId(null)
     if (error) {
       setTaskError(error)
-      setTasks(data.tasks)
+      setTasks(prev =>
+        prev.some(t => t.id === task.id)
+          ? prev.map(t => (t.id === task.id ? task : t))
+          : [...prev, task])
       return
     }
     router.refresh()
@@ -74,7 +75,7 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
               <Link href="/chantiers/planning" className={styles.link}>Planning complet</Link>
             </h2>
             {todayPlanning.length === 0 ? (
-              <div className={styles.empty}>Rien de planifié pour vous aujourd&apos;hui.</div>
+              <div className={styles.empty}>Rien de prévu pour toi aujourd&apos;hui.</div>
             ) : (
               <ul className={styles.list}>
                 {todayPlanning.map(slot => (
@@ -119,20 +120,18 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
                           type="button"
                           className={styles.round}
                           onClick={() => handleTaskStatus(task, 'en_cours')}
-                          disabled={!!taskLoadingId}
                           aria-label={`Commencer : ${task.title}`}
                         >
-                          {taskLoadingId === `${task.id}:en_cours` ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                          <Play size={16} aria-hidden="true" />
                         </button>
                       ) : null}
                       <button
                         type="button"
                         className={styles.round}
                         onClick={() => handleTaskStatus(task, 'termine')}
-                        disabled={!!taskLoadingId}
                         aria-label={`Terminer : ${task.title}`}
                       >
-                        {taskLoadingId === `${task.id}:termine` ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
+                        <Check size={16} aria-hidden="true" />
                       </button>
                     </div>
                   </li>
@@ -167,7 +166,7 @@ export default function CollaborateurDashboard({ data, goals }: Props) {
                 })}
               </ul>
             )}
-            {goals.length > 0 ? <p className={styles.note}>Fixés par votre responsable.</p> : null}
+            {goals.length > 0 ? <p className={styles.note}>Fixés par ton responsable.</p> : null}
           </section>
         </div>
       </div>

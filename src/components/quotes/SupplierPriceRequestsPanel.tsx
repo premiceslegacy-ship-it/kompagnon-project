@@ -86,7 +86,7 @@ export default function SupplierPriceRequestsPanel({
   }
 
   function handleSave() {
-    if (!form.designation.trim()) { setSaveError('La désignation est requise.'); return }
+    if (!form.designation.trim()) { setSaveError('Saisis une désignation.'); return }
     setSaveError(null)
     startTransition(async () => {
       const res = await upsertSupplierPriceRequest({
@@ -101,7 +101,7 @@ export default function SupplierPriceRequestsPanel({
         notes: form.notes || null,
         valid_until: form.valid_until || null,
       })
-      if (res.error || !res.data) { setSaveError(res.error ?? 'Erreur'); return }
+      if (res.error || !res.data) { setSaveError(res.error ?? 'L’achat n’a pas été enregistré. Réessaie.'); return }
       setRequests(prev => {
         const idx = prev.findIndex(r => r.id === res.data!.id)
         if (idx >= 0) { const u = [...prev]; u[idx] = res.data!; return u }
@@ -197,7 +197,7 @@ export default function SupplierPriceRequestsPanel({
             <Field type="date" label="Offre valable jusqu’au" value={form.valid_until} onChange={e => setForm(f => ({ ...f, valid_until: e.target.value }))} />
             <Field type="number" label="Prix unitaire HT reçu" hint="À remplir quand le fournisseur répond." min={0} decimals={2} allowEmpty value={form.unit_price_ht} onChange={value => setForm(f => ({ ...f, unit_price_ht: value }))} />
           </div>
-          <Field type="textarea" label="Spécifications" rows={3} placeholder="Épaisseur, finition, délai de livraison…" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+          <Field type="textarea" label="Spécifications" rows={3} placeholder="Épaisseur, finition, délai de livraison" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
 
           {editingId && (() => {
             const req = requests.find(r => r.id === editingId)

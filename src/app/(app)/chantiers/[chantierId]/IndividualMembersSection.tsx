@@ -112,10 +112,10 @@ export default function IndividualMembersSection({
   }
 
   const handleSaveEdit = async (memberId: string) => {
-    if (!editName.trim()) { setEditError('Le nom est requis.'); return }
+    if (!editName.trim()) { setEditError('Saisis un nom.'); return }
     const taux = canEditRates && editTaux ? parseFloat(editTaux.replace(',', '.')) : null
     if (canEditRates && editTaux && (taux === null || isNaN(taux) || taux < 0)) {
-      setEditError('Taux horaire invalide.'); return
+      setEditError('Saisis un taux horaire valide.'); return
     }
     setEditSaving(true)
     setEditError(null)
@@ -153,7 +153,7 @@ export default function IndividualMembersSection({
     setError(null)
     if (mode === 'phantom') {
       const ids = [...selectedPhantomIds]
-      if (ids.length === 0) { setError('Sélectionnez au moins un membre.'); return }
+      if (ids.length === 0) { setError('Sélectionne au moins un membre.'); return }
       if (ids.some(id => members.some(m => m.id === id))) { setError('Un membre sélectionné est déjà sur ce chantier.'); return }
       setSaving(true)
       const results = await Promise.all(ids.map(id => attachMemberToChantier(id, chantierId)))
@@ -172,7 +172,7 @@ export default function IndividualMembersSection({
       const selectedOrgMembers = [...linkedMembershipIds]
         .map(id => orgMembers.find(o => o.membership_id === id))
         .filter(Boolean) as TeamMember[]
-      if (selectedOrgMembers.length === 0) { setError('Sélectionnez au moins un membre.'); return }
+      if (selectedOrgMembers.length === 0) { setError('Sélectionne au moins un membre.'); return }
       setSaving(true)
       const created = await Promise.all(selectedOrgMembers.map(async m => {
         const fullName = (m.full_name ?? '').trim() || m.email
@@ -192,7 +192,7 @@ export default function IndividualMembersSection({
       }))
       setSaving(false)
       const failed = created.find(item => item.result.error || !item.result.id)
-      if (failed) { setError(failed.result.error ?? 'Erreur inconnue.'); return }
+      if (failed) { setError(failed.result.error ?? 'Le membre n’a pas été ajouté. Réessaie.'); return }
       const optimistic: IndividualMember[] = created.map(({ result, m, firstName, lastName }) => ({
         id: result.id!,
         organization_id: '',
@@ -207,10 +207,10 @@ export default function IndividualMembersSection({
       }))
       setMembers(prev => [...optimistic, ...prev])
     } else {
-      if (!name.trim()) { setError('Le nom est requis.'); return }
+      if (!name.trim()) { setError('Saisis un nom.'); return }
       const taux = canEditRates && tauxHoraire ? parseFloat(tauxHoraire.replace(',', '.')) : null
       if (canEditRates && tauxHoraire && (taux === null || isNaN(taux) || taux < 0)) {
-        setError('Taux horaire invalide.'); return
+        setError('Saisis un taux horaire valide.'); return
       }
       setSaving(true)
       const { error: err, id } = await createIndividualMember({
@@ -223,7 +223,7 @@ export default function IndividualMembersSection({
         sendInvite: sendInvite && !!email.trim(),
       })
       setSaving(false)
-      if (err || !id) { setError(err ?? 'Erreur inconnue.'); return }
+      if (err || !id) { setError(err ?? 'L’enregistrement n’a pas abouti. Réessaie.'); return }
       const optimistic: IndividualMember = {
         id, organization_id: '', equipe_id: null,
         prenom: prenom.trim() || null,

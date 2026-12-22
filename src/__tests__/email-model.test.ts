@@ -59,8 +59,8 @@ describe('demandes de devis', () => {
   it('prépare la réponse par e-mail et le libellé de conversion', () => {
     expect(replyMailto(requests[0])).toBe('mailto:a@x.test?subject=Réponse à votre demande de devis : Terrasse')
     expect(replyMailto(requests[1])).toBe('mailto:b@x.test?subject=Réponse à votre demande de devis')
-    expect(convertLabel(requests[0])).toBe('Convertir en lead + devis')
-    expect(convertLabel(requests[1])).toBe('Créer client + devis catalogue')
-    expect(convertLabel(requests[2])).toBe('Créer client + devis (catalogue + IA)')
+    expect(convertLabel(requests[0])).toBe('Créer le lead et le devis')
+    expect(convertLabel(requests[1])).toBe('Créer le client et le devis')
+    expect(convertLabel(requests[2])).toBe('Créer le client et le devis avec Sarah')
   })
 })

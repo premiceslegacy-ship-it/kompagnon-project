@@ -35,7 +35,7 @@ export function InvoiceSheet({ q, invoice, onClose }: { q: RentabiliteState; inv
         {q.canEditChantier && invoice.chantier_id === q.chantierId && !fromQuote && (
           <li className={styles.destructiveRow}>
             <button type="button" disabled={q.unlinkingId === invoice.id} onClick={async () => { await q.handleUnlinkInvoice(invoice.id); onClose() }}>
-              {q.unlinkingId === invoice.id ? 'Détachement…' : 'Détacher du chantier'}
+              {q.unlinkingId === invoice.id ? 'Détachement en cours' : 'Détacher du chantier'}
             </button>
           </li>
         )}

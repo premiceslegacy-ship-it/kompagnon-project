@@ -68,7 +68,7 @@ export function ContractSheet({ q, clients, quotes }: { q: EntretienState; clien
               value={f.source_quote_id}
               onChange={e => q.chooseQuote(e.target.value)}
             >
-              <option value="">{!f.client_id ? 'Choisissez d’abord un client' : q.clientQuotes.length === 0 ? 'Aucun devis pour ce client' : 'Aucun devis lié'}</option>
+              <option value="">{!f.client_id ? 'Choisis d’abord un client' : q.clientQuotes.length === 0 ? 'Aucun devis pour ce client' : 'Aucun devis lié'}</option>
               {q.clientQuotes.map(x => (
                 <option key={x.id} value={x.id}>
                   {[x.number, x.title].filter(Boolean).join(' - ') || 'Devis'}{x.total_ht != null ? ` - ${fmtMoney(x.total_ht)} HT` : ''}{x.internal_cost_total_ht > 0 ? ` - coût ${fmtMoney(x.internal_cost_total_ht)}` : ''}
@@ -112,7 +112,7 @@ export function ContractSheet({ q, clients, quotes }: { q: EntretienState; clien
                 options={[{ value: 'manual', label: 'Je valide' }, { value: 'auto', label: 'Envoi automatique' }]}
               />
               {autoMode === 'manual'
-                ? <p className={screen.note}>La facture est préparée, puis attend votre validation.</p>
+                ? <p className={screen.note}>La facture est préparée, puis attend ta validation.</p>
                 : (
                   <div className={styles.fields}>
                     <Field type="text" label="Délai d’envoi (jours)" inputMode="numeric" hint="Si personne ne touche au brouillon, il partira avec son PDF après ce délai." value={f.auto_send_delay_days} onChange={e => set('auto_send_delay_days', e.target.value)} />
@@ -125,7 +125,7 @@ export function ContractSheet({ q, clients, quotes }: { q: EntretienState; clien
         <div className={local.sheetSection}>
           <h3 className={local.sheetHeading}>Site d’intervention</h3>
           <div className={styles.fields}>
-            <Field type="text" label="Nom du lieu" placeholder="Résidence Bellevue, local technique…" value={f.site_name} onChange={e => set('site_name', e.target.value)} />
+            <Field type="text" label="Nom du lieu" placeholder="Résidence Bellevue, local technique" value={f.site_name} onChange={e => set('site_name', e.target.value)} />
             <Field type="text" label="Contact sur site" placeholder="Nom du référent" value={f.site_contact_name} onChange={e => set('site_contact_name', e.target.value)} />
             <Field type="text" label="Téléphone" inputMode="tel" value={f.site_contact_phone} onChange={e => set('site_contact_phone', e.target.value)} />
             <Field type="text" label="Email" inputMode="email" value={f.site_contact_email} onChange={e => set('site_contact_email', e.target.value)} />
@@ -145,13 +145,13 @@ export function ContractSheet({ q, clients, quotes }: { q: EntretienState; clien
               <div className={styles.destructiveRow}><button type="button" onClick={() => q.removeEquipement(i)}>Retirer cette installation</button></div>
             </div>
           ))}
-          <ListGroup description={f.equipements.length === 0 ? 'Facultatif : ajoutez une PAC, chaudière, portail, groupe froid, zone ou élément précis à suivre.' : undefined}>
+          <ListGroup description={f.equipements.length === 0 ? 'Facultatif : ajoute une PAC, chaudière, portail, groupe froid, zone ou élément précis à suivre.' : undefined}>
             <ListRow title="Ajouter une installation" className={styles.accentRow} onClick={q.addEquipement} />
           </ListGroup>
         </div>
 
         <div className={local.sheetSection}>
-          <Field type="textarea" label="Description et observations" rows={3} placeholder="Périmètre du contrat, conditions particulières…" value={f.description} onChange={e => set('description', e.target.value)} />
+          <Field type="textarea" label="Description et observations" rows={3} placeholder="Périmètre du contrat, conditions particulières" value={f.description} onChange={e => set('description', e.target.value)} />
         </div>
 
         {q.formError && <p className={screen.error} role="alert">{q.formError}</p>}
@@ -221,10 +221,10 @@ export function InterventionSheet({ q, teamMembers, ghostMembers, currentUserId,
         </div>
 
         <div className={local.sheetSection}>
-          <Field type="textarea" label="Rapport d’intervention" rows={3} placeholder="Travaux effectués, constats, relevés…" value={f.rapport} onChange={e => set('rapport', e.target.value)} />
-          <Field type="textarea" label="Observations et pièces changées" rows={2} placeholder="Anomalies, pièces remplacées, recommandations…" value={f.observations} onChange={e => set('observations', e.target.value)} />
+          <Field type="textarea" label="Rapport d’intervention" rows={3} placeholder="Travaux effectués, constats, relevés" value={f.rapport} onChange={e => set('rapport', e.target.value)} />
+          <Field type="textarea" label="Observations et pièces changées" rows={2} placeholder="Anomalies, pièces remplacées, recommandations" value={f.observations} onChange={e => set('observations', e.target.value)} />
           {(done || q.editingIntervention?.invoice_id) && (
-            <Field type="textarea" label="Observations facturables" rows={2} hint="Ajoutées en ligne sur la facture." placeholder="Remplacement filtre, recharge fluide…" value={f.billable_notes} onChange={e => set('billable_notes', e.target.value)} />
+            <Field type="textarea" label="Observations facturables" rows={2} hint="Ajoutées en ligne sur la facture." placeholder="Remplacement filtre, recharge fluide" value={f.billable_notes} onChange={e => set('billable_notes', e.target.value)} />
           )}
         </div>
 
@@ -393,17 +393,17 @@ export function PeriodSheet({ row, d, onClose }: { row: PeriodRow | null; d: Con
           </div>
         )}
         <ListGroup>
-          <ListRow title="Base prévue HT" trailing={<span className={styles.amount}>{row.expectedRevenueHt > 0 ? fmtMoney(row.expectedRevenueHt) : '–'}</span>} />
-          <ListRow title="Facturé HT" trailing={<span className={styles.amount}>{hasBilled ? fmtMoney(row.billedRevenueHt) : '–'}</span>} />
-          <ListRow title="Encaissé HT" trailing={<span className={styles.amount}>{row.paidRevenueHt > 0 ? fmtMoney(row.paidRevenueHt) : '–'}</span>} />
+          <ListRow title="Base prévue HT" trailing={<span className={styles.amount}>{row.expectedRevenueHt > 0 ? fmtMoney(row.expectedRevenueHt) : '-'}</span>} />
+          <ListRow title="Facturé HT" trailing={<span className={styles.amount}>{hasBilled ? fmtMoney(row.billedRevenueHt) : '-'}</span>} />
+          <ListRow title="Encaissé HT" trailing={<span className={styles.amount}>{row.paidRevenueHt > 0 ? fmtMoney(row.paidRevenueHt) : '-'}</span>} />
           {row.draftRevenueHt > 0 && <ListRow title="En brouillon" trailing={<span className={styles.amount}>{fmtMoney(row.draftRevenueHt)}</span>} />}
           {row.pendingRevenueHt > 0 && <ListRow title="À facturer" trailing={<span className={styles.amount}>{fmtMoney(row.pendingRevenueHt)}</span>} />}
-          <ListRow title="Coûts" description={row.laborCostHt + row.partsCostHt + row.travelCostHt + row.otherCostHt > 0 ? 'Réels, dépenses et main-d’œuvre.' : 'Prévus : aucune dépense enregistrée.'} trailing={<span className={styles.amount}>{row.actualCostHt > 0 ? fmtMoney(row.actualCostHt) : '–'}</span>} />
+          <ListRow title="Coûts" description={row.laborCostHt + row.partsCostHt + row.travelCostHt + row.otherCostHt > 0 ? 'Réels, dépenses et main-d’œuvre.' : 'Prévus : aucune dépense enregistrée.'} trailing={<span className={styles.amount}>{row.actualCostHt > 0 ? fmtMoney(row.actualCostHt) : '-'}</span>} />
           <ListRow
             title="Marge"
             trailing={hasBilled
               ? <span className={styles.trailStack}><span className={`${styles.amount} ${row.marginEur >= 0 ? local.good : local.bad}`}>{row.marginEur >= 0 ? '+' : ''}{fmtMoney(row.marginEur)}</span><StatusPill status={marginStatus(row.marginPct)}>{fmtPct(row.marginPct)}</StatusPill></span>
-              : <span className={styles.amount}>–</span>}
+              : <span className={styles.amount}>-</span>}
           />
         </ListGroup>
         {invoiceId && (
@@ -411,7 +411,7 @@ export function PeriodSheet({ row, d, onClose }: { row: PeriodRow | null; d: Con
             <ListRow title="Ouvrir la facture" href={`/finances/invoice-editor?id=${invoiceId}&returnTo=${encodeURIComponent('/chantiers/entretien')}`} />
             {isPaid
               ? <ListRow title="Facture payée" />
-              : <ListRow title={d.markPaidLoadingId === invoiceId ? 'Enregistrement…' : 'Marquer comme payée'} disabled={!!d.markPaidLoadingId} className={styles.accentRow} onClick={() => d.handleMarkPaid(invoiceId)} />}
+              : <ListRow title={d.markPaidLoadingId === invoiceId ? 'Enregistrement en cours' : 'Marquer comme payée'} disabled={!!d.markPaidLoadingId} className={styles.accentRow} onClick={() => d.handleMarkPaid(invoiceId)} />}
           </ListGroup>
         )}
         {d.markPaidError && <p className={screen.error} role="alert">{d.markPaidError}</p>}

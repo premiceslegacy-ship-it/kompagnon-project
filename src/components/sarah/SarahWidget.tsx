@@ -7,12 +7,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   Send, Mic, MicOff, X,
   AlertCircle, CheckCircle2, ExternalLink, Zap, PhoneOff,
-  Paperclip, FileText, ImageIcon, AudioLines, Loader2,
+  Paperclip, FileText, ImageIcon, AudioLines, Loader2, ArrowUp,
 } from 'lucide-react'
 import type { NotificationsSummary } from '@/lib/data/queries/notifications'
 import { useSarahVoice } from './useSarahVoice'
 import type { VoiceLiveState, VoiceLiveError } from './useSarahVoice'
-import { RevealText, SarahIntro, SarahOrb, ThinkingBlock } from './SarahCockpit'
+import { RevealText, SarahHero, SarahOrb, ThinkingBlock } from './SarahCockpit'
 import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { SarahLegacyChrome } from './SarahLegacyChrome'
@@ -120,7 +120,7 @@ function buildAlertLines(alerts: SarahAlerts | null | undefined): string[] {
   if ((alerts.chantierPeriodDrafts ?? 0) > 0) lines.push(`${plural(alerts.chantierPeriodDrafts ?? 0, 'facture de chantier')} à valider.`)
   if ((alerts.recentAutoReminders ?? 0) > 0) lines.push(`${plural(alerts.recentAutoReminders ?? 0, 'relance automatique')} envoyée récemment.`)
   if ((alerts.dueTasks ?? 0) > 0) lines.push(`${plural(alerts.dueTasks ?? 0, 'tâche chantier')} à échéance.`)
-  if ((alerts.planningToday ?? 0) > 0) lines.push(`${plural(alerts.planningToday ?? 0, 'créneau planning', 'créneaux planning')} prévu aujourd'hui.`)
+  if ((alerts.planningToday ?? 0) > 0) lines.push(`${plural(alerts.planningToday ?? 0, 'créneau planning', 'créneaux planning')} ${(alerts.planningToday ?? 0) > 1 ? 'prévus' : 'prévu'} aujourd’hui.`)
   if ((alerts.missingPointages ?? 0) > 0) lines.push(`${plural(alerts.missingPointages ?? 0, 'pointage')} à vérifier.`)
   if ((alerts.completedTasks ?? 0) > 0) lines.push(`${plural(alerts.completedTasks ?? 0, 'tâche chantier')} terminée récemment.`)
   if ((alerts.newRequests ?? 0) > 0) lines.push(`${plural(alerts.newRequests ?? 0, 'demande', 'demandes')} de devis à traiter.`)
@@ -190,19 +190,19 @@ function buildGreeting(
     const alertLines = can('dashboard.view') ? buildAlertLines(alerts) : []
     if (alertCount > 0 && can('dashboard.view')) {
       const details = alertLines.length
-        ? `Voici les points du jour :\n\n${alertLines.map(line => `- ${line}`).join('\n')}`
+        ? `${alertLines.length === 1 ? 'Un point' : `${alertLines.length} points`} à régler aujourd’hui :\n\n${alertLines.map(line => `- ${line}`).join('\n')}`
         : 'Ton brief du jour est disponible.'
       return `${salut}\n\n${details}`
     }
 
     const subjects = [
-      can('quotes.view') ? 'tes devis' : null,
-      can('invoices.view') ? 'tes factures' : null,
-      can('chantiers.view') ? 'tes chantiers' : null,
+      can('quotes.view') ? 'devis' : null,
+      can('invoices.view') ? 'factures' : null,
+      can('chantiers.view') ? 'chantiers' : null,
     ].filter((subject): subject is string => subject !== null)
     const nextStep = subjects.length
-      ? `Pose une question sur ${subjects.join(', ')}.`
-      : 'Décris le travail à préparer sur cette page.'
+      ? `${subjects.join(', ').replace(/^./, letter => letter.toUpperCase())} : tu demandes, je prépare.`
+      : 'Décris le travail à préparer, je m’en occupe.'
     return `${salut}\n\n${nextStep}`
   }
 
@@ -264,29 +264,72 @@ function buildGreeting(
   return `${salut}\n\nPose une question ou dis-moi ce que tu veux préparer.`
 }
 
-type SarahSuggestion = { label: string; prompt: string }
+type SarahSuggestion = { label: string; prompt: string; hint?: string; dictate?: boolean }
 
-function getSarahSuggestions(pageCtx: PageContext, permissionKeys: readonly string[]): SarahSuggestion[] {
+/** Le bouton mis en avant : les travaux dits ou écrits, Sarah prépare le devis. Rien n'est créé sans confirmation. */
+function dictatedQuoteSuggestion(can: (key: string) => boolean): SarahSuggestion[] {
+  return can('quotes.create')
+    ? [{ label: 'Dicter un devis', hint: 'Dis les travaux, Sarah prépare les lignes', prompt: 'Prépare un devis : ', dictate: true }]
+    : []
+}
+
+/** L'accueil se lit en titre : la salutation devient le titre, le reste une phrase et une liste. */
+function splitGreeting(content: string): { lead: string; brief: string[] } {
+  const body = content.replace(/^Bonjour[^.]*\.\s*/, '')
+  const lines = body.split('\n').map(line => line.trim()).filter(Boolean)
+  return {
+    lead: lines.filter(line => !line.startsWith('- ')).join(' '),
+    brief: lines.filter(line => line.startsWith('- ')).map(line => line.slice(2)),
+  }
+}
+
+export function getSarahSuggestions(pageCtx: PageContext, permissionKeys: readonly string[]): SarahSuggestion[] {
   const can = (key: string) => hasSarahUiPermission(permissionKeys, key)
   switch (pageCtx.context?.type) {
     case 'chantier':
       return [
+        ...dictatedQuoteSuggestion(can),
         ...(can('chantiers.view_tasks')
           ? [{ label: 'Tâches à suivre', prompt: 'Quelles tâches restent à faire sur ce chantier ?' }]
+          : []),
+        ...(can('chantiers.manage_pointages')
+          ? [{ label: 'Pointer l’équipe', prompt: 'Saisis les heures de l’équipe sur ce chantier.' }]
+          : []),
+        ...(can('invoices.create_situation')
+          ? [{ label: 'Facturer l’avancement', prompt: 'Prépare une situation de travaux pour ce chantier.' }]
           : []),
         ...(can('chantiers.profitability.view') || can('chantiers.expenses.view')
           ? [{ label: 'Point budget', prompt: 'Où en est le budget de ce chantier ?' }]
           : []),
       ]
-    case 'quote':
-      return can('quotes.view')
-        ? [{ label: 'Vérifier les lignes', prompt: 'Analyse les lignes de ce devis et signale les points à vérifier.' }]
-        : []
+    case 'quote': {
+      if (!can('quotes.view')) return []
+      // « accepté » : libellé français renvoyé par /api/sarah/page-context.
+      const accepted = pageCtx.context.status === 'accepté'
+      return [
+        ...(accepted && can('invoices.create')
+          ? [{ label: 'Facturer l’acompte', prompt: 'Prépare la facture d’acompte de ce devis.' }]
+          : []),
+        ...(accepted && can('invoices.create_solde')
+          ? [{ label: 'Facturer le solde', prompt: 'Prépare la facture de solde de ce devis.' }]
+          : []),
+        ...(accepted && can('chantiers.create')
+          ? [{ label: 'Ouvrir le chantier', prompt: 'Crée le chantier à partir de ce devis.' }]
+          : []),
+        ...(pageCtx.context.status === 'brouillon' && can('quotes.edit')
+          ? [{ label: 'Changer une ligne', hint: 'Prix, quantité, ajout ou retrait', prompt: 'Sur ce devis, change la ligne : ', dictate: true }]
+          : []),
+        { label: 'Vérifier les lignes', prompt: 'Analyse les lignes de ce devis et signale les points à vérifier.' },
+      ]
+    }
     case 'invoice':
       return can('invoices.view')
         ? [
             { label: 'Échéance', prompt: 'Quelle est l’échéance de cette facture ?' },
             { label: 'Reste à encaisser', prompt: 'Quels paiements restent à recevoir pour cette facture ?' },
+            ...(can('invoices.create_credit') && ['envoyée', 'payée', 'partiellement payée', 'en retard'].includes(String(pageCtx.context.status))
+              ? [{ label: 'Faire un avoir', hint: 'Dis le motif, Sarah prépare le brouillon', prompt: 'Fais un avoir sur cette facture. Motif : ', dictate: true }]
+              : []),
           ]
         : []
     case 'client':
@@ -294,13 +337,18 @@ function getSarahSuggestions(pageCtx: PageContext, permissionKeys: readonly stri
         ...(can('quotes.view')
           ? [{ label: 'Devis en attente', prompt: 'Quels devis de ce client attendent une réponse ?' }]
           : []),
+        ...(can('quotes.view') && can('invoices.create')
+          ? [{ label: 'Facturer un devis signé', prompt: 'Facture le devis accepté de ce client.' }]
+          : []),
         ...(can('invoices.view')
           ? [{ label: 'Factures à encaisser', prompt: 'Quelles factures de ce client restent à régler ?' }]
           : []),
       ]
     default:
       return [
-        ...(can('dashboard.view') ? [{ label: 'Brief du jour', prompt: 'Brief du jour' }] : []),
+        ...dictatedQuoteSuggestion(can),
+        ...(can('dashboard.view') ? [{ label: 'Brief du jour', hint: 'Ce qui compte aujourd’hui', prompt: 'Brief du jour' }] : []),
+        ...(can('chantiers.manage_pointages') ? [{ label: 'Pointer l’équipe', prompt: 'Saisis les heures de l’équipe d’aujourd’hui.' }] : []),
         ...(can('invoices.view') ? [{ label: 'Factures en retard', prompt: 'Quelles factures sont en retard de paiement ?' }] : []),
         ...(can('chantiers.view') ? [{ label: 'Chantiers à surveiller', prompt: 'Quels chantiers demandent mon attention ?' }] : []),
       ]
@@ -337,7 +385,7 @@ async function executeAction(action: ActionProposal): Promise<ActionResult> {
   } catch {
     return {
       status: 'uncertain',
-      message: 'La connexion a été interrompue. Vérifiez le résultat avant de relancer cette action pour éviter un doublon.',
+      message: 'La connexion a coupé. Vérifie le résultat avant de relancer, pour éviter un doublon.',
     }
   }
 }
@@ -371,11 +419,11 @@ function ErrorBanner({
   const content = getSarahErrorContent(code)
   const title = resultUncertain ? 'Résultat non confirmé' : content.title
   const body = resultUncertain
-    ? `${content.title}. ${content.body} Une action a peut-être déjà eu lieu. Vérifiez la page dans un autre onglet avant de renvoyer.`
+    ? `${content.title}. ${content.body} Une action a peut-être déjà eu lieu. Vérifie la page dans un autre onglet avant de renvoyer.`
     : content.body
   const acknowledgment = resultUncertain && hasFailedSubmission
     ? resendAuthorizedAfterCheck
-      ? <span role="status">Vérification confirmée ; vous pouvez renvoyer.</span>
+      ? <span role="status">Vérification faite, tu peux renvoyer.</span>
       : presentation === 'legacy' ? (
           <button
             type="button"
@@ -479,7 +527,7 @@ function ActionCard({ action, onConfirm, onReject, presentation }: {
   const completed = action.confirmed === true && !failed && !uncertain
   const statusLabel = failed ? 'Échec de l’action'
     : uncertain ? 'Résultat à vérifier'
-      : completed ? action.autoExecuted ? 'Action effectuée automatiquement' : 'Action effectuée'
+      : completed ? action.autoExecuted ? 'Fait automatiquement' : 'C’est fait'
         : 'Action annulée'
   if (action.confirmed !== undefined || failed || uncertain) {
     if (presentation === 'legacy') {
@@ -565,7 +613,7 @@ function ActionCard({ action, onConfirm, onReject, presentation }: {
           aria-label={`Confirmer : ${action.label}`}
           title={action.description}
         >
-          {executing ? 'En cours' : 'Confirmer'}
+          {executing ? 'En cours' : 'Valider'}
         </Button>
       </div>
     </div>
@@ -675,11 +723,11 @@ function TypingDots({ presentation }: { presentation: 'app' | 'legacy' }) {
 // les membres ayant accès à Sarah, y compris les setups sans abonnement mensuel.
 
 export function getSarahDictationErrorMessage(code: unknown): string {
-  if (code === 'permission_denied') return 'Votre rôle ne permet pas la transcription vocale.'
-  if (code === 'unauthenticated') return 'Votre session a expiré. Rechargez la page pour vous reconnecter.'
-  if (code === 'rate_limit') return 'Trop de demandes vocales. Réessayez dans un instant.'
+  if (code === 'permission_denied') return 'Ton rôle ne permet pas la transcription vocale.'
+  if (code === 'unauthenticated') return 'Ta session a expiré. Recharge la page pour te reconnecter.'
+  if (code === 'rate_limit') return 'Trop de demandes vocales. Réessaie dans un instant.'
   if (code === 'quota_exceeded') return 'Le quota mensuel de transcription est atteint.'
-  return 'La transcription vocale n’a pas abouti. Réessayez dans un instant.'
+  return 'La transcription vocale n’a pas abouti. Réessaie dans un instant.'
 }
 
 function useDictation(onTranscribed: (text: string) => void) {
@@ -776,19 +824,19 @@ function formatTimer(seconds: number): string {
 function voiceErrorLabel(err: VoiceLiveError): { title: string; body: string; upgrade: boolean } {
   switch (err) {
     case 'quota_exceeded':
-      return { title: 'Quota vocal atteint', body: 'Vous avez utilisé toutes vos minutes ce mois-ci.', upgrade: true }
+      return { title: 'Quota vocal atteint', body: 'Tu as utilisé toutes tes minutes de ce mois-ci.', upgrade: true }
     case 'mic_denied':
-      return { title: 'Microphone refusé', body: 'Autorisez l\'accès au microphone dans les réglages de votre navigateur.', upgrade: false }
+      return { title: 'Microphone refusé', body: 'Autorise le micro dans les réglages de ton navigateur.', upgrade: false }
     case 'permission_denied':
-      return { title: 'Accès non autorisé', body: 'Votre rôle n\'a pas accès à Sarah vocale.', upgrade: false }
+      return { title: 'Accès non autorisé', body: 'Ton rôle n’a pas accès à Sarah vocale.', upgrade: false }
     case 'module_disabled':
-      return { title: 'Conversation en direct non incluse', body: 'Cette formule n\'inclut pas la voix en direct. Vous pouvez dicter votre message à la place.', upgrade: false }
+      return { title: 'Conversation en direct non incluse', body: 'Ta formule n’inclut pas la voix en direct. Tu peux dicter ton message à la place.', upgrade: false }
     case 'configuration':
-      return { title: 'Configuration vocale incomplète', body: 'Le service vocal est momentanément indisponible. Réessayez dans un instant ou contactez le support.', upgrade: false }
+      return { title: 'Configuration vocale incomplète', body: 'Le service vocal est indisponible pour le moment. Réessaie dans un instant ou contacte le support.', upgrade: false }
     case 'network':
-      return { title: 'Problème de connexion', body: 'Vérifiez votre réseau puis réessayez.', upgrade: false }
+      return { title: 'Problème de connexion', body: 'Vérifie ton réseau puis réessaie.', upgrade: false }
     default:
-      return { title: 'Erreur inattendue', body: 'Si le problème persiste, contactez le support.', upgrade: false }
+      return { title: 'Erreur inattendue', body: 'Si ça recommence, contacte le support.', upgrade: false }
   }
 }
 
@@ -832,7 +880,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
         : voiceState === 'muted' ? 'Micro coupé'
           : voiceState === 'disconnecting' ? 'Déconnexion en cours'
             : voiceState === 'error' ? 'Connexion interrompue'
-              : 'Appuyez pour parler'
+              : 'Appuie pour parler'
   if (presentation === 'legacy') {
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     return (
@@ -842,7 +890,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
           <>
             <div className="text-center">
               <p className="text-sm font-medium">
-                {isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuyez pour dicter'}
+                {isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuie pour dicter'}
               </p>
               <p className="text-xs opacity-50 mt-1">Sarah te répond par écrit.</p>
             </div>
@@ -944,7 +992,7 @@ function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }
       <div>
         <p className={styles.voiceStatus}>
           {useDictationFallback
-            ? isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuyez pour dicter'
+            ? isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuie pour dicter'
             : status}
         </p>
         <p className={styles.voiceDetail}>
@@ -1418,7 +1466,7 @@ function PanelContent({
     if (!file) return
     setAttachmentError(null)
     if (!ATTACHMENT_ACCEPT.split(',').includes(file.type)) {
-      setAttachmentError('Format non pris en charge. Envoyez une image JPG, PNG, WebP ou HEIC, ou un PDF.')
+      setAttachmentError('Format non pris en charge. Envoie une image JPG, PNG, WebP ou HEIC, ou un PDF.')
       return
     }
     if (file.size > ATTACHMENT_MAX_BYTES) {
@@ -1436,9 +1484,14 @@ function PanelContent({
 
   // Dictée transcrite dans la zone de saisie : le texte s'ajoute à ce qui est déjà
   // tapé, à relire avant l'envoi (contrairement au mode vocal, où l'envoi est auto).
+  // La transcription arrive après coup : on lit le brouillon du moment, pas celui
+  // du début d'enregistrement.
+  const draftRef = useRef(input)
+  useEffect(() => { draftRef.current = input }, [input])
   const handleDictationText = useCallback((text: string) => {
-    setInput((input ? `${input} ` : '') + text)
-  }, [input, setInput])
+    const draft = draftRef.current.trimEnd()
+    setInput(draft ? `${draft} ${text}` : text)
+  }, [setInput])
   const {
     isRecording: isRecordingDictation,
     isTranscribing: isTranscribingDictation,
@@ -1480,44 +1533,47 @@ function PanelContent({
 
   const suggestions = getSarahSuggestions(pageCtx, permissionKeys)
   const sendingBlockedForReview = hasUncertainSubmission && !resendAuthorizedAfterCheck
+  const pickSuggestion = (suggestion: SarahSuggestion) => {
+    if (suggestion.dictate) {
+      setInput(suggestion.prompt)
+      inputRef.current?.focus()
+      startDictation()
+      return
+    }
+    send(suggestion.prompt)
+  }
   if (presentation === 'app') {
+    const welcomeOnly = messages.length <= 1 && (messages[0]?.id ?? 'welcome') === 'welcome' && !loading && !errorCode
+    const greeting = welcomeOnly ? splitGreeting(messages[0]?.content ?? '') : null
+    const composerState = loading ? 'sending' : errorCode ? 'error' : composerFocused ? 'focus' : 'ready'
+    const canSend = (Boolean(input.trim()) || Boolean(attachment)) && !loading && !sendingBlockedForReview
     return (
-      <div className={styles.appConversation}>
+      <div className={styles.appConversation} data-empty={welcomeOnly || undefined}>
         {voiceMode ? (
           <VoiceScreen onBack={() => changeVoiceMode(false)} pageCtx={pageCtx} pathname={pathname} userName={userName} send={send} presentation="app" />
         ) : (
           <>
-            <header className={styles.appHeader}>
-              <SarahOrb size={40} state={loading ? 'thinking' : 'idle'} />
-              <div className={styles.appHeaderCopy}>
-                <p className={styles.appHeaderName}>Sarah</p>
-                <span className={styles.appHeaderContext} data-thinking={loading || undefined}>{loading ? 'Sarah prépare une réponse' : pageCtx.label}</span>
-              </div>
-              <Button
-                variant="text"
-                size="md"
-                className={styles.voiceButton}
-                onClick={() => changeVoiceMode(true)}
-                disabled={loading || sendingBlockedForReview}
-                aria-label="Ouvrir la conversation vocale avec Sarah"
-                title="Parler en direct avec Sarah"
-              >
-                <Mic aria-hidden="true" />
-                <span>Parler</span>
-              </Button>
-            </header>
-
             <div className={styles.messages} role="log" aria-label="Conversation avec Sarah" aria-live="polite">
-              {messages.length <= 1 && !loading && <SarahIntro context={pageCtx.label} />}
-              {messages.map(message => (
-                <Bubble
-                  key={message.id}
-                  msg={message}
-                  onConfirm={confirmAction}
-                  onReject={rejectAction}
-                  presentation="app"
+              {greeting ? (
+                <SarahHero
+                  firstName={firstName(userName)}
+                  context={pageCtx.label}
+                  lead={greeting.lead}
+                  brief={greeting.brief}
+                  onPick={line => send(`Occupe-toi de ça : ${line}`)}
+                  disabled={sendingBlockedForReview}
                 />
-              ))}
+              ) : (
+                messages.map(message => (
+                  <Bubble
+                    key={message.id}
+                    msg={message}
+                    onConfirm={confirmAction}
+                    onReject={rejectAction}
+                    presentation="app"
+                  />
+                ))
+              )}
               {loading && <TypingDots presentation="app" />}
               {errorCode && (
                 <ErrorBanner
@@ -1532,106 +1588,124 @@ function PanelContent({
               <div ref={bottomRef} />
             </div>
 
-
-            {!input.trim() && !attachment && suggestions.length > 0 && (
-              <div className={styles.quickSuggestions} role="group" aria-label="Questions fréquentes sur cette page">
-                {suggestions.map(suggestion => (
-                  <Button
-                    key={suggestion.label}
-                    variant="secondary"
-                    size="sm"
-                    className={styles.suggestionButton}
-                    onClick={() => send(suggestion.prompt)}
-                    disabled={loading || sendingBlockedForReview}
-                    aria-label={`Demander à Sarah : ${suggestion.label}`}
-                  >
-                    {suggestion.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            <div className={styles.composer} data-state={loading ? 'sending' : errorCode ? 'error' : composerFocused ? 'focus' : 'ready'}>
-              <label className={styles.composerLabel} htmlFor="sarah-message">Votre demande</label>
-              {attachmentError && <p className={styles.composerError} role="alert">{attachmentError}</p>}
-              {dictationError && <p className={styles.composerError} role="alert">{dictationError}</p>}
-              {attachment && (
-                <div className={styles.attachment}>
-                  {attachment.mimeType === 'application/pdf'
-                    ? <FileText size={18} aria-hidden="true" />
-                    : attachment.dataUrl.startsWith('data:image')
-                      ? <img src={attachment.dataUrl} alt="" className={styles.attachmentPreview} />
-                      : <ImageIcon size={18} aria-hidden="true" />}
-                  <span className={styles.attachmentName}>{attachment.name}</span>
-                  <Button
-                    variant="text"
-                    size="md"
-                    className={styles.iconButton}
-                    onClick={() => setAttachment(null)}
-                    aria-label="Retirer la pièce jointe"
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </Button>
+            <div className={styles.dock}>
+              {welcomeOnly && !input.trim() && !attachment && suggestions.length > 0 && (
+                <div className={styles.suggestions} role="group" aria-label="Demandes rapides pour cette page">
+                  {suggestions.map(suggestion => (
+                    <button
+                      key={suggestion.label}
+                      type="button"
+                      className={styles.suggestion}
+                      data-magic={suggestion.dictate || undefined}
+                      onClick={() => pickSuggestion(suggestion)}
+                      disabled={loading || sendingBlockedForReview}
+                      aria-label={suggestion.dictate ? `${suggestion.label} : démarrer la dictée` : `Demander à Sarah : ${suggestion.label}`}
+                    >
+                      <span className={styles.suggestionLabel}>
+                        {suggestion.dictate && <Mic size={14} aria-hidden="true" />}
+                        {suggestion.label}
+                      </span>
+                      <span className={styles.suggestionPrompt}>{suggestion.hint ?? suggestion.prompt}</span>
+                    </button>
+                  ))}
                 </div>
               )}
-              <div className={styles.composerSurface} data-state={loading ? 'sending' : errorCode ? 'error' : composerFocused ? 'focus' : 'ready'}>
-                <textarea
-                  id="sarah-message"
-                  ref={inputRef}
-                  value={input}
-                  onChange={event => setInput(event.target.value)}
-                  onKeyDown={onKey}
-                  onFocus={() => setComposerFocused(true)}
-                  onBlur={() => setComposerFocused(false)}
-                  placeholder="Ta question ou le travail à préparer"
-                  rows={1}
-                  disabled={loading}
-                  readOnly={sendingBlockedForReview}
-                  enterKeyHint="send"
-                  className={styles.composerInput}
-                  aria-label="Votre demande"
-                />
+
+              <div className={styles.composer} data-state={composerState}>
+                <label className={styles.composerLabel} htmlFor="sarah-message">Votre demande</label>
+                <div className={styles.composerSurface} data-state={composerState}>
+                  {attachmentError && <p className={styles.composerError} role="alert">{attachmentError}</p>}
+                  {dictationError && <p className={styles.composerError} role="alert">{dictationError}</p>}
+                  {attachment && (
+                    <div className={styles.attachment}>
+                      {attachment.mimeType === 'application/pdf'
+                        ? <span className={styles.attachmentIcon}><FileText size={16} aria-hidden="true" /></span>
+                        : attachment.dataUrl.startsWith('data:image')
+                          ? <img src={attachment.dataUrl} alt="" className={styles.attachmentPreview} />
+                          : <span className={styles.attachmentIcon}><ImageIcon size={16} aria-hidden="true" /></span>}
+                      <span className={styles.attachmentName}>{attachment.name}</span>
+                      <button
+                        type="button"
+                        className={styles.attachmentRemove}
+                        onClick={() => setAttachment(null)}
+                        aria-label="Retirer la pièce jointe"
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                  <textarea
+                    id="sarah-message"
+                    ref={inputRef}
+                    value={input}
+                    onChange={event => setInput(event.target.value)}
+                    onKeyDown={onKey}
+                    onFocus={() => setComposerFocused(true)}
+                    onBlur={() => setComposerFocused(false)}
+                    placeholder={loading ? 'Sarah s’en occupe' : 'Un devis, une relance, un planning'}
+                    rows={1}
+                    readOnly={loading || sendingBlockedForReview}
+                    aria-busy={loading || undefined}
+                    enterKeyHint="send"
+                    className={styles.composerInput}
+                    aria-label="Votre demande"
+                  />
+                  <div className={styles.composerActions}>
+                    <input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={onPickFile} />
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={loading || sendingBlockedForReview}
+                      aria-label="Joindre une image ou un PDF"
+                      title="Joindre une image ou un PDF"
+                    >
+                      <Paperclip size={14} aria-hidden="true" />
+                      <span>Joindre</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      data-active={isRecordingDictation || undefined}
+                      onClick={isRecordingDictation ? stopDictation : startDictation}
+                      disabled={loading || isTranscribingDictation || sendingBlockedForReview}
+                      aria-label={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                      title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
+                    >
+                      {isTranscribingDictation
+                        ? <Loader2 size={14} className={styles.spin} aria-hidden="true" />
+                        : <AudioLines size={14} aria-hidden="true" />}
+                      <span>{isRecordingDictation ? 'Arrêter' : 'Dicter'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.chip}
+                      onClick={() => changeVoiceMode(true)}
+                      disabled={loading || sendingBlockedForReview}
+                      aria-label="Ouvrir la conversation vocale avec Sarah"
+                      title="Parler en direct avec Sarah"
+                    >
+                      <Mic size={14} aria-hidden="true" />
+                      <span>Parler</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.sendButton}
+                      data-ready={canSend || undefined}
+                      data-sending={loading || undefined}
+                      onClick={() => send()}
+                      disabled={!canSend}
+                      aria-label="Envoyer votre demande à Sarah"
+                      title="Envoyer (Entrée)"
+                    >
+                      {loading
+                        ? <Loader2 size={16} className={styles.spin} aria-hidden="true" />
+                        : <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className={styles.composerActions}>
-                <input ref={fileInputRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={onPickFile} />
-                <Button
-                  variant="text"
-                  size="md"
-                  className={styles.composerAction}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={loading || sendingBlockedForReview}
-                  aria-label="Joindre une image ou un PDF"
-                  title="Joindre une image ou un PDF"
-                >
-                  <Paperclip size={18} aria-hidden="true" />
-                  <span>Joindre</span>
-                </Button>
-                <Button
-                  variant={isRecordingDictation ? 'destructive' : 'text'}
-                  size="md"
-                  className={styles.composerAction}
-                  onClick={isRecordingDictation ? stopDictation : startDictation}
-                  disabled={loading || isTranscribingDictation || sendingBlockedForReview}
-                  aria-label={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
-                  title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
-                >
-                  {isTranscribingDictation ? <Loader2 size={18} aria-hidden="true" /> : <AudioLines size={18} aria-hidden="true" />}
-                  <span>{isRecordingDictation ? 'Arrêter' : 'Dicter'}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  className={styles.sendButton}
-                  onClick={() => send()}
-                  disabled={(!input.trim() && !attachment) || loading || sendingBlockedForReview}
-                  aria-label="Envoyer votre demande à Sarah"
-                >
-                  <Send size={18} aria-hidden="true" />
-                  <span>Envoyer</span>
-                </Button>
-              </div>
-              <p className={styles.keyboardHint}>Entrée pour envoyer - Maj+Entrée pour un saut de ligne</p>
+              <p className={styles.footnote}>Sarah prépare, tu valides. Rien ne part sans ton accord.</p>
             </div>
           </>
         )}
@@ -1711,7 +1785,7 @@ function PanelContent({
               <Mic size={13} className="text-accent flex-shrink-0" aria-hidden="true" />
               <button onClick={() => dismissVoiceHint(true)}
                 className="min-h-11 flex-1 text-left text-[11px] leading-snug opacity-75 hover:opacity-100 transition-opacity">
-                Vous pouvez aussi parler à Sarah : ouvrir le mode vocal.
+                Tu peux aussi parler à Sarah : ouvrir le mode vocal.
               </button>
               <button onClick={() => dismissVoiceHint(false)}
                 className="min-h-11 min-w-11 rounded-lg opacity-50 hover:opacity-80 transition-opacity"
@@ -1726,7 +1800,7 @@ function PanelContent({
               {suggestions.map(suggestion => (
                 <button
                   key={suggestion.label}
-                  onClick={() => send(suggestion.prompt)}
+                  onClick={() => pickSuggestion(suggestion)}
                   disabled={loading || sendingBlockedForReview}
                   aria-label={`Demander à Sarah : ${suggestion.label}`}
                   className="flex-shrink-0 min-h-11 text-[11px] px-2.5 py-1 rounded-full border transition-all whitespace-nowrap disabled:opacity-40"
@@ -2020,5 +2094,99 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
         </SarahSheet>
       )}
     </SarahCtx.Provider>
+  )
+}
+
+// ─── Aperçu du catalogue de design (développement seulement) ─────────────────
+// Le vrai panneau, branché sur un faux moteur : aucune requête, aucune donnée réelle.
+
+export type SarahPreviewScenario = 'accueil' | 'brief' | 'conversation'
+
+const PREVIEW_PERMISSIONS = ['dashboard.view', 'quotes.view', 'quotes.create', 'invoices.view', 'chantiers.view']
+
+export function SarahPanelPreview({ scenario, userName = 'Karim Benali' }: { scenario: SarahPreviewScenario; userName?: string | null }) {
+  const pageCtx: PageContext = { label: 'Accueil · Atelier Benali', context: null }
+  const greeting = buildGreeting(
+    pageCtx,
+    userName,
+    scenario === 'brief' ? 3 : 0,
+    scenario === 'brief' ? { overdueInvoices: 2, pendingQuotes: 1, planningToday: 3 } : null,
+    PREVIEW_PERMISSIONS,
+  )
+  const initial: Message[] = scenario === 'conversation'
+    ? [
+        { id: 'welcome', role: 'sarah', content: greeting, timestamp: new Date(Date.now() - 120_000) },
+        { id: 'u1', role: 'user', content: 'Prépare un devis salle de bain pour Mme Martin, 6 m², carrelage et douche italienne.', timestamp: new Date(Date.now() - 90_000), deliveryStatus: 'sent' },
+        {
+          id: 's1',
+          role: 'sarah',
+          content: 'J’ai préparé 7 lignes à partir de ton catalogue : dépose, ragréage, receveur extra-plat, paroi, carrelage 60×60, faïence, évacuation. Total 6 240 € HT.',
+          timestamp: new Date(Date.now() - 60_000),
+          action: { type: 'create_quote', label: 'Créer le devis Martin', description: '7 lignes, 6 240 € HT, TVA 10 %. Tu pourras tout modifier dans l’éditeur.', risk: 'medium' },
+        },
+      ]
+    : [{ id: 'welcome', role: 'sarah', content: greeting, timestamp: new Date() }]
+  const [messages, setMessages] = useState<Message[]>(initial)
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [voiceMode, setVoiceMode] = useState(false)
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }) }, [messages, loading])
+
+  const send = useCallback((override?: string) => {
+    const text = (override ?? input).trim() || (attachment ? 'Regarde cette pièce jointe et dis-moi ce qu’on peut en faire.' : '')
+    if (!text) return
+    setMessages(prev => [...prev, { id: `u${prev.length}`, role: 'user', content: text, timestamp: new Date(), deliveryStatus: 'sent' }])
+    setInput('')
+    setAttachment(null)
+    setLoading(true)
+    window.setTimeout(() => {
+      setLoading(false)
+      setMessages(prev => [...prev, {
+        id: `s${prev.length}`,
+        role: 'sarah',
+        content: 'C’est prêt. J’ai repéré 5 lignes et un point à vérifier : la surface de faïence.',
+        timestamp: new Date(),
+        action: { type: 'create_quote', label: 'Créer le devis', description: '5 lignes, 3 980 € HT. Modifiable dans l’éditeur.', risk: 'medium' },
+      }])
+    }, 1600)
+  }, [attachment, input])
+
+  const settle = useCallback((id: string, confirmed: boolean) => {
+    setMessages(prev => prev.map(message => message.id === id && message.action ? { ...message, action: { ...message.action, confirmed } } : message))
+  }, [])
+
+  return (
+    <PanelContent
+      pageCtx={pageCtx}
+      pathname="/dashboard"
+      userName={userName}
+      permissionKeys={PREVIEW_PERMISSIONS}
+      presentation="app"
+      onClose={() => {}}
+      onVoiceModeChange={() => {}}
+      loading={loading}
+      errorCode={null}
+      messages={messages}
+      voiceMode={voiceMode}
+      input={input}
+      setInput={setInput}
+      onKey={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send() } }}
+      send={send}
+      authorizeResendAfterCheck={() => {}}
+      hasFailedSubmission={false}
+      hasUncertainSubmission={false}
+      resendAuthorizedAfterCheck={false}
+      setVoiceMode={setVoiceMode}
+      inputRef={inputRef}
+      bottomRef={bottomRef}
+      confirmAction={id => settle(id, true)}
+      rejectAction={id => settle(id, false)}
+      attachment={attachment}
+      setAttachment={setAttachment}
+    />
   )
 }

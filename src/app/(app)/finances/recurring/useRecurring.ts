@@ -85,7 +85,7 @@ export function useRecurring({
     setNewClientError(null)
     startNewClientTransition(async () => {
       const res = await createClientInline({ type: newClientType, ...newClientForm })
-      if (res.error || !res.id) { setNewClientError(res.error ?? 'Erreur inconnue'); return }
+      if (res.error || !res.id) { setNewClientError(res.error ?? 'Le client n’a pas été créé. Réessaie.'); return }
       const newC: Client = {
         id: res.id!, organization_id: '', type: newClientType,
         company_name: newClientType === 'company' ? newClientForm.company_name || null : null,
@@ -260,9 +260,9 @@ export function useRecurring({
 
   function handleCreateSubmit(e?: React.SyntheticEvent) {
     e?.preventDefault()
-    if (!formClientId) { setFormError('Sélectionnez un client.'); return }
-    if (!formTitle.trim()) { setFormError('Entrez un intitulé.'); return }
-    if (formItems.every(i => !i.desc.trim())) { setFormError('Ajoutez au moins une ligne.'); return }
+    if (!formClientId) { setFormError('Sélectionne un client.'); return }
+    if (!formTitle.trim()) { setFormError('Entre un intitulé.'); return }
+    if (formItems.every(i => !i.desc.trim())) { setFormError('Ajoute au moins une ligne.'); return }
 
     setIsSaving(true)
     setFormError(null)

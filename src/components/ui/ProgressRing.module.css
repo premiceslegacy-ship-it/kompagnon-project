@@ -32,7 +32,8 @@
   fill: none;
   stroke: var(--ring-tone);
   stroke-linecap: round;
-  animation: ring-in var(--at-duree-deplacement) var(--at-courbe-deplacement) both;
+  animation: ring-in var(--at-duree-ressort) var(--at-courbe-ressort) both;
+  transition: stroke-dashoffset var(--at-duree-ressort) var(--at-courbe-ressort);
 }
 
 @keyframes ring-in {

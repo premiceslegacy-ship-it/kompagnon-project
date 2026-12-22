@@ -90,7 +90,7 @@ export default function ModeleEditor({ editing, ctx, materials, laborRates, onSa
           </ListGroup>
 
           {empty ? (
-            <EmptyState title="Composition vide" description="Ajoutez des lignes : main-d’œuvre, fournitures, transport, équipement." actionLabel="Ajouter une ligne" onAction={() => setTypeFor(q.sections[0].tempId)} />
+            <EmptyState title="Composition vide" description="Ajoute des lignes : main-d’œuvre, fournitures, transport, équipement." actionLabel="Ajouter une ligne" onAction={() => setTypeFor(q.sections[0].tempId)} />
           ) : q.sections.map((s, i) => (
             <ListGroup
               key={s.tempId}

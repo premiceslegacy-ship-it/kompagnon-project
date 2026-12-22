@@ -58,7 +58,7 @@ export default function ModeleImportSheet({ label, plural, onDone, onClose }: { 
       setResult(res)
       if (!res.error) { setStep(3); onDone() }
     } catch {
-      setError('Erreur lors de la lecture des fichiers.')
+      setError('Les fichiers n’ont pas été lus. Vérifie leur format, puis réessaie.')
     } finally {
       setBusy(false)
     }
@@ -78,7 +78,7 @@ export default function ModeleImportSheet({ label, plural, onDone, onClose }: { 
       <div className={local.sheetBody}>
         {step === 1 && (
           <>
-            <p className={screen.note} style={{ margin: '0 4px' }}>L’import utilise deux fichiers liés par la colonne template_ref. Téléchargez les modèles CSV pour voir le format attendu.</p>
+            <p className={screen.note} style={{ margin: '0 4px' }}>L’import utilise deux fichiers liés par la colonne template_ref. Télécharge les modèles CSV pour voir le format attendu.</p>
             <ListGroup title={`Fichier ${plural} (obligatoire)`} description={`Colonnes : ${PRESTATION_HEADERS_FIELDS.map(f => f.key).join(', ')}`}>
               {fileRow('Choisir un fichier CSV ou Excel', headers, headersInput, 'CSV ou Excel')}
               <ListRow title="Télécharger le modèle CSV" onClick={() => downloadCSVTemplate(PRESTATION_HEADERS_FIELDS, 'template_modeles_devis.csv', PRESTATION_HEADERS_EXAMPLE)} />
@@ -87,8 +87,8 @@ export default function ModeleImportSheet({ label, plural, onDone, onClose }: { 
               {fileRow('Choisir un fichier CSV ou Excel', lines, linesInput, 'CSV ou Excel')}
               <ListRow title="Télécharger le modèle CSV" onClick={() => downloadCSVTemplate(PRESTATION_LINES_FIELDS, 'template_lignes_devis.csv', PRESTATION_LINES_EXAMPLE)} />
             </ListGroup>
-            <input ref={headersInput} className={local.hiddenInput} type="file" accept=".csv,.xlsx,.xls" tabIndex={-1} aria-label="Fichier des modèles" onChange={e => pick(e, setHeaders, 'Impossible de lire le fichier modèles.')} />
-            <input ref={linesInput} className={local.hiddenInput} type="file" accept=".csv,.xlsx,.xls" tabIndex={-1} aria-label="Fichier des lignes" onChange={e => pick(e, setLines, 'Impossible de lire le fichier des lignes.')} />
+            <input ref={headersInput} className={local.hiddenInput} type="file" accept=".csv,.xlsx,.xls" tabIndex={-1} aria-label="Fichier des modèles" onChange={e => pick(e, setHeaders, 'Fichier des modèles illisible. Choisis un CSV ou un Excel.')} />
+            <input ref={linesInput} className={local.hiddenInput} type="file" accept=".csv,.xlsx,.xls" tabIndex={-1} aria-label="Fichier des lignes" onChange={e => pick(e, setLines, 'Fichier des lignes illisible. Choisis un CSV ou un Excel.')} />
             {error && <p className={screen.error} role="alert">{error}</p>}
             <div className={local.cta}><Button size="lg" disabled={!headers} onClick={() => setStep(2)}>Suivant</Button></div>
           </>

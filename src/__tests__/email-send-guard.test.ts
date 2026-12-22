@@ -99,7 +99,7 @@ describe('sendEmail delivery outcomes', () => {
 
     const result = await sendEmail(mail)
 
-    expect(result.error).toBe("Impossible d'envoyer l'email. Vérifiez la configuration Resend.")
+    expect(result.error).toBe("Impossible d'envoyer l'email. Vérifie la configuration Resend.")
     expect(result.delivery).toBe('rejected')
   })
 

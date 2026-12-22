@@ -1,0 +1,18 @@
+/* Pastille d'icône : dégradé court du clair vers le plein, reflet en haut. */
+.tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 27%;
+  color: var(--at-tuile-glyphe);
+  box-shadow: var(--at-tuile-relief);
+  transition: scale var(--at-duree-ressort) var(--at-courbe-ressort-vif);
+}
+
+.tile[data-tone='orange'] { background: var(--at-tuile-orange); }
+.tile[data-tone='green'] { background: var(--at-tuile-green); }
+.tile[data-tone='blue'] { background: var(--at-tuile-blue); }
+.tile[data-tone='purple'] { background: var(--at-tuile-purple); }
+.tile[data-tone='red'] { background: var(--at-tuile-red); }
+.tile[data-tone='teal'] { background: var(--at-tuile-teal); }
+.tile[data-tone='gray'] { background: var(--at-tuile-gray); }

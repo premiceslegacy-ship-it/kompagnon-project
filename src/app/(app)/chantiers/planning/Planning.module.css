@@ -131,6 +131,7 @@
   padding: 8px;
   border-radius: 16px;
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .col[data-today='true'] {

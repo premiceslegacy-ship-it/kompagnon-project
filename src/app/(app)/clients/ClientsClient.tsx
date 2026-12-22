@@ -102,12 +102,12 @@ export default function ClientsClient(props: ClientsProps) {
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {initialClients.length === 0 ? (
             canCreate ? (
-              <EmptyState title="Aucun contact pour le moment" description="Commencez par ajouter un client ou un lead." actionLabel="Nouveau client" onAction={() => q.setIsNewClientOpen(true)} />
+              <EmptyState title="Aucun contact pour le moment" description="Commence par ajouter un client ou un lead." actionLabel="Nouveau client" onAction={() => q.setIsNewClientOpen(true)} />
             ) : (
               <EmptyState title="Aucun contact pour le moment" description="Aucun client ni lead n'a encore été ajouté." />
             )
           ) : q.allFiltered.length === 0 ? (
-            <EmptyState title="Aucun contact trouvé" description="Essayez de modifier vos critères de recherche." actionLabel="Tous les contacts" onAction={() => { q.setSearchTerm(''); q.setStatusFilter('All') }} />
+            <EmptyState title="Aucun contact trouvé" description="Change la recherche ou le statut." actionLabel="Tous les contacts" onAction={() => { q.setSearchTerm(''); q.setStatusFilter('All') }} />
           ) : (
             <ListGroup>
               {pageData.items.map(client => {

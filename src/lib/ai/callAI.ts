@@ -99,7 +99,7 @@ export class AIRateLimitError extends Error {
   readonly windowSeconds: number
 
   constructor(feature: AIFeature, limit: number, windowSeconds: number) {
-    super('Trop de requêtes IA pour cette organisation. Réessayez plus tard.')
+    super('Trop de requêtes IA pour cette organisation. Réessaie plus tard.')
     this.name = 'AIRateLimitError'
     this.feature = feature
     this.limit = limit
@@ -124,7 +124,7 @@ export class AIQuotaUnavailableError extends Error {
   readonly feature: AIFeature
 
   constructor(feature: AIFeature) {
-    super('La vérification du quota IA est indisponible. Réessayez plus tard.')
+    super('La vérification du quota IA est indisponible. Réessaie plus tard.')
     this.name = 'AIQuotaUnavailableError'
     this.feature = feature
   }

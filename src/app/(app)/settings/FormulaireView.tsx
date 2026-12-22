@@ -62,7 +62,7 @@ export default function FormulaireView({ q }: { q: SettingsState }) {
   return (
     <div className={local.detail}>
       <div className={local.sections}>
-        <ListGroup description="Permet à vos prospects de demander un devis depuis le lien ci-dessous.">
+        <ListGroup description="Permet à tes prospects de demander un devis depuis le lien ci-dessous.">
           <ListRow
             title="Activer le formulaire public"
             description={form.enabled ? 'Activé' : 'Désactivé'}
@@ -88,14 +88,14 @@ export default function FormulaireView({ q }: { q: SettingsState }) {
           <div className={styles.fields}>
             <Field type="text" inputType="email" label="Email de notification" placeholder="contact@monentreprise.fr" value={form.notificationEmail} onChange={e => set({ notificationEmail: e.target.value })} />
           </div>
-          <p className={styles.hint}>Vous recevez un email à chaque nouvelle demande.</p>
+          <p className={styles.hint}>Tu reçois un email à chaque nouvelle demande.</p>
         </div>
 
         {q.catalogMaterials.length > 0 && <CatalogGroup q={q} type="material" title={labels.material.plural} items={q.catalogMaterials} />}
         {q.catalogPrestationTypes.length > 0 && <CatalogGroup q={q} type="prestation" title={labels.bundleTemplate.plural} items={q.catalogPrestationTypes} />}
         {noCatalog
-          ? <p className={styles.hint}>Aucun élément dans votre catalogue. Ajoutez des matériaux ou des prestations types dans le Catalogue.</p>
-          : <p className={styles.hint}>Choisissez ce que vos prospects voient : {labels.material.plural.toLowerCase()} et {labels.bundleTemplate.plural.toLowerCase()}. Les prix, marges et coûts internes ne sont jamais affichés, et la main d’œuvre n’est pas proposée.</p>}
+          ? <p className={styles.hint}>Aucun élément dans ton catalogue. Ajoute des matériaux ou des prestations types dans le Catalogue.</p>
+          : <p className={styles.hint}>Choisis ce que tes prospects voient : {labels.material.plural.toLowerCase()} et {labels.bundleTemplate.plural.toLowerCase()}. Les prix, marges et coûts internes ne sont jamais affichés, et la main d’œuvre n’est pas proposée.</p>}
       </div>
 
       {(dirty || saving) && (

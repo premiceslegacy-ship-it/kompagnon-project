@@ -39,9 +39,9 @@ export default function ChantiersClient(props: ChantiersProps) {
   const statusLabel = STATUS_FILTERS.find(o => o.value === q.filterStatus)?.label ?? 'Statut'
 
   const menuItems: MenuItem[] = [
-    { label: 'Heures pointées', onSelect: () => q.goTo('/chantiers/heures', 'Ouverture des heures...') },
-    { label: 'Équipes et intervenants', onSelect: () => q.goTo('/chantiers/equipes', 'Ouverture des équipes...') },
-    { label: 'Entretien', onSelect: () => q.goTo('/chantiers/entretien', "Ouverture de l'entretien...") },
+    { label: 'Heures pointées', onSelect: () => q.goTo('/chantiers/heures', 'Ouverture des heures') },
+    { label: 'Équipes et intervenants', onSelect: () => q.goTo('/chantiers/equipes', 'Ouverture des équipes') },
+    { label: 'Entretien', onSelect: () => q.goTo('/chantiers/entretien', "Ouverture de l'entretien") },
   ]
 
   const summary = `${stats.enCours}${NB}en cours - ${stats.terminesCeMois}${NB}terminé${stats.terminesCeMois > 1 ? 's' : ''} ce mois - ${fmtHours(stats.heuresCeMois)}${NB}pointées`
@@ -96,12 +96,12 @@ export default function ChantiersClient(props: ChantiersProps) {
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {initialChantiers.length === 0 ? (
             canCreate ? (
-              <EmptyState title="Aucun chantier pour le moment" description="Créez votre premier chantier pour suivre travaux, équipe et marge." actionLabel="Nouveau chantier" onAction={() => q.setCreateStep('choice')} />
+              <EmptyState title="Aucun chantier pour le moment" description="Crée ton premier chantier pour suivre travaux, équipe et marge." actionLabel="Nouveau chantier" onAction={() => q.setCreateStep('choice')} />
             ) : (
               <EmptyState title="Aucun chantier pour le moment" description="Aucun chantier n'a encore été créé." />
             )
           ) : q.filtered.length === 0 ? (
-            <EmptyState title="Aucun chantier trouvé" description="Modifiez la recherche ou le statut." actionLabel="Tous les chantiers" onAction={() => { q.setSearch(''); q.setFilterStatus('tous') }} />
+            <EmptyState title="Aucun chantier trouvé" description="Modifie la recherche ou le statut." actionLabel="Tous les chantiers" onAction={() => { q.setSearch(''); q.setFilterStatus('tous') }} />
           ) : (
             <ListGroup description="Budgets hors taxes.">
               {pageData.items.map(c => {
@@ -153,7 +153,7 @@ export default function ChantiersClient(props: ChantiersProps) {
         <CreateChoiceSheet
           onClose={() => q.setCreateStep(null)}
           onSelectChantier={() => q.setCreateStep('form')}
-          onSelectEntretien={() => { q.setCreateStep(null); q.goTo('/chantiers/entretien', "Ouverture de l'entretien...") }}
+          onSelectEntretien={() => { q.setCreateStep(null); q.goTo('/chantiers/entretien', "Ouverture de l'entretien") }}
         />
       )}
       {q.createStep === 'form' && (
@@ -161,7 +161,7 @@ export default function ChantiersClient(props: ChantiersProps) {
           clients={clients}
           linkableQuotes={linkableQuotes}
           onClose={() => q.setCreateStep(null)}
-          onCreated={id => { q.setCreateStep(null); q.goTo(`/chantiers/${id}`, 'Ouverture du chantier...') }}
+          onCreated={id => { q.setCreateStep(null); q.goTo(`/chantiers/${id}`, 'Ouverture du chantier') }}
         />
       )}
     </main>

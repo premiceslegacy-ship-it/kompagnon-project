@@ -22,6 +22,30 @@ async function notify(orgId: string, title: string, body: string, url: string) {
   await sendPushToOrgPermission(orgId, 'ai.sarah', { title, body, url }).catch(() => {})
 }
 
+// Un même sujet n'est rappelé qu'une fois par semaine, que la proposition soit en attente,
+// faite, ignorée ou expirée. Sans ça, chaque passage du cron renvoie la même notification.
+const REMINDER_INTERVAL_MS = 7 * 86400000
+
+async function proposeOncePerWeek(
+  admin: ReturnType<typeof createAdminClient>,
+  input: Parameters<typeof proposeSarahAction>[0] & { dedupeKey: string },
+) {
+  const { data, error } = await admin
+    .from('sarah_action_proposals')
+    .select('id')
+    .eq('organization_id', input.organizationId)
+    .eq('dedupe_key', input.dedupeKey)
+    .gte('created_at', new Date(Date.now() - REMINDER_INTERVAL_MS).toISOString())
+    .limit(1)
+
+  // Dans le doute, on se tait : mieux vaut un rappel manqué qu'une rafale.
+  if (error) {
+    console.error('[sarah-proactive] rappel', error)
+    return null
+  }
+  return data?.length ? null : proposeSarahAction(input)
+}
+
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
   const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
@@ -75,7 +99,7 @@ export async function GET(req: NextRequest) {
           .limit(5),
         admin
           .from('quotes')
-          .select(`id, client_id, number, reference, total_ttc, sent_at, ${CLIENT_NAME_JOIN}`)
+          .select(`id, client_id, number, total_ttc, sent_at, ${CLIENT_NAME_JOIN}`)
           .eq('organization_id', orgId)
           .eq('is_archived', false)
           .in('status', ['sent', 'viewed'])
@@ -84,7 +108,7 @@ export async function GET(req: NextRequest) {
           .limit(5),
         admin
           .from('quotes')
-          .select(`id, number, reference, total_ttc, valid_until, ${CLIENT_NAME_JOIN}`)
+          .select(`id, number, total_ttc, valid_until, ${CLIENT_NAME_JOIN}`)
           .eq('organization_id', orgId)
           .eq('is_archived', false)
           .in('status', ['sent', 'viewed'])
@@ -151,7 +175,7 @@ export async function GET(req: NextRequest) {
         const ref = inv.number ?? 'Facture'
         const remaining = Math.max(0, Number(inv.total_ttc ?? 0) - Number(inv.total_paid ?? 0))
         const body = `La facture ${ref} de ${(inv as any).client_name ?? 'ce client'} est en retard depuis le ${inv.due_date}.`
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'invoice_reminder',
           risk: 'medium',
@@ -173,9 +197,9 @@ export async function GET(req: NextRequest) {
       }
 
       for (const quote of pendingQuotes ?? []) {
-        const ref = quote.reference ?? quote.number ?? 'Devis'
+        const ref = quote.number ?? 'Devis'
         const body = `Le devis ${ref} pour ${(quote as any).client_name ?? 'ce client'} attend une réponse.`
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'draft_email',
           risk: 'low',
@@ -196,9 +220,9 @@ export async function GET(req: NextRequest) {
       }
 
       for (const quote of expiringQuotes ?? []) {
-        const ref = quote.reference ?? quote.number ?? 'Devis'
+        const ref = quote.number ?? 'Devis'
         const body = `Le devis ${ref} expire le ${quote.valid_until}.`
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'open_quote_editor',
           risk: 'low',
@@ -214,7 +238,7 @@ export async function GET(req: NextRequest) {
       for (const request of newRequests ?? []) {
         const who = request.company_name ?? request.name ?? 'Nouvelle demande'
         const description = request.subject ?? request.description ?? 'Demande de devis entrante'
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'brief_chloe',
           risk: 'medium',
@@ -235,7 +259,7 @@ export async function GET(req: NextRequest) {
         const first = todayPlanning![0] as any
         const c = first.chantier as any
         const body = `${todayPlanning!.length} créneau${todayPlanning!.length > 1 ? 'x' : ''} prévu${todayPlanning!.length > 1 ? 's' : ''} aujourd'hui.`
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'open_url',
           risk: 'low',
@@ -260,7 +284,7 @@ export async function GET(req: NextRequest) {
         const first = missingSlots[0] as any
         const c = first.chantier as any
         const body = `${missingSlots.length} pointage${missingSlots.length > 1 ? 's' : ''} à vérifier pour hier.`
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'open_url',
           risk: 'low',
@@ -275,7 +299,7 @@ export async function GET(req: NextRequest) {
 
       for (const task of lateTasks ?? []) {
         const c = (task as any).chantier
-        const action = await proposeSarahAction({
+        const action = await proposeOncePerWeek(admin, {
           organizationId: orgId,
           type: 'task_complete',
           risk: 'medium',
@@ -303,7 +327,7 @@ export async function GET(req: NextRequest) {
           if (budget <= 0) continue
           const cost = costs[chantier.id] ?? 0
           if (cost < budget * 0.9) continue
-          const action = await proposeSarahAction({
+          const action = await proposeOncePerWeek(admin, {
             organizationId: orgId,
             type: 'open_chantier',
             risk: 'low',

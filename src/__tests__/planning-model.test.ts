@@ -10,7 +10,7 @@ const slot = (over: Partial<GlobalPlanning>) => ({
 
 describe('planning global', () => {
   it('formate horaires et durées', () => {
-    expect(slotHours(slot({}))).toBe('08h00 – 12h00')
+    expect(slotHours(slot({}))).toBe('08h00 à 12h00')
     expect(slotHours(slot({ end_time: null }))).toBe('08h00')
     expect(slotHours(slot({ start_time: null, end_time: null }))).toBe('Journée')
     expect(slotDuration(slot({}))).toBe(4)

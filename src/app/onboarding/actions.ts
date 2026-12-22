@@ -172,6 +172,11 @@ function buildOrganizationUpdateFromForm(formData: FormData) {
   }
 }
 
+/** L'arrivée sur l'accueil après l'inscription montre la carte « atelier prêt ». */
+function withWelcome(destination: string) {
+  return destination === '/dashboard' ? '/dashboard?welcome=pret' : destination
+}
+
 async function finalizeSelfServiceAccess(user: { user_metadata?: Record<string, any> }, organizationId: string) {
   if (!isSelfServiceMode()) return { destination: '/dashboard' }
   const preferredTier = isSellableTier(user.user_metadata?.pending_trial_tier)
@@ -344,9 +349,9 @@ export async function completeOnboarding(formData: FormData) {
     }
 
     const { subject, html } = buildInviteEmail({
-      orgName: org?.name ?? 'Votre entreprise',
+      orgName: org?.name ?? 'Ton entreprise',
       logoUrl: org?.logo_url,
-      inviterName: profile?.full_name || user.email || 'Votre responsable',
+      inviterName: profile?.full_name || user.email || 'Ton responsable',
       inviteUrl,
     })
 
@@ -385,11 +390,12 @@ export async function completeOnboarding(formData: FormData) {
   const access = await finalizeSelfServiceAccess(user, organizationId)
 
   if (inviteErrors.length > 0) {
-    const separator = access.destination.includes('?') ? '&' : '?'
-    redirect(`${access.destination}${separator}invite_errors=${encodeURIComponent(inviteErrors.join(','))}`)
+    const destination = withWelcome(access.destination)
+    const separator = destination.includes('?') ? '&' : '?'
+    redirect(`${destination}${separator}invite_errors=${encodeURIComponent(inviteErrors.join(','))}`)
   }
 
-  redirect(access.destination)
+  redirect(withWelcome(access.destination))
 }
 
 /**
@@ -448,7 +454,7 @@ export async function skipInvites(formData: FormData) {
   if (requestedDestination === 'atelier-ia' && access.destination === '/dashboard') {
     redirect('/atelier-ia?source=onboarding')
   }
-  redirect(access.destination)
+  redirect(withWelcome(access.destination))
 }
 
 /**

@@ -41,7 +41,7 @@ export function RecurringFormSheet({ q, fromInvoice, onPickLine }: { q: Q; fromI
         <div className={styles.fields}>
           <Field type="text" label="Intitulé" placeholder="Ex : Maintenance mensuelle" value={q.formTitle} onChange={e => q.setFormTitle(e.target.value)} />
           <Field type="select" label="Client" value={q.formClientId} onChange={e => q.setFormClientId(e.target.value)}>
-            <option value="">Sélectionner…</option>
+            <option value="">Sélectionner</option>
             {q.clients.map(c => <option key={c.id} value={c.id}>{clientDisplayName(c)}</option>)}
           </Field>
         </div>
@@ -87,7 +87,7 @@ export function RecurringFormSheet({ q, fromInvoice, onPickLine }: { q: Q; fromI
         </div>
 
         <ListGroup description={q.formAutoSendDelay === null
-          ? 'La facture attend votre validation manuelle avant d\'être envoyée.'
+          ? 'La facture attend ta validation manuelle avant d\'être envoyée.'
           : `Si le brouillon n'est pas validé après ${q.formAutoSendDelay} jour${q.formAutoSendDelay > 1 ? 's' : ''}, la facture est envoyée automatiquement avec son PDF.`}>
           <ListRow
             title="Envoi automatique si non validé"
@@ -105,7 +105,7 @@ export function RecurringFormSheet({ q, fromInvoice, onPickLine }: { q: Q; fromI
           />
         )}
 
-        <ListGroup title="Lignes de facturation" description="Un coût interne sert à calculer votre marge, sans figurer sur la facture du client.">
+        <ListGroup title="Lignes de facturation" description="Un coût interne sert à calculer ta marge, sans figurer sur la facture du client.">
           {q.formItems.map(item => {
             const equipment = isEquipmentLine(item)
             return (
@@ -195,8 +195,8 @@ export function RecurringCatalogSheet({ q }: { q: Q }) {
   return (
     <Sheet open={q.showCatalog} onOpenChange={open => { if (!open) close() }} title="Ajouter depuis le catalogue" cancelLabel="Fermer">
       <div className={styles.pickList}>
-        <SearchField value={q.catalogSearch} onChange={q.setCatalogSearch} label="Rechercher dans le catalogue" placeholder="Rechercher matériau, main-d'œuvre, prestation…" />
-        {empty && <p className={styles.hint}>{q.catalogSearch ? 'Aucun résultat.' : 'Catalogue vide. Ajoutez des éléments dans le catalogue pour les utiliser ici.'}</p>}
+        <SearchField value={q.catalogSearch} onChange={q.setCatalogSearch} label="Rechercher dans le catalogue" placeholder="Rechercher matériau, main-d'œuvre, prestation" />
+        {empty && <p className={styles.hint}>{q.catalogSearch ? 'Aucun résultat.' : 'Catalogue vide. Ajoute des éléments dans le catalogue pour les utiliser ici.'}</p>}
         {q.filteredMaterials.length > 0 && (
           <ListGroup title="Matériaux">
             {q.filteredMaterials.map(m => (

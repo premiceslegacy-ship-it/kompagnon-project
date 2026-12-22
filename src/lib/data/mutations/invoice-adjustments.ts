@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 const QuoteIdSchema = z.string().uuid()
 const CreditNoteInputSchema = z.object({
   invoiceId: z.string().uuid(),
-  reason: z.string().trim().min(1, 'Indiquez le motif de l’avoir.').max(500, 'Le motif ne peut pas dépasser 500 caractères.'),
+  reason: z.string().trim().min(1, 'Indique le motif de l’avoir.').max(500, 'Le motif ne peut pas dépasser 500 caractères.'),
 })
 
 type Result = { invoiceId: string | null; error: string | null }

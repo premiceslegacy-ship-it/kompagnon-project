@@ -221,7 +221,7 @@ export function RentabilitySheet({ q, open, onClose }: SheetProps) {
           {q.internalSaleToDistributeHt > 0 && !q.manualDistributionMode && (
             <ListGroup
               title="Répartir le montant interne"
-              description="Auto : au prorata du montant HT visible. Manuel : vous choisissez le poids de chaque ligne. Une fois intégré, le montant à vendre est neutralisé pour éviter un double comptage."
+              description="Auto : au prorata du montant HT visible. Manuel : tu choisis le poids de chaque ligne. Une fois intégré, le montant à vendre est neutralisé pour éviter un double comptage."
             >
               <ListRow title="Répartir automatiquement" disabled={!q.canDistributeInternalCosts} onClick={() => q.handleDistributeInternalCostsIntoVisiblePrices()} />
               <ListRow title="Choisir le poids de chaque ligne" disabled={!q.canDistributeInternalCosts} onClick={q.openManualDistribution} />
@@ -345,7 +345,7 @@ export function AddLineSheet({ q, sectionId, onClose, onAdding }: { q: QuoteEdit
             onClick={() => { onClose(); q.setCatalogTarget(sectionId); q.setCatalogSearch(''); q.setCatalogOpen(true) }}
           />
         </ListGroup>
-        <ListGroup title="Coûts internes" description="Ces lignes comptent dans votre marge mais n'apparaissent pas sur le PDF du client.">
+        <ListGroup title="Coûts internes" description="Ces lignes comptent dans ta marge mais n'apparaissent pas sur le PDF du client.">
           <ListRow
             title="Transport"
             description="Distance et carburant"
@@ -375,7 +375,7 @@ export function CatalogSheet({ q }: { q: QuoteEditor }) {
       <div className={styles.pickList}>
         <SearchField value={q.catalogSearch} onChange={q.setCatalogSearch} label="Rechercher dans le catalogue" placeholder="Rechercher" />
         {materials.length === 0 && labor.length === 0 && (
-          <p className={styles.hint}>Aucun résultat. Ajoutez des éléments dans le catalogue pour les retrouver ici.</p>
+          <p className={styles.hint}>Aucun résultat. Ajoute des éléments dans le catalogue pour les retrouver ici.</p>
         )}
         {materials.length > 0 && (
           <ListGroup title={q.catalogContext.labelSet.material.plural}>
@@ -417,7 +417,7 @@ export function PrestationSheet({ q }: { q: QuoteEditor }) {
       <div className={styles.pickList}>
         <SearchField value={q.prestationSearch} onChange={q.setPrestationSearch} label={`Rechercher ${bundle.singular.toLowerCase()}`} placeholder="Rechercher" />
         {list.length === 0 ? (
-          <p className={styles.hint}>Aucune prestation trouvée. Créez des {bundle.plural.toLowerCase()} dans le catalogue.</p>
+          <p className={styles.hint}>Aucune prestation trouvée. Crée des {bundle.plural.toLowerCase()} dans le catalogue.</p>
         ) : (
           <ListGroup>
             {list.map(p => (
@@ -442,7 +442,7 @@ export function VariantSheet({ q }: { q: QuoteEditor }) {
       open={q.variantModalOpen}
       onOpenChange={q.setVariantModalOpen}
       title="Nouvelle variante"
-      description="Ce devis sera dupliqué. Donnez un nom à cette variante, par exemple « Version B inox » ou « Option sans pose »."
+      description="Ce devis sera dupliqué. Donne un nom à cette variante, par exemple « Version B inox » ou « Option sans pose »."
       onConfirm={() => void q.handleCreateVariant()}
       confirmLabel="Créer"
       confirmLoading={q.variantCreating}
@@ -480,7 +480,7 @@ export function CheckSheet({ warnings, open, onClose, onSendAnyway }: { warnings
       open={open}
       onOpenChange={next => { if (!next) onClose() }}
       title={onSendAnyway ? 'Avant d\'envoyer' : 'Points à vérifier'}
-      description="Ces points demandent votre attention."
+      description="Ces points demandent ton attention."
       cancelLabel="Corriger"
       onConfirm={onSendAnyway}
       confirmLabel="Envoyer quand même"

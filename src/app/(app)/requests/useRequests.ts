@@ -80,7 +80,7 @@ export function useRequestActions(request: QuoteRequest, patch: RequestsState['p
     try {
       // Télécharger la pièce jointe via la route authentifiée et limitée à l'organisation.
       const fileRes = await fetch(`/api/requests/${encodeURIComponent(request.id)}/attachment`, { credentials: 'same-origin' })
-      if (!fileRes.ok) throw new Error('Impossible de télécharger le fichier joint.')
+      if (!fileRes.ok) throw new Error('La pièce jointe n’a pas été téléchargée. Réessaie.')
       const blob = await fileRes.blob()
       const fileName = request.attachments?.[0]?.filename ?? 'document'
       const file = new File([blob], fileName, { type: blob.type })
@@ -90,13 +90,13 @@ export function useRequestActions(request: QuoteRequest, patch: RequestsState['p
       formData.append('file', file)
       const aiRes = await fetch('/api/ai/analyze-quote', { method: 'POST', body: formData })
       const data = await aiRes.json()
-      if (!aiRes.ok) throw new Error(data.error ?? 'Erreur lors de l\'analyse IA.')
+      if (!aiRes.ok) throw new Error(data.error ?? 'La demande n’a pas été lue. Réessaie ou fais le devis à la main.')
       const result = (data as { quotes: AIQuoteResult[] }).quotes?.[0]
-      if (!result) throw new Error('Réponse IA invalide.')
+      if (!result) throw new Error('La demande n’a pas été lue. Réessaie ou fais le devis à la main.')
 
       // Créer le devis avec les sections et lignes générées
       const quoteRes = await createQuote({ clientId: null, title: result.title || 'Nouveau devis' })
-      if (quoteRes.error || !quoteRes.quoteId) throw new Error(quoteRes.error ?? 'Impossible de créer le devis.')
+      if (quoteRes.error || !quoteRes.quoteId) throw new Error(quoteRes.error ?? 'Le devis n’a pas été créé. Réessaie.')
       const qId = quoteRes.quoteId
 
       for (let si = 0; si < result.sections.length; si++) {
@@ -122,7 +122,7 @@ export function useRequestActions(request: QuoteRequest, patch: RequestsState['p
       const params = new URLSearchParams({ id: qId, returnTo: pathname })
       router.push(`/finances/quote-editor?${params}`)
     } catch (err: unknown) {
-      setAiError(err instanceof Error ? err.message : 'Erreur inconnue.')
+      setAiError(err instanceof Error ? err.message : 'Le devis n’a pas été préparé. Réessaie.')
     } finally {
       setIsAnalyzingAI(false)
     }

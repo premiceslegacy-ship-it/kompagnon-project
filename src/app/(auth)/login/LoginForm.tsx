@@ -11,12 +11,12 @@ import { useSearchParams } from 'next/navigation'
 export default function LoginForm() {
   const searchParams = useSearchParams()
   const next = searchParams.get('next')
-  const { state, pending, submit } = useAuthSubmit(login, 'Connexion impossible pour le moment. Veuillez réessayer.')
+  const { state, pending, submit } = useAuthSubmit(login, 'La connexion n’a pas abouti. Réessaie.')
   return (
     <form method="post" onSubmit={submit} className={styles.form}>
       <input type="hidden" name="next" value={next ?? ''} />
       <AuthFields>
-        <Field type="text" inputType="email" label="Email" name="email" required autoComplete="email" placeholder="vous@entreprise.fr" />
+        <Field type="text" inputType="email" label="Email" name="email" required autoComplete="email" placeholder="toi@entreprise.fr" />
         <PasswordField label="Mot de passe" name="password" required autoComplete="current-password" placeholder="••••••••" />
       </AuthFields>
       <AuthError>{state.error}</AuthError>
@@ -25,7 +25,7 @@ export default function LoginForm() {
           Mot de passe oublié ?
         </AuthLink>
       </AuthAside>
-      <AuthSubmit pending={pending} pendingLabel="Connexion…">
+      <AuthSubmit pending={pending} pendingLabel="Connexion en cours">
         Se connecter
       </AuthSubmit>
     </form>

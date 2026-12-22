@@ -156,7 +156,7 @@ export function usePlanning({initialPlannings, chantiers, equipes, individualMem
       : (equipes.find(e => e.id === newSlotEquipeId)?.name ?? '')
     const chantierTitle = chantiers.find(c => c.id === newSlotChantierId)?.title ?? ''
     const label = newSlotLabel.trim() || assigneeName || (isFreeEvent ? newSlotTitle.trim() : chantierTitle)
-    if (!label) { setNewSlotError('Choisissez un membre, une équipe, ou saisissez un libellé.'); return }
+    if (!label) { setNewSlotError('Choisis un membre, une équipe, ou saisis un libellé.'); return }
 
     setNewSlotLoading(true)
     setNewSlotError(null)
@@ -247,7 +247,7 @@ export function usePlanning({initialPlannings, chantiers, equipes, individualMem
     const weekDateStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`
     const result = await planWeekWithAI(aiPrompt, weekDateStr)
     if (result.error || (!result.slots.length && !result.deletions.length && !result.unknownPeople.length)) {
-      setAiError(result.error ?? 'Aucune action détectée. Reformulez votre demande.')
+      setAiError(result.error ?? 'Aucune action détectée. Reformule ta demande.')
       setAiStatus('error')
       return
     }

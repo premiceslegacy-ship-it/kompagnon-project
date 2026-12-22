@@ -104,18 +104,18 @@ export async function annotateRepriseAmbiguities(
       const name = normalized(record.data.company_name || [record.data.first_name, record.data.last_name].filter(Boolean).join(' '))
       const exists = existingClients.some((client) => (email && normalized(client.email) === email) || (name && normalized(client.company_name?.trim() || [client.first_name, client.last_name].filter(Boolean).join(' ')) === name))
       const inBatch = clientIdentities.filter((identity) => (email && identity.email === email) || (name && identity.name === name)).length > 1
-      attach('_duplicate_client', 'Cette fiche correspond à un client déjà présent ou à une autre ligne du fichier. Vérifiez la source, corrigez les coordonnées ou excluez le doublon.', exists || inBatch)
+      attach('_duplicate_client', 'Cette fiche correspond à un client déjà présent ou à une autre ligne du fichier. Vérifie la source, corrige les coordonnées ou exclus le doublon.', exists || inBatch)
     } else if (record.kind === 'quote') {
       const number = normalized(record.data.number)
       const duplicateNumber = Boolean(number) && quoteNumbers.filter((candidate) => candidate === number).length > 1
-      attach('_duplicate_quote', 'Ce numéro de devis existe déjà ou apparaît plusieurs fois. Vérifiez le numéro d’origine ou excluez le devis.', duplicateNumber)
+      attach('_duplicate_quote', 'Ce numéro de devis existe déjà ou apparaît plusieurs fois. Vérifie le numéro d’origine ou exclus le devis.', duplicateNumber)
       const email = normalized(record.data.client.email)
       const name = normalized(record.data.client.name)
       const matches = existingClients.filter((client) => (email && normalized(client.email) === email) || (name && normalized(client.company_name?.trim() || [client.first_name, client.last_name].filter(Boolean).join(' ')) === name))
-      attach('_ambiguous_quote_client', 'Plusieurs clients correspondent à ce nom ou à cet e-mail. Corrigez la valeur depuis la source ou excluez le devis.', matches.length > 1)
+      attach('_ambiguous_quote_client', 'Plusieurs clients correspondent à ce nom ou à cet e-mail. Corrige la valeur depuis la source ou exclus le devis.', matches.length > 1)
     }
     if (record.confidence < 0.75) {
-      attach('_confidence', 'La lecture est incertaine. Comparez les valeurs à la page indiquée, corrigez-les si besoin, puis confirmez la vérification.', false, true)
+      attach('_confidence', 'La lecture est incertaine. Compare les valeurs à la page indiquée, corrige-les si besoin, puis confirme la vérification.', false, true)
     }
     return { ...record, questions }
   })

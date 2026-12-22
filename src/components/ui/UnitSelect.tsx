@@ -111,7 +111,7 @@ export function UnitSelect({
           ))}
         </optgroup>
       ))}
-      <option value={OTHER_VALUE}>Autre…</option>
+      <option value={OTHER_VALUE}>Autre</option>
     </select>
   )
 }

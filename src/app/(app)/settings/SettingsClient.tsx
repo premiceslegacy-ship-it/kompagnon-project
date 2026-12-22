@@ -6,6 +6,7 @@ import { useCallback, useEffect, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Building2, ChevronLeft, FileText, KeyRound, Link2, Lock, Mail, MessageSquare, Receipt, Shield, ShieldCheck, Star, User, Users, Wallet } from 'lucide-react'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
+import { IconTile, type IconTileTone } from '@/components/ui/IconTile'
 import { createClient } from '@/lib/supabase/client'
 import AbonnementView from './AbonnementView'
 import DevisView from './DevisView'
@@ -43,6 +44,11 @@ function DetailView({ tab, q }: { tab: SettingsTab; q: SettingsState }) {
 const ICONS: Record<SettingsEntry['icon'], typeof User> = {
   user: User, lock: Lock, building: Building2, insurance: ShieldCheck, wallet: Wallet, document: FileText, mail: Mail, message: MessageSquare, link: Link2,
   users: Users, key: KeyRound, star: Star, invoice: Receipt, shield: Shield,
+}
+
+const TONES: Record<SettingsEntry['icon'], IconTileTone> = {
+  user: 'gray', lock: 'gray', building: 'blue', insurance: 'teal', wallet: 'green', document: 'orange', mail: 'blue', message: 'green', link: 'purple',
+  users: 'blue', key: 'gray', star: 'orange', invoice: 'purple', shield: 'red',
 }
 
 export default function SettingsClient(props: SettingsProps) {
@@ -123,7 +129,7 @@ export default function SettingsClient(props: SettingsProps) {
                 <ListGroup key={g.title} title={g.title}>
                   {g.entries.map(e => {
                     const Icon = ICONS[e.icon]
-                    return <ListRow key={e.tab} leading={<span className={local.tile}><Icon size={18} aria-hidden="true" /></span>} title={e.title} description={e.description} onClick={() => open(e.tab)} />
+                    return <ListRow key={e.tab} leading={<IconTile icon={Icon} tone={TONES[e.icon]} />} title={e.title} description={e.description} onClick={() => open(e.tab)} />
                   })}
                 </ListGroup>
               ))}
@@ -132,7 +138,7 @@ export default function SettingsClient(props: SettingsProps) {
                   <ListRow href="/cle-en-main/reprise" title="Reprendre mes fichiers" description="Clients, anciens devis, tarifs" />
                 </ListGroup>
               )}
-              <ListGroup description="Certains réglages dépendent de votre rôle.">
+              <ListGroup description="Certains réglages dépendent de ton rôle.">
                 <li className={styles.destructiveRow}><button type="button" onClick={() => void signOut()}>Se déconnecter</button></li>
               </ListGroup>
             </div>

@@ -30,7 +30,7 @@ import { createOrganizationExport } from '@/lib/data/mutations/organization-expo
 const organizationId = '11111111-1111-4111-8111-111111111111'
 const visibleSizeError = 'Export trop volumineux : la limite de 48 Mo est dépassée.'
 const genericExportError = "L'export n'a pas pu etre genere."
-const recoveryError = "Impossible de vérifier l'état des exports. Réessayez plus tard."
+const recoveryError = "Impossible de vérifier l'état des exports. Réessaie plus tard."
 
 function configureAdminClient(staleRecoveryError: { message: string } | null = null, mode: 'busy' | 'stale' | 'normal' = 'normal') {
   const remove = vi.fn(async () => ({ error: null }))

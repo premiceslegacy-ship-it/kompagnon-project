@@ -16,8 +16,8 @@ export default function ForgotPasswordPage() {
   if (state.success) {
     return (
       <AuthLayout
-        title="Vérifiez votre boîte mail"
-        subtitle="Si un compte existe pour cette adresse, vous recevrez un code dans quelques minutes. Vérifiez également vos spams."
+        title="Regarde tes emails"
+        subtitle="Si un compte existe pour cette adresse, un code arrive dans quelques minutes. Pense aux spams."
       >
         <AuthSuccessMark />
         <AuthCenter>
@@ -32,14 +32,14 @@ export default function ForgotPasswordPage() {
       backHref="/login"
       backLabel="Connexion"
       title="Mot de passe oublié"
-      subtitle="Entrez votre adresse email, nous vous envoyons un code pour choisir un nouveau mot de passe."
+      subtitle="Saisis ton email pour recevoir un code et changer de mot de passe."
     >
       <form action={action} className={styles.form}>
         <AuthFields>
-          <Field type="text" inputType="email" label="Email" name="email" required autoFocus autoComplete="email" placeholder="vous@entreprise.fr" />
+          <Field type="text" inputType="email" label="Email" name="email" required autoFocus autoComplete="email" placeholder="toi@entreprise.fr" />
         </AuthFields>
         <AuthError>{state.error}</AuthError>
-        <AuthSubmit pendingLabel="Envoi en cours…">Envoyer le code</AuthSubmit>
+        <AuthSubmit pendingLabel="Envoi en cours">Recevoir mon code</AuthSubmit>
       </form>
     </AuthLayout>
   )

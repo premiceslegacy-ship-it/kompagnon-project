@@ -21,7 +21,7 @@ export async function createClient(
 
   const supabase = await createSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: 'Vous devez être connecté pour effectuer cette action.', success: false }
+  if (!user) return { error: 'Tu dois être connecté pour effectuer cette action.', success: false }
 
   const organizationId = await getCurrentOrganizationId()
   if (!organizationId) return { error: 'Aucune organisation trouvée.', success: false }

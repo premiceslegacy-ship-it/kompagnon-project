@@ -13,7 +13,7 @@ import { useAuthSubmit } from './useAuthSubmit'
 
 export default function SignupForm() {
   const searchParams = useSearchParams()
-  const { state, pending, submit } = useAuthSubmit(signup, 'Inscription impossible pour le moment. Veuillez réessayer.')
+  const { state, pending, submit } = useAuthSubmit(signup, 'Le compte n’a pas été créé. Réessaie.')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,15 +31,15 @@ export default function SignupForm() {
       {state.message && <AuthNotice tone="success">{state.message}</AuthNotice>}
       <AuthFields>
         <Field type="text" label="Nom complet" name="full_name" required autoComplete="name" placeholder="Jean Dupont" value={name} onChange={(event) => setName(event.target.value)} />
-        <Field type="text" inputType="email" label="Email" name="email" required autoComplete="email" placeholder="vous@entreprise.fr" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <Field type="text" inputType="email" label="Email" name="email" required autoComplete="email" placeholder="toi@entreprise.fr" value={email} onChange={(event) => setEmail(event.target.value)} />
         <PasswordField label="Mot de passe" name="password" required autoComplete="new-password" placeholder="8 caractères minimum" value={password} onChange={(event) => setPassword(event.target.value)} />
       </AuthFields>
       <PasswordRule met={passwordRuleMet(password)}>8 caractères minimum</PasswordRule>
       <AuthError>{state.error}</AuthError>
-      <AuthSubmit pending={pending} pendingLabel="Création…" disabled={hydrated && !canSignup({ name, email, password })}>
+      <AuthSubmit pending={pending} pendingLabel="Création en cours" disabled={hydrated && !canSignup({ name, email, password })}>
         Créer mon compte
       </AuthSubmit>
-      <AuthFine>En continuant, vous acceptez les Conditions d&apos;utilisation et la Politique de confidentialité.</AuthFine>
+      <AuthFine>En continuant, tu acceptes les Conditions d&apos;utilisation et la Politique de confidentialité.</AuthFine>
     </form>
   )
 }

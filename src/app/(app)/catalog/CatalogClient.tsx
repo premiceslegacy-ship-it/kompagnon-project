@@ -63,12 +63,12 @@ export default function CatalogClient(props: CatalogProps) {
   const rest = q.tab === 'materials' || q.tab === 'services' ? mats.rest : q.tab === 'labor' ? labs.rest : q.tab === 'prestations' ? pres.rest : sups.rest
 
   const empty = (() => {
-    if (q.search.trim()) return { title: q.tab === 'prestations' ? `Aucun ${ls.bundleTemplate.singular.toLowerCase()} trouvé` : 'Aucun élément trouvé', description: 'Modifiez la recherche.', action: false }
+    if (q.search.trim()) return { title: q.tab === 'prestations' ? `Aucun ${ls.bundleTemplate.singular.toLowerCase()} trouvé` : 'Aucun élément trouvé', description: 'Modifie la recherche.', action: false }
     if (q.tab === 'materials') return { title: ls.material.emptyLabel, description: ls.material.emptyHelp, action: true }
     if (q.tab === 'services') return { title: ls.service.emptyLabel, description: ls.service.emptyHelp, action: true }
     if (q.tab === 'labor') return { title: ls.laborRate.emptyLabel, description: ls.laborRate.emptyHelp, action: true }
     if (q.tab === 'prestations') return { title: ls.bundleTemplate.emptyLabel, description: ls.bundleTemplate.emptyHelp, action: true }
-    return { title: 'Aucun fournisseur pour l’instant', description: 'Ajoutez vos fournisseurs pour les associer à vos produits.', action: true }
+    return { title: 'Aucun fournisseur pour l’instant', description: 'Ajoute tes fournisseurs pour les associer à tes produits.', action: true }
   })()
 
   const importTitle = (tab: CatalogTab) => tab === 'services' ? `Importer ${ls.service.plural.toLowerCase()}`

@@ -53,7 +53,7 @@ export default function ContractsClient(props: ContractsProps) {
             <Menu
               title="Contrats"
               items={[
-                { label: q.isRefreshing ? 'Actualisation…' : 'Actualiser', disabled: q.isRefreshing, onSelect: q.refresh },
+                { label: q.isRefreshing ? 'Actualisation en cours' : 'Actualiser', disabled: q.isRefreshing, onSelect: q.refresh },
                 ...(canCreate ? [{ label: 'Modèles de contrat', onSelect: () => q.setShowTemplate(true) }] : []),
               ]}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
@@ -84,7 +84,7 @@ export default function ContractsClient(props: ContractsProps) {
             canCreate ? (
               <EmptyState
                 title="Aucun contrat"
-                description="Créez un contrat de maintenance ou de sous-traitance à partir d'un modèle."
+                description="Crée un contrat de maintenance ou de sous-traitance à partir d'un modèle."
                 actionLabel="Nouveau contrat"
                 onAction={() => q.setShowCreate(true)}
               />
@@ -92,7 +92,7 @@ export default function ContractsClient(props: ContractsProps) {
               <EmptyState title="Aucun contrat" description="Aucun contrat n'a encore été créé." />
             )
           ) : q.filtered.length === 0 ? (
-            <EmptyState title="Aucun résultat" description="Aucun contrat ne correspond à votre recherche." />
+            <EmptyState title="Aucun résultat" description="Aucun contrat ne correspond à ta recherche." />
           ) : (
             <ListGroup>
               {pageData.items.map(contract => {
@@ -150,7 +150,7 @@ export default function ContractsClient(props: ContractsProps) {
       {q.sendModalContract && (
         <AttachmentPickerModal
           title="Envoyer le contrat"
-          description="Sélectionnez les devis et factures du même client à joindre en pièces jointes."
+          description="Sélectionne les devis et factures du même client à joindre en pièces jointes."
           recipientEmail={q.sendModalContract.counterparty_email ?? null}
           groups={q.sendModalGroups}
           loading={q.sendModalLoading}

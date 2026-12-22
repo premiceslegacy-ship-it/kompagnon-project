@@ -146,7 +146,7 @@ Format attendu :
       result = JSON.parse(extractJson(raw))
     } catch {
       console.error('[ai/suggest-jalons] JSON parse error', { responseLength: raw.length })
-      return NextResponse.json({ error: 'Réponse IA invalide, veuillez réessayer' }, { status: 500 })
+      return NextResponse.json({ error: 'Réponse IA invalide, réessaie' }, { status: 500 })
     }
 
     if (!Array.isArray(result)) {
@@ -165,7 +165,7 @@ Format attendu :
       return NextResponse.json({ error: err.message }, { status: 429 })
     }
     if (err instanceof AIProviderCreditError && err.aiBillingMode === 'client_owned') {
-      return NextResponse.json({ error: 'Vérifiez votre solde et votre connexion dans « Mon budget IA ».' }, { status: 402 })
+      return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/suggest-jalons]', err)
     return NextResponse.json({ error: 'Erreur lors de la génération des jalons' }, { status: 500 })

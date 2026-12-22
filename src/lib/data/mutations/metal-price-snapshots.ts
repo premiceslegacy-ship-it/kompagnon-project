@@ -101,12 +101,12 @@ export async function saveMetalPriceSnapshots(
     const item = itemMap.get(input.quote_item_id)
     if (!grid || !item) return { error: 'Grille ou ligne de devis introuvable.' }
     if (grid.source_type !== 'manual') {
-      return { error: 'Les cours automatiques sont désactivés. Renseignez un prix manuel pour cette grille.' }
+      return { error: 'Les cours automatiques sont désactivés. Renseigne un prix manuel pour cette grille.' }
     }
     const manualPrice = Number(grid.manual_price_eur_kg)
     const validatedPrice = Number(item.unit_price)
     if (!Number.isFinite(manualPrice) || manualPrice <= 0 || !Number.isFinite(validatedPrice) || validatedPrice < 0) {
-      return { error: 'Prix matière invalide. Vérifiez la grille et la ligne de devis.' }
+      return { error: 'Prix matière invalide. Vérifie la grille et la ligne de devis.' }
     }
     rows.push({
       quote_item_id: input.quote_item_id,

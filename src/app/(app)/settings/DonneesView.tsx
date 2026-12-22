@@ -34,7 +34,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
   return (
     <div className={local.detail}>
       <div className={local.sections}>
-        <ListGroup title="Pages publiques" description="Nos engagements sur la gestion et la protection de vos données métier et personnelles.">
+        <ListGroup title="Pages publiques" description="Nos engagements sur la gestion et la protection de tes données métier et personnelles.">
           <ListRow title="Politique de confidentialité" href={LEGAL_PATHS.privacy} target="_blank" rel="noopener noreferrer" />
           <ListRow title="Conditions d’utilisation" href={LEGAL_PATHS.terms} target="_blank" rel="noopener noreferrer" />
           <ListRow title="Mentions légales" href={LEGAL_PATHS.legal} target="_blank" rel="noopener noreferrer" />
@@ -51,7 +51,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
         </ListGroup>
 
         <div>
-          <ListGroup title="Mémoire des assistants" description={`Ce que ${AI_NAME} a retenu au fil des conversations et des devis (préférences client, prix corrigés, habitudes). Vous pouvez en supprimer un élément à tout moment.`}>
+          <ListGroup title="Mémoire des assistants" description={`Ce que ${AI_NAME} a retenu au fil des conversations et des devis (préférences client, prix corrigés, habitudes). Tu peux en supprimer un élément à tout moment.`}>
             {q.memories.length === 0 && <ListRow title="Aucun élément mémorisé pour le moment" />}
             {q.memoriesPageItems.map(memory => (
               <ListRow
@@ -73,16 +73,16 @@ export default function DonneesView({ q }: { q: SettingsState }) {
         </div>
 
         <div>
-          <ListGroup title="Sauvegarde" description="Archive ZIP de tout votre espace (fichiers clients, devis, factures, photos). Le lien est actif pendant 7 jours ; vous pouvez la régénérer à tout moment. Réservé au propriétaire.">
+          <ListGroup title="Sauvegarde" description="Archive ZIP de tout ton espace (fichiers clients, devis, factures, photos). Le lien est actif pendant 7 jours ; tu peux la régénérer à tout moment. Réservé au propriétaire.">
             {q.isOwner
-              ? <ListRow title={q.hasProcessingExport ? 'Sauvegarde en cours…' : q.exportSaveStatus === 'saving' ? 'Génération en cours…' : 'Générer une sauvegarde'} className={styles.accentRow} disabled={backupBusy} onClick={q.handleCreateOrganizationExport} />
+              ? <ListRow title={q.hasProcessingExport ? 'Sauvegarde en cours' : q.exportSaveStatus === 'saving' ? 'Préparation en cours' : 'Générer une sauvegarde'} className={styles.accentRow} disabled={backupBusy} onClick={q.handleCreateOrganizationExport} />
               : <ListRow title="Générer une sauvegarde" description="Seul l’administrateur principal peut générer et récupérer ces sauvegardes." />}
           </ListGroup>
           {q.exportFeedback && <p className={q.exportSaveStatus === 'error' ? screen.error : screen.ok} role={q.exportSaveStatus === 'error' ? 'alert' : 'status'}>{q.exportFeedback}</p>}
         </div>
 
         <ListGroup title="Dernières sauvegardes">
-          {exports.length === 0 && <ListRow title="Aucune sauvegarde pour l’instant" description="Générez-en une ci-dessus." />}
+          {exports.length === 0 && <ListRow title="Aucune sauvegarde pour l’instant" description="Génère-en une ci-dessus." />}
           {exports.map(item => {
             const status = backupStatus(item.status)
             const details = [
@@ -105,15 +105,15 @@ export default function DonneesView({ q }: { q: SettingsState }) {
           })}
         </ListGroup>
 
-        <ListGroup description="Vos devis et factures sont conservés 10 ans (obligations comptables et fiscales), même après la fermeture du compte. Toutes vos autres données sont supprimées 30 jours après la demande.">
+        <ListGroup description="Tes devis et factures sont conservés 10 ans (obligations comptables et fiscales), même après la fermeture du compte. Toutes tes autres données sont supprimées 30 jours après la demande.">
           {org?.deletion_requested_at ? (
             <>
               <ListRow
                 title="Suppression programmée"
-                description={`Votre compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}. Vous pouvez annuler avant cette date.`}
+                description={`Ton compte sera définitivement supprimé le ${org.deletion_scheduled_at ? new Date(org.deletion_scheduled_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}. Tu peux annuler avant cette date.`}
               />
               <ListRow
-                title={q.cancelDeletionStatus === 'pending' ? 'Annulation…' : 'Annuler la suppression'}
+                title={q.cancelDeletionStatus === 'pending' ? 'Annulation en cours' : 'Annuler la suppression'}
                 className={styles.accentRow}
                 disabled={q.cancelDeletionStatus === 'pending'}
                 onClick={async () => {

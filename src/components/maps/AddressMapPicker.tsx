@@ -9,7 +9,7 @@ import styles from './Maps.module.css'
 
 const LeafletMap = dynamic(() => import('./LeafletMap'), {
   ssr: false,
-  loading: () => <div className={styles.placeholder} role="status">Chargement de la carte…</div>,
+  loading: () => <div className={styles.placeholder} role="status">Chargement de la carte</div>,
 })
 
 export type AddressMapPickerValue = {
@@ -106,20 +106,20 @@ export function AddressMapPicker({ value, onChange, helpText, className }: Addre
         )}
       </div>
       <p className={styles.note}>
-        {helpText ?? 'Touchez la carte ou glissez le repère pour ajuster précisément le point de départ.'}
+        {helpText ?? 'Touche la carte ou glisse le repère pour ajuster précisément le point de départ.'}
       </p>
       <div className={`${styles.frame} ${styles.mapBox}`}>
         {hasPoint ? (
           <LeafletMap latitude={value.latitude!} longitude={value.longitude!} onPick={handlePick} />
         ) : (
           <div className={styles.placeholder}>
-            Recherchez une adresse ci-dessus ou touchez la carte pour positionner le point de départ.
+            Recherche une adresse ci-dessus ou touche la carte pour positionner le point de départ.
           </div>
         )}
       </div>
       {hasPoint && (
         <p className={styles.coords}>
-          {isReversing ? 'Recherche de l’adresse…' : `${value.latitude!.toFixed(6)}, ${value.longitude!.toFixed(6)}`}
+          {isReversing ? 'Recherche de l’adresse' : `${value.latitude!.toFixed(6)}, ${value.longitude!.toFixed(6)}`}
         </p>
       )}
     </div>

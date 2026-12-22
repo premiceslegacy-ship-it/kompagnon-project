@@ -14,7 +14,7 @@ export type CatalogTab = 'materials' | 'services' | 'labor' | 'prestations' | 's
 export const PAGE_SIZE = 10
 
 export const fmtMoney = (n: number | null | undefined, decimals = 2) =>
-  n == null ? '–' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)
+  n == null ? '-' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
@@ -178,9 +178,9 @@ export function withDimensionMode(form: MaterialForm, mode: DimensionPricingMode
 /** Message d'erreur si les dimensions de référence sont incomplètes pour le mode choisi. */
 export function dimensionError(form: MaterialForm): string | null {
   if (form.dimMode === 'none') return null
-  if (!form.baseLength || parseFloat(form.baseLength) <= 0) return 'Renseignez la longueur de référence pour activer la tarification dimensionnelle.'
-  if ((form.dimMode === 'area' || form.dimMode === 'volume') && (!form.baseWidth || parseFloat(form.baseWidth) <= 0)) return 'Renseignez la largeur de référence pour le mode Surface.'
-  if (form.dimMode === 'volume' && (!form.baseHeight || parseFloat(form.baseHeight) <= 0)) return 'Renseignez la hauteur de référence pour le mode Volume.'
+  if (!form.baseLength || parseFloat(form.baseLength) <= 0) return 'Renseigne la longueur de référence pour activer la tarification dimensionnelle.'
+  if ((form.dimMode === 'area' || form.dimMode === 'volume') && (!form.baseWidth || parseFloat(form.baseWidth) <= 0)) return 'Renseigne la largeur de référence pour le mode Surface.'
+  if (form.dimMode === 'volume' && (!form.baseHeight || parseFloat(form.baseHeight) <= 0)) return 'Renseigne la hauteur de référence pour le mode Volume.'
   return null
 }
 
@@ -445,7 +445,7 @@ export function mapImportRows(fields: ImportField[], rows: string[][], mapping: 
 
 export function getMaterialImportConfig(ctx: ResolvedCatalogContext): ImportConfig {
   const p = ctx.businessProfile
-  const unitLabel = p === 'industry' ? 'Unité (kg, m, m2, pièce…)' : p === 'cleaning' ? 'Unité (L, kg, u, flacon…)' : 'Unité (m2, ml, m3, u…)'
+  const unitLabel = p === 'industry' ? 'Unité (kg, m, m2, pièce)' : p === 'cleaning' ? 'Unité (L, kg, u, flacon)' : 'Unité (m2, ml, m3, u)'
   const catLabel = p === 'industry' ? 'Catégorie (ex : Métaux, Consommables)' : p === 'cleaning' ? 'Catégorie (ex : Produits, Matériel)' : 'Catégorie (ex : Gros œuvre, Finitions)'
   const supLabel = p === 'industry' ? 'Fournisseur / sous-traitant' : 'Fournisseur'
   const dimMode = p === 'cleaning' ? 'none' : 'area'
@@ -481,7 +481,7 @@ export function getMaterialImportConfig(ctx: ResolvedCatalogContext): ImportConf
 
 export function getLaborImportConfig(ctx: ResolvedCatalogContext): ImportConfig {
   const p = ctx.businessProfile
-  const unitLabel = p === 'industry' ? 'Unité (h, j, op…)' : 'Unité (h, j, sem…)'
+  const unitLabel = p === 'industry' ? 'Unité (h, j, op)' : 'Unité (h, j, sem)'
   const catLabel = p === 'industry' ? 'Catégorie (ex : Usinage, Soudure)' : p === 'cleaning' ? 'Catégorie (ex : Nettoyage, Vitres)' : 'Catégorie (ex : Maçonnerie, Plomberie)'
   const [exName, exRef, exUnit, exCat, exCost, exType] =
     p === 'industry'

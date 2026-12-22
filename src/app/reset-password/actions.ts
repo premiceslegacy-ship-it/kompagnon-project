@@ -33,15 +33,15 @@ export async function resetPassword(
     console.error('[resetPassword]', error.status, error.message)
 
     if (error.message.toLowerCase().includes('different from the old password')) {
-      return { error: 'Ce mot de passe est identique à l\'ancien. Choisissez-en un différent.' }
+      return { error: 'Ce mot de passe est identique à l\'ancien. Choisis-en un autre.' }
     }
     if (error.status === 504 || error.status === 500 || error.message.toLowerCase().includes('deadline') || error.message.toLowerCase().includes('context canceled')) {
-      return { error: 'Le service est momentanément indisponible. Réessayez dans quelques instants.' }
+      return { error: 'Le service ne répond pas pour le moment. Réessaie dans quelques instants.' }
     }
     if (error.status === 401 || error.status === 403) {
-      return { error: 'Le lien a expiré. Demandez un nouveau lien de réinitialisation.' }
+      return { error: 'Le lien a expiré. Demande un nouveau lien.' }
     }
-    return { error: 'Impossible de mettre à jour le mot de passe. Réessayez ou redemandez un lien.' }
+    return { error: 'Le mot de passe n’a pas changé. Réessaie ou redemande un lien.' }
   }
 
   // Un mot de passe volé ne doit pas survivre à sa rotation : on coupe les

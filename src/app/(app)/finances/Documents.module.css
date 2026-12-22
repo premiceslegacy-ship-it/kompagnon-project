@@ -235,6 +235,7 @@
   overflow: hidden;
   border-radius: var(--at-rayon-groupe-liste);
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .field {

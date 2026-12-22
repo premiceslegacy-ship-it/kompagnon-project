@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
 
   const transcriptionForm = new FormData()
-  transcriptionForm.append('file', audio, 'recording.webm')
+  transcriptionForm.append('file', audio, audio.type.includes('mp4') ? 'recording.m4a' : 'recording.webm')
   transcriptionForm.append('model', TRANSCRIPTION_MODEL)
   transcriptionForm.append('language', 'fr')
 
