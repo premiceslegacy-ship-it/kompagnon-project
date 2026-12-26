@@ -25,7 +25,7 @@
 
 .totalLabel {
   color: var(--at-encre-2);
-  font: 500 13px/16px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
   overflow-wrap: anywhere;
 }
 
@@ -35,6 +35,13 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .totalValue { animation: totalChanged 220ms var(--at-courbe-ressort-vif); }
+}
+@keyframes totalChanged {
+  from { opacity: .6; transform: translateY(3px); }
 }
 
 .action {

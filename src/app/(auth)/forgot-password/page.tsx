@@ -32,7 +32,6 @@ export default function ForgotPasswordPage() {
       backHref="/login"
       backLabel="Connexion"
       title="Mot de passe oublié"
-      subtitle="Saisis ton email pour recevoir un code et changer de mot de passe."
     >
       <form action={action} className={styles.form}>
         <AuthFields>

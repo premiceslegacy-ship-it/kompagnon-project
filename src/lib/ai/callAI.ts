@@ -350,18 +350,31 @@ function withTimeout(timeoutMs: number | undefined) {
   }
 }
 
-export async function callAI<T>(params: CallAIParams): Promise<CallAIResult<T>> {
+async function callAIInternal<T>(params: CallAIParams, onboardingPreview = false): Promise<CallAIResult<T>> {
   const [quotaCheck, rateLimit] = await Promise.all([
-    checkQuota({
-      supabase: createAdminClient(),
-      organizationId: params.organizationId,
-      technicalFeature: params.feature,
-      quantity: params.quotaQuantity ?? 1,
-      reserve: true,
-      provider: params.provider,
-      model: params.model,
-      inputKind: params.inputKind,
-    }),
+    onboardingPreview
+      ? Promise.resolve<QuotaCheckResult>({
+          allowed: true,
+          aiBillingMode: 'orsayn_shared',
+          quotaFeature: null,
+          quotaUnit: null,
+          quotaMonthly: null,
+          usedQuantity: 0,
+          requestedQuantity: 1,
+          remaining: null,
+          overflowMode: 'charge',
+          overQuota: false,
+        })
+      : checkQuota({
+          supabase: createAdminClient(),
+          organizationId: params.organizationId,
+          technicalFeature: params.feature,
+          quantity: params.quotaQuantity ?? 1,
+          reserve: true,
+          provider: params.provider,
+          model: params.model,
+          inputKind: params.inputKind,
+        }),
     checkAIRateLimit({
       organizationId: params.organizationId,
       feature: params.feature,
@@ -381,7 +394,7 @@ export async function callAI<T>(params: CallAIParams): Promise<CallAIResult<T>> 
   }
 
   try {
-    if (quotaCheck.aiBillingMode !== 'client_owned') {
+    if (!onboardingPreview && quotaCheck.aiBillingMode !== 'client_owned') {
       await ensureFeatureEnabled(params.organizationId, params.feature)
     }
   } catch (error) {
@@ -544,7 +557,9 @@ export async function callAI<T>(params: CallAIParams): Promise<CallAIResult<T>> 
     }
   } catch (error) {
     const latencyMs = Date.now() - startedAt
-    const errorMessage = error instanceof Error ? error.message : 'Erreur IA inconnue'
+    const errorMessage = onboardingPreview
+      ? 'Onboarding quote preview provider error'
+      : error instanceof Error ? error.message : 'Erreur IA inconnue'
 
     const logId = await settleUsageLog({
       reservationId: quotaCheck.reservationId ?? null,
@@ -587,7 +602,16 @@ export async function callAI<T>(params: CallAIParams): Promise<CallAIResult<T>> 
         error: errorMessage,
       },
     })
-
     throw error
   }
+}
+
+export async function callAI<T>(params: CallAIParams): Promise<CallAIResult<T>> {
+  return callAIInternal<T>(params)
+}
+
+export async function callAIForOnboardingPreview<T>(
+  params: Omit<CallAIParams, 'feature'> & { feature: 'quote_analysis' | 'voice_transcription' },
+): Promise<CallAIResult<T>> {
+  return callAIInternal<T>(params, true)
 }

@@ -143,7 +143,6 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
 
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>{q.title || (client ? clientDisplayName(client) : 'Facture')}</p>
             <h1 className={screen.title}>{heading}</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -249,9 +248,9 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
 
           {!q.amountsLocked && (
           <ListGroup>
-            <ListRow title="Ajouter une section" description="Un lot, avec son sous-total" className={styles.accentRow} onClick={q.addSection} />
+            <ListRow title="Ajouter une section" className={styles.accentRow} onClick={q.addSection} />
             {groups.length === 0 && (
-              <ListRow title="Ajouter une ligne" description="Libre, catalogue, transport, équipement" className={styles.accentRow} onClick={() => setAddSheet({ afterId: null })} />
+              <ListRow title="Ajouter une ligne" className={styles.accentRow} onClick={() => setAddSheet({ afterId: null })} />
             )}
           </ListGroup>
           )}
@@ -265,7 +264,7 @@ export default function InvoiceEditorClient(props: InvoiceEditorProps) {
             ) : Object.entries(q.vatByRate).map(([rate, amount]) => (
               <ListRow key={rate} title={`TVA ${String(rate).replace('.', ',')}${NB}%`} trailing={<span className={styles.amount}>{fmt(amount)}</span>} />
             ))}
-            <ListRow title="Total TTC" trailing={<span className={styles.recapTotal}>{fmt(q.totalTtc)}</span>} />
+            <ListRow title="Total TTC" trailing={<span key={q.totalTtc} className={styles.recapTotal}>{fmt(q.totalTtc)}</span>} />
             {aidActive && (
               <>
                 <ListRow title={q.aidLabel || 'Aide'} trailing={<span className={styles.amount}>−{fmt(q.aidAmount ?? 0)}</span>} />

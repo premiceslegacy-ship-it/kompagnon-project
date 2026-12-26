@@ -59,7 +59,7 @@ export default function EntrepriseView({ q }: { q: SettingsState }) {
             onChange={e => { patch({ tva: formatVatNumberInput(e.target.value) }); q.setOrgFieldError('vat_number') }} />
         </div>
 
-        <ListGroup title="Profil métier" description="Elle adapte le vocabulaire et les modèles, sans limiter le reste de ton activité.">
+        <ListGroup title="Profil métier">
           <ListRow title="Activité de référence" description={q.currentBusinessSelection.activity.label} onClick={() => setActivityMode('primary')} />
           <ListRow title="Activités secondaires" description={summarizeLabels(secondaryLabels, 'Aucune')} onClick={() => setActivityMode('secondary')} />
         </ListGroup>

@@ -73,7 +73,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
                 />
               )
             })}
-            {grids.length === 0 && <ListRow title="Aucune grille" description="Ajoute ton premier métal source." />}
+            {grids.length === 0 && <ListRow title="Aucune grille" />}
             <ListRow title="Ajouter une grille" className={styles.accentRow} onClick={() => openGrid()} />
             <ListRow title="Importer un fichier CSV" className={styles.accentRow} onClick={() => setImportOpen(true)} />
           </ListGroup>
@@ -91,7 +91,7 @@ export default function DevisView({ q }: { q: SettingsState }) {
               onClick={() => setClauseForm(clauseToForm(clause))}
             />
           ))}
-          {clauses.length === 0 && <ListRow title="Aucune clause" description="Crée ta première clause type : délais, tolérances, paiement." />}
+          {clauses.length === 0 && <ListRow title="Aucune clause" />}
           <ListRow title="Nouvelle clause" className={styles.accentRow} onClick={() => setClauseForm(emptyClauseForm(clauses.length))} />
         </ListGroup>
       </div>

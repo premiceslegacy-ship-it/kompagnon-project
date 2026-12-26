@@ -1,36 +1,41 @@
 'use client'
-// Le devis à la demande : l'artisan dit les travaux, le devis s'écrit devant lui.
-// Présentation seule : l'appel IA, la dictée et la création sont fournis par l'écran.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { animate, motion, useReducedMotion } from 'motion/react'
-import { Mic, Pause } from 'lucide-react'
+import { FileUp, Mic, Pause, PenLine, X } from 'lucide-react'
+import Link from 'next/link'
 import type { AIQuoteResult } from '@/app/api/ai/analyze-quote/route'
-import { MagicRing } from '@/components/auth/AtelierReady'
+import { DictationWave } from './DictationWave'
 import { Button } from '@/components/ui/Button'
 import { getMotionTransition, motionSprings } from '@/lib/motion'
 import styles from './QuoteOnDemand.module.css'
 
-const EXAMPLE = 'Repeindre un salon de 25 m², murs et plafond, deux couches, protection des sols comprise.'
+const EXAMPLE = 'Ex. : repeindre un salon de 25 m², murs et plafond.'
 const SHOWN_LINES = 6
+const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 
+type QuoteRequest = { text: string; file?: File }
+
 type Props = {
   companyName: string
-  generate: (text: string, signal: AbortSignal) => Promise<{ quotes: AIQuoteResult[] } | { error: string }>
-  /** Crée le devis et ouvre l'éditeur ; renvoie un message en cas d'échec. */
-  open: (quotes: AIQuoteResult[]) => Promise<string | null>
+  generate: (input: QuoteRequest, signal: AbortSignal) => Promise<{ quotes: AIQuoteResult[] } | { error: string }>
+  open?: (quotes: AIQuoteResult[]) => Promise<string | null>
+  keep?: (quotes: AIQuoteResult[]) => Promise<string | null> | string | null
   transcribe?: (audio: Blob) => Promise<{ text: string } | { error: string }>
-  /** Ouvert d'emblée à l'arrivée ; au quotidien, replié en une entrée. */
   startOpen?: boolean
+  keepLabel?: string
+  hideHeading?: boolean
+  onTitleChange?: (title: string) => void
+  manualHref?: string
+  onManual?: () => void
 }
 
 function visibleLines(quote: AIQuoteResult) {
   return quote.sections.flatMap(section => section.items).filter(item => !item.is_internal)
 }
 
-/** Le total monte jusqu'à sa valeur en moins d'une seconde. */
 function Total({ value, delay }: { value: number; delay: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   const reduce = Boolean(useReducedMotion())
@@ -38,38 +43,52 @@ function Total({ value, delay }: { value: number; delay: number }) {
   useEffect(() => {
     const node = ref.current
     if (!node || reduce) return
+    node.textContent = euros.format(0)
+
     const controls = animate(0, value, {
+      duration: 0.75,
       delay,
-      duration: 0.6,
-      ease: [0.25, 0.1, 0.25, 1],
-      onUpdate: latest => { node.textContent = euros.format(latest) },
+      ease: [0.2, 0.7, 0.1, 1],
+      onUpdate: current => { node.textContent = euros.format(current) },
     })
-    return () => {
-      controls.stop()
-      node.textContent = euros.format(value)
-    }
+    return () => controls.stop()
   }, [value, delay, reduce])
 
   return <span ref={ref}>{euros.format(value)}</span>
 }
 
-export function QuoteOnDemand({ companyName, generate, open, transcribe, startOpen = false }: Props) {
+export function QuoteOnDemand({
+  companyName,
+  generate,
+  open,
+  keep,
+  transcribe,
+  startOpen = false,
+  keepLabel = 'Garder ce devis',
+  hideHeading = false,
+  onTitleChange,
+  manualHref,
+  onManual,
+}: Props) {
   const reduce = Boolean(useReducedMotion())
   const [expanded, setExpanded] = useState(startOpen)
-  // Une fois ouverte, la scène reste montée : replier garde la demande et le devis écrit.
   const [mounted, setMounted] = useState(startOpen)
+  const [requesting, setRequesting] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [text, setText] = useState('')
   const [asked, setAsked] = useState('')
+  const [file, setFile] = useState<File | null>(null)
   const [writing, setWriting] = useState(false)
   const [quotes, setQuotes] = useState<AIQuoteResult[] | null>(null)
   const [opening, setOpening] = useState(false)
-  const [recording, setRecording] = useState(false)
+  const [recording, setRecording] = useState<MediaStream | null>(null)
   const [listening, setListening] = useState(false)
-  // Ce que dit la ligne d'aide : rien de dicté encore, dictée à vérifier, ou demande à corriger.
-  const [step, setStep] = useState<'start' | 'heard' | 'fixing'>('start')
-  const writingRef = useRef<AbortController | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const writingRef = useRef<AbortController | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
+  const microphoneRequest = useRef(0)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const aliveRef = useRef(true)
 
   useEffect(() => {
@@ -81,99 +100,133 @@ export function QuoteOnDemand({ companyName, generate, open, transcribe, startOp
     }
   }, [])
 
+  const quote = quotes?.find(candidate => visibleLines(candidate).length > 0)
+  const lines = quote ? visibleLines(quote) : []
+  const total = lines.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0)
+  const shown = lines.slice(0, SHOWN_LINES)
+  const title = quote ? 'Ton devis est écrit' : writing ? 'Ton devis s’écrit' : 'Dis ce que tu as à chiffrer'
+  const voiceStatus = recording ? 'Enregistrement en cours' : listening ? 'Transcription en cours…' : requesting ? 'Accès au micro…' : ''
+
+  useEffect(() => {
+    onTitleChange?.(title)
+  }, [onTitleChange, title])
+
+  function cancelMicrophoneRequest() {
+    microphoneRequest.current++
+    setRequesting(false)
+  }
+
   async function toggleDictation() {
     if (recording) {
       recorderRef.current?.stop()
-      setRecording(false)
+      setRecording(null)
+      setListening(true)
       return
     }
-    if (!transcribe) return
+    if (requesting) return cancelMicrophoneRequest()
+    if (!transcribe || listening) return
+    const requestId = ++microphoneRequest.current
+    setRequesting(true)
+    let stream: MediaStream | undefined
     setError(null)
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!aliveRef.current || requestId !== microphoneRequest.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4'
       const recorder = new MediaRecorder(stream, { mimeType })
       const chunks: Blob[] = []
       recorder.ondataavailable = event => { if (event.data.size > 0) chunks.push(event.data) }
       recorder.onstop = async () => {
-        stream.getTracks().forEach(track => track.stop())
+        recorder.stream.getTracks().forEach(track => track.stop())
         if (!aliveRef.current) return
+        setRecording(null)
         setListening(true)
         const result = await transcribe(new Blob(chunks, { type: mimeType }))
         if (!aliveRef.current) return
         setListening(false)
         if ('error' in result) setError(result.error)
-        else {
-          setText(previous => [previous.trim(), result.text.trim()].filter(Boolean).join(' '))
-          setStep('heard')
-        }
+        else setText(previous => [previous.trim(), result.text.trim()].filter(Boolean).join(' '))
       }
       recorderRef.current = recorder
       recorder.start()
-      setRecording(true)
+      setRecording(stream)
     } catch {
+      stream?.getTracks().forEach(track => track.stop())
+      if (!aliveRef.current || requestId !== microphoneRequest.current) return
       setError('Ton micro est bloqué. Autorise-le dans ton navigateur ou écris ta demande.')
+    } finally {
+      if (aliveRef.current && requestId === microphoneRequest.current) setRequesting(false)
     }
   }
 
   async function write() {
     const demand = text.trim()
-    setAsked(demand)
+    const activeFile = file
+    if (!activeFile && demand.length < 5) return
+    if (requesting) cancelMicrophoneRequest()
+    setAsked(demand || activeFile?.name || '')
     setWriting(true)
     setError(null)
     const run = new AbortController()
     writingRef.current = run
-    const result = await generate(demand, run.signal)
-    // Arrêtée entre-temps : la réponse ne remplace pas ce que l'artisan corrige.
-    if (!aliveRef.current || run.signal.aborted) return
-    setWriting(false)
-    if ('error' in result) setError(result.error)
-    else if (!result.quotes.some(quote => visibleLines(quote).length > 0)) {
-      setError('Aucune ligne trouvée. Précise les travaux et les quantités.')
-    } else setQuotes(result.quotes)
+    try {
+      const result = await generate(activeFile ? { text: demand, file: activeFile } : { text: demand }, run.signal)
+      if (!aliveRef.current || run.signal.aborted) return
+      setWriting(false)
+      if ('error' in result) setError(result.error)
+      else if (!result.quotes.some(candidate => visibleLines(candidate).length > 0)) {
+        setError('Aucune ligne trouvée. Précise les travaux et les quantités.')
+      } else setQuotes(result.quotes)
+    } catch {
+      if (!aliveRef.current || run.signal.aborted) return
+      setWriting(false)
+      setError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
+    }
   }
 
   function stopWriting() {
     writingRef.current?.abort()
     setWriting(false)
-    setStep('fixing')
   }
 
-  async function openQuote() {
-    // Seul le devis affiché est créé : rien de caché ne part dans Finances.
+  async function finishQuote() {
     const shownQuote = quotes?.find(candidate => visibleLines(candidate).length > 0)
     if (!shownQuote) return
     setOpening(true)
     setError(null)
-    const failure = await open([shownQuote])
-    if (!aliveRef.current || !failure) return
+    const failure = keep ? await keep([shownQuote]) : open ? await open([shownQuote]) : null
+    if (!aliveRef.current) return
+    if (failure) {
+      setError(failure)
+    }
     setOpening(false)
-    setError(failure)
   }
 
-  const quote = quotes?.find(candidate => visibleLines(candidate).length > 0)
-  const lines = quote ? visibleLines(quote) : []
-  const total = lines.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0)
-  const shown = lines.slice(0, SHOWN_LINES)
-  const lineDelay = (index: number) => (reduce ? 0 : 0.15 + index * 0.09)
-  const hint = recording ? 'Je t’écoute. Touche pause pour vérifier.'
-    : listening ? 'J’écris ce que tu as dit.'
-    : step === 'fixing' ? 'Ajoute ta correction à la suite : la dernière précision l’emporte.'
-    : step === 'heard' && text ? `Voilà ce que j’ai compris. Corrige, ou touche le micro pour continuer.`
-    : transcribe ? 'Fais des pauses, reprends-toi : ta dernière précision compte.'
-    : 'Reprends-toi librement : ta dernière précision compte.'
+  function acceptDroppedFile(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setDragging(false)
+    const dropped = event.dataTransfer.files[0]
+    if (!dropped) return
+    setFile(dropped)
+    setError(null)
+  }
+
+  function clearFile() {
+    setFile(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
 
   const entry = !expanded && (
     <div className={styles.entry}>
-      <MagicRing>
-        <button type="button" className={styles.entryButton} onClick={() => { setMounted(true); setExpanded(true) }}>
-          <span className={styles.entryMic} aria-hidden="true"><Mic size={20} /></span>
-          <span className={styles.entryText}>
-            <b>{quote ? 'Reprendre mon devis' : 'Dis ce que tu as à chiffrer'}</b>
-            <small>{quote ? 'Les lignes sont prêtes.' : 'Ton devis s’écrit devant toi.'}</small>
-          </span>
-        </button>
-      </MagicRing>
+      <button type="button" className={styles.entryButton} onClick={() => { setMounted(true); setExpanded(true) }}>
+        <span className={styles.entryMic} aria-hidden="true"><Mic size={20} /></span>
+        <span className={styles.entryText}>
+          <b>{quote ? 'Reprendre mon devis' : 'Dis ce que tu as à chiffrer'}</b>
+        </span>
+      </button>
     </div>
   )
 
@@ -181,127 +234,129 @@ export function QuoteOnDemand({ companyName, generate, open, transcribe, startOp
 
   return (
     <>
-    {entry}
-    <section className={`at-feutre ${styles.stage}`} aria-label="Ton devis à la demande" hidden={!expanded}>
-      <h2 className={styles.title}>{quote ? 'Ton devis est écrit' : writing ? 'Ton devis s’écrit' : 'Dis ce que tu as à chiffrer'}</h2>
-      <p className={styles.lead} aria-live="polite">
-        {quote ? 'Relis les prix avant de l’envoyer.' : writing ? 'Garde cet écran ouvert.' : 'Parle comme au client. Les lignes se posent toutes seules.'}
-      </p>
+      {entry}
+      <section className={styles.stage} aria-label="Ton devis à la demande" hidden={!expanded}>
+        {!hideHeading && <h2 className={styles.title}>{title}</h2>}
 
-      {!writing && !quote && (
-        <>
-          <div className={`at-verre ${styles.field}`}>
-            <textarea
-              className={styles.input}
-              aria-label="Travaux à chiffrer"
-              placeholder={recording ? 'Je t’écoute' : listening ? 'J’écris ce que tu as dit' : EXAMPLE}
-              rows={4}
-              value={text}
-              onChange={event => setText(event.target.value)}
-            />
-            {transcribe && (
-              <button
-                type="button"
-                className={styles.mic}
-                data-recording={recording || undefined}
-                onClick={toggleDictation}
-                disabled={listening}
-                aria-label={recording ? 'Faire une pause et vérifier' : text ? 'Continuer la dictée' : 'Dicter les travaux'}
-              >
-                {recording ? <Pause size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
-              </button>
+        {!writing && !quote && (
+          <>
+            <div className={styles.field} data-dragging={dragging || undefined}
+              onDragOver={event => { event.preventDefault(); setDragging(true) }}
+              onDragLeave={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDragging(false) }}
+              onDrop={acceptDroppedFile}>
+              <div className={styles.modes} data-no-voice={!transcribe || undefined} role="group" aria-label="Choisir comment commencer">
+                {transcribe && (
+                  <button type="button" className={styles.mode} aria-pressed={Boolean(recording)} disabled={listening} onClick={toggleDictation}>
+                    {recording ? <Pause size={21} aria-hidden="true" /> : <Mic size={21} aria-hidden="true" />}
+                    {recording ? 'Arrêter' : requesting ? 'Annuler' : 'Parler'}
+                  </button>
+                )}
+                <button type="button" className={styles.mode} onClick={() => inputRef.current?.focus()}>
+                  <PenLine size={21} aria-hidden="true" /> Écrire
+                </button>
+                <button type="button" className={styles.mode} onClick={() => fileInputRef.current?.click()}>
+                  <FileUp size={21} aria-hidden="true" /> Déposer
+                </button>
+                <input hidden ref={fileInputRef} type="file" accept={ACCEPTED_FILES} aria-label="Choisir un devis, un plan, une demande ou une photo"
+                  onChange={event => { setFile(event.target.files?.[0] ?? null); setError(null) }} />
+              </div>
+              {file && (
+                <button type="button" className={styles.removeFile} onClick={clearFile}>
+                  <FileUp size={19} aria-hidden="true" /><span>{file.name}</span>
+                  <X size={18} aria-hidden="true" /><span className={styles.srOnly}>Retirer le fichier</span>
+                </button>
+              )}
+              {recording && <DictationWave stream={recording} />}
+              {voiceStatus && <p className={styles.status} role="status">{voiceStatus}</p>}
+              <textarea ref={inputRef} className={styles.input}
+                aria-label={file ? 'Précision sur le fichier' : 'Travaux à chiffrer'}
+                placeholder={recording ? '' : file ? 'Une précision ? (facultatif)' : EXAMPLE}
+                rows={file || recording ? 2 : 3} value={text} onChange={event => setText(event.target.value)} />
+              <Button size="lg" onClick={write} disabled={(!file && text.trim().length < 5) || Boolean(recording) || listening}>
+                Écrire mon devis
+              </Button>
+            </div>
+          </>
+        )}
+
+        {(writing || quote) && (
+          <motion.article
+            className={styles.paper}
+            onViewportEnter={entry => { if (entry) (entry.target as HTMLElement).dataset.visible = 'true' }}
+            onViewportLeave={entry => { if (entry) (entry.target as HTMLElement).dataset.visible = 'false' }}
+            initial={reduce ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduce ? getMotionTransition('apparition', true) : motionSprings.doux}
+            aria-busy={writing}
+          >
+            <header className={styles.head}>
+              <span className={styles.company}>{companyName}</span>
+              <span className={styles.kind}>Devis</span>
+            </header>
+            {quote ? (
+              <>
+                <h3 className={styles.subject}>{quote.title}</h3>
+                <ul className={styles.lines}>
+                  {shown.map((item, index) => {
+                    const amount = (Number(item.quantity) || 0) * (Number(item.unit_price) || 0)
+                    return (
+                      <motion.li
+                        key={index}
+                        className={styles.line}
+                        initial={reduce ? false : { opacity: 0, x: -12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: reduce ? 0 : 0.06 + index * 0.14, duration: 0.22 }}
+                      >
+                        <span>
+                          {item.designation || item.description}
+                          <small>{item.quantity} {item.unit}{item.is_estimated ? ' · prix estimé' : ''}</small>
+                        </span>
+                        <b>{amount > 0 ? euros.format(amount) : 'À chiffrer'}</b>
+                      </motion.li>
+                    )
+                  })}
+                </ul>
+                {lines.length > shown.length && <p className={styles.more}>Lignes suivantes dans le devis : {lines.length - shown.length}</p>}
+                <p className={styles.total}>
+                  <span>Total HT</span>
+                  <b><Total value={total} delay={reduce ? 0 : 0.06} /></b>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className={styles.asked}>« {asked} »</p>
+                <div className={styles.pen} aria-hidden="true"><i /><i /><i /><i /></div>
+              </>
             )}
-          </div>
-          <p className={styles.hint} aria-live="polite">{hint}</p>
-          {!recording && !listening && (
-            <button type="button" className={styles.quiet} onClick={() => { setText(text ? '' : EXAMPLE); setStep('start'); setError(null) }}>
-              {text ? 'Tout effacer' : 'Essayer avec cet exemple'}
+          </motion.article>
+        )}
+
+        {error && (
+          <>
+            <p className={styles.error} role="alert">{error}</p>
+            {manualHref && <Link className={styles.manual} href={manualHref}>Continuer avec un devis manuel</Link>}
+            {onManual && <button type="button" className={styles.manual} onClick={onManual}>Continuer avec un devis manuel</button>}
+          </>
+        )}
+
+        {writing && <button type="button" className={styles.quiet} onClick={stopWriting}>Arrêter et corriger</button>}
+
+        {quote && (
+          <>
+              <Button size="lg" onClick={finishQuote} loading={opening} loadingText="Ouverture en cours">
+                {keep ? keepLabel : 'Ouvrir mon devis'}
+              </Button>
+            <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setError(null) }} disabled={opening}>
+              Corriger ma demande
             </button>
-          )}
-          <MagicRing>
-            <Button size="lg" onClick={write} disabled={text.trim().length < 5 || recording || listening}>
-              Écrire mon devis
-            </Button>
-          </MagicRing>
-        </>
-      )}
-
-      {(writing || quote) && (
-        <motion.article
-          className={styles.paper}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? getMotionTransition('apparition', true) : motionSprings.doux}
-          aria-busy={writing}
-        >
-          <header className={styles.head}>
-            <span className={styles.company}>{companyName}</span>
-            <span className={styles.kind}>Devis</span>
-          </header>
-          {quote ? (
-            <>
-              <h3 className={styles.subject}>{quote.title}</h3>
-              <ul className={styles.lines}>
-                {shown.map((item, index) => {
-                  const amount = (Number(item.quantity) || 0) * (Number(item.unit_price) || 0)
-                  return (
-                    <motion.li
-                      key={index}
-                      className={styles.line}
-                      initial={reduce ? false : { opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: lineDelay(index), duration: 0.24 }}
-                    >
-                      <span>
-                        {item.designation || item.description}
-                        <small>{item.quantity} {item.unit}{item.is_estimated ? ' · prix estimé' : ''}</small>
-                      </span>
-                      <b>{amount > 0 ? euros.format(amount) : 'À chiffrer'}</b>
-                    </motion.li>
-                  )
-                })}
-              </ul>
-              {lines.length > shown.length && <p className={styles.more}>Lignes suivantes dans le devis : {lines.length - shown.length}</p>}
-              <p className={styles.total}>
-                <span>Total HT</span>
-                <b><Total value={total} delay={lineDelay(shown.length)} /></b>
-              </p>
-            </>
-          ) : (
-            <>
-              <p className={styles.asked}>« {asked} »</p>
-              <div className={styles.pen} aria-hidden="true"><i /><i /><i /><i /></div>
-            </>
-          )}
-        </motion.article>
-      )}
-
-      {error && <p className={styles.error} role="alert">{error}</p>}
-
-      {writing && (
-        <button type="button" className={styles.quiet} onClick={stopWriting}>
-          Arrêter et corriger
-        </button>
-      )}
-
-      {quote && (
-        <>
-          <MagicRing>
-            <Button size="lg" onClick={openQuote} loading={opening} loadingText="Ouverture en cours">
-              Ouvrir mon devis
-            </Button>
-          </MagicRing>
-          <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setStep('fixing'); setError(null) }} disabled={opening}>
-            Corriger ma demande
+          </>
+        )}
+        {!keep && !writing && !recording && !requesting && !listening && !opening && (
+          <button type="button" className={styles.quiet} onClick={() => setExpanded(false)}>
+            {startOpen ? 'Plus tard' : 'Fermer'}
           </button>
-        </>
-      )}
-      {!writing && !recording && !listening && !opening && (
-        <button type="button" className={styles.quiet} onClick={() => setExpanded(false)}>
-          {startOpen ? 'Plus tard' : 'Fermer'}
-        </button>
-      )}
-    </section>
+        )}
+      </section>
     </>
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 // @atelier-migrated
 
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, HardHat } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -51,7 +51,6 @@ export default function ChantiersClient(props: ChantiersProps) {
       <div className={screen.page}>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>{stats.total}{NB}chantier{stats.total > 1 ? 's' : ''}</p>
             <h1 className={screen.title}>Chantiers</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -60,7 +59,7 @@ export default function ChantiersClient(props: ChantiersProps) {
               items={menuItems}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
             />
-            {canCreate && (
+            {canCreate && initialChantiers.length > 0 && (
               <>
                 <Button size="md" className={styles.createWide} onClick={() => q.setCreateStep('choice')}>Nouveau chantier</Button>
                 <button type="button" className={styles.createRound} onClick={() => q.setCreateStep('choice')} aria-label="Nouveau chantier">
@@ -71,7 +70,7 @@ export default function ChantiersClient(props: ChantiersProps) {
           </div>
         </header>
 
-        <p className={docs.summary}>{summary}</p>
+        {initialChantiers.length > 0 && <p className={docs.summary}>{summary}</p>}
 
         {initialChantiers.length > 0 && (
           <>
@@ -96,14 +95,14 @@ export default function ChantiersClient(props: ChantiersProps) {
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {initialChantiers.length === 0 ? (
             canCreate ? (
-              <EmptyState title="Aucun chantier pour le moment" description="Crée ton premier chantier pour suivre travaux, équipe et marge." actionLabel="Nouveau chantier" onAction={() => q.setCreateStep('choice')} />
+              <EmptyState icon={HardHat} title="Aucun chantier" actionLabel="Nouveau chantier" onAction={() => q.setCreateStep('choice')} />
             ) : (
-              <EmptyState title="Aucun chantier pour le moment" description="Aucun chantier n'a encore été créé." />
+              <EmptyState icon={HardHat} title="Aucun chantier" />
             )
           ) : q.filtered.length === 0 ? (
-            <EmptyState title="Aucun chantier trouvé" description="Modifie la recherche ou le statut." actionLabel="Tous les chantiers" onAction={() => { q.setSearch(''); q.setFilterStatus('tous') }} />
+            <EmptyState title="Aucun chantier trouvé" actionLabel="Tous les chantiers" onAction={() => { q.setSearch(''); q.setFilterStatus('tous') }} />
           ) : (
-            <ListGroup description="Budgets hors taxes.">
+            <ListGroup>
               {pageData.items.map(c => {
                 const pill = statusPill(c.status)
                 const rec = recurrenceLabel(c.recurrence)
@@ -118,7 +117,7 @@ export default function ChantiersClient(props: ChantiersProps) {
                     description={[place, rec, dates].filter(Boolean).join(' - ') || undefined}
                     trailing={
                       <span className={styles.trailStack}>
-                        <span className={styles.amount}>{formatCurrency(c.budget_ht)}</span>
+                        <span className={styles.amount}>{formatCurrency(c.budget_ht)}{NB}HT</span>
                         <StatusPill status={pill.status}>{pill.label}</StatusPill>
                       </span>
                     }

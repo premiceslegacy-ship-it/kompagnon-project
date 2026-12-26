@@ -31,7 +31,7 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
     <>
       <ListGroup
         title={q.taches.length ? `${done} sur ${q.taches.length} terminée${done > 1 ? 's' : ''}` : 'Tâches'}
-        description={q.taches.length === 0 ? canEdit ? 'Ajoute une tâche ci-dessous, puis touche son rond pour suivre son état.' : 'Aucune tâche pour l’instant.' : canEdit ? 'Touche le rond pour changer l’état d’une tâche.' : undefined}
+        description={!q.taches.length && !canEdit ? 'Aucune tâche pour l’instant.' : undefined}
       >
         {q.taches.map(t => {
           const who = (t.assignments ?? []).map(a => a.label).join(', ')
@@ -67,7 +67,6 @@ export default function TravauxSegment({ q }: { q: ChantierDetailState }) {
       {canEdit && (
         <ListGroup
           title="Journal"
-          description={q.notes.length === 0 ? 'Observations du jour, problèmes rencontrés, décisions prises.' : undefined}
         >
           <ListRow title="Ajouter une note" className={fiche.linkRow} onClick={() => setNewNote(true)} />
           {q.notes.map(note => (

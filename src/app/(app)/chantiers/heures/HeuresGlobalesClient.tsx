@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Clock } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -46,7 +46,6 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
         </Link>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>Vue globale par personne et par chantier</p>
             <h1 className={screen.title}>Heures pointées</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -110,13 +109,13 @@ export default function HeuresGlobalesClient(props: HeuresProps) {
             canManage && individualMembers.length > 0 && chantiers.length > 0
               ? <EmptyState
                   title="Aucun pointage sur cette période"
-                  description="Change de période ou de filtre, ou pointe les heures d’un intervenant."
+                  icon={Clock}
                   actionLabel="Pointer pour un membre"
                   onAction={() => setSheet('manual')}
                 />
               : <EmptyState
                   title="Aucun pointage sur cette période"
-                  description="Change de période ou de filtre pour afficher d’autres pointages."
+                  icon={Clock}
                 />
           ) : (
             <>

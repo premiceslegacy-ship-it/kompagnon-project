@@ -1,7 +1,7 @@
 'use client'
 // @atelier-migrated
 
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, ContactRound } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -44,7 +44,6 @@ export default function ClientsClient(props: ClientsProps) {
       <div className={screen.page}>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>Clients et leads</p>
             <h1 className={screen.title}>Clients</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -53,7 +52,7 @@ export default function ClientsClient(props: ClientsProps) {
               items={menuItems}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
             />
-            {canCreate && (
+            {canCreate && initialClients.length > 0 && (
               <>
                 <Button size="md" className={styles.createWide} onClick={() => q.setIsNewClientOpen(true)}>Nouveau client</Button>
                 <button type="button" className={styles.createRound} onClick={() => q.setIsNewClientOpen(true)} aria-label="Nouveau client">
@@ -102,12 +101,12 @@ export default function ClientsClient(props: ClientsProps) {
         <div className={styles.stack} style={{ marginTop: 16 }}>
           {initialClients.length === 0 ? (
             canCreate ? (
-              <EmptyState title="Aucun contact pour le moment" description="Commence par ajouter un client ou un lead." actionLabel="Nouveau client" onAction={() => q.setIsNewClientOpen(true)} />
+              <EmptyState icon={ContactRound} title="Aucun client" actionLabel="Nouveau client" onAction={() => q.setIsNewClientOpen(true)} />
             ) : (
-              <EmptyState title="Aucun contact pour le moment" description="Aucun client ni lead n'a encore été ajouté." />
+              <EmptyState icon={ContactRound} title="Aucun client" />
             )
           ) : q.allFiltered.length === 0 ? (
-            <EmptyState title="Aucun contact trouvé" description="Change la recherche ou le statut." actionLabel="Tous les contacts" onAction={() => { q.setSearchTerm(''); q.setStatusFilter('All') }} />
+            <EmptyState title="Aucun contact trouvé" actionLabel="Tous les contacts" onAction={() => { q.setSearchTerm(''); q.setStatusFilter('All') }} />
           ) : (
             <ListGroup>
               {pageData.items.map(client => {

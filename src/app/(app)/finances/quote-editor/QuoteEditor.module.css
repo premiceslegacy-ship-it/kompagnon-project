@@ -23,7 +23,7 @@
 }
 
 .documentHeader { flex-wrap: wrap; }
-.documentHeader > div:first-child { flex: 1 1 280px; min-width: 0; }
+.documentHeader > div:first-child { flex: 1 1 140px; min-width: 0; }
 .documentNumber { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .documentHeader .headerEnd { margin-left: auto; }
 
@@ -32,23 +32,33 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding-bottom: 4px;
 }
 
 .saveState {
-  min-height: 18px;
+  margin: 0 0 12px;
   color: var(--at-encre-2);
-  font: 500 13px/18px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
 }
 
 .saveState[data-state='error'] {
   color: var(--at-danger-texte);
 }
 
+.saveState:empty { margin: 0; }
+.saveState[data-state='saved'] { color: var(--at-encre); }
+@keyframes settle {
+  from { opacity: .6; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workLine, .recapTotal, .saveState[data-state='saved'] { animation: settle 220ms cubic-bezier(.23, 1, .32, 1); }
+}
+.recapTotal { display: inline-block; }
+
 .guide {
-  border: 1px solid var(--at-trait);
-  border-radius: var(--at-rayon-groupe-liste);
+  border-radius: 20px;
   background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
 }
 
 .guideSteps {
@@ -72,12 +82,12 @@
   width: 100%;
   height: 100%;
   min-height: 56px;
-  padding: 7px 8px;
+  padding: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 16px;
   background: transparent;
   color: var(--at-encre);
-  font: 500 13px/18px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -86,7 +96,7 @@
 
 .guideAction:hover,
 .guideAction[aria-current='step'] {
-  background: var(--at-remplissage);
+  background: color-mix(in srgb, var(--at-accent) 12%, var(--at-carte));
 }
 
 .guideAction:focus-visible {
@@ -103,20 +113,20 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 20px;
 }
 
 .guideHeading > span:first-child {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 17px;
-  height: 17px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--at-remplissage);
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .guideState {
@@ -124,9 +134,15 @@
   width: 100%;
   min-width: 0;
   color: var(--at-encre-2);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 15px;
+  line-height: 20px;
   overflow-wrap: anywhere;
+}
+
+.guideAction[aria-current='step'] .guideHeading > span:first-child { background: var(--at-accent); color: var(--at-sur-accent); }
+@media (max-width: 520px) {
+  .guideAction { padding: 8px 4px; align-items: center; justify-content: center; min-height: 48px; }
+  .guideState, .guideHeading > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 .workSections {
@@ -192,7 +208,7 @@
 .variantLabel small {
   display: block;
   color: var(--at-encre-2);
-  font: 400 13px/18px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
   font-variant-numeric: tabular-nums;
 }
 
@@ -246,7 +262,7 @@
 .hint {
   margin: 8px 16px 0;
   color: var(--at-encre-2);
-  font: 400 13px/18px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
 }
 
 .hint.up,
@@ -272,7 +288,7 @@
 
 .total small {
   color: var(--at-encre-2);
-  font: 500 13px/18px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
 }
 
 .total b {
@@ -540,7 +556,7 @@ li.accentRow * {
 
 .nextDate {
   color: var(--at-encre-2);
-  font: 400 13px/18px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
   text-align: right;
 }
 

@@ -2,7 +2,7 @@
 // @atelier-migrated
 
 import { useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, CalendarDays } from 'lucide-react'
 import { AlertDialog } from '@/components/ui/AlertDialog'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -51,7 +51,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
     { label: 'Heures pointées', onSelect: () => q.router.push('/chantiers/heures') },
   ]
 
-  const empty = (title: string, description: string) => <EmptyState title={title} description={description} />
+  const empty = (title: string) => <EmptyState icon={CalendarDays} title={title} />
 
   const row = (p: GlobalPlanning) => (
     <ListRow
@@ -66,7 +66,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
 
   const dayBody = (ds: string) => {
     const xs = byDayWeek(ds)
-    return xs.length ? <ListGroup>{xs.map(row)}</ListGroup> : empty('Aucun créneau ce jour', 'Planifie les passages de tes équipes.')
+    return xs.length ? <ListGroup>{xs.map(row)}</ListGroup> : empty('Aucun créneau ce jour')
   }
 
   const strip = (
@@ -98,7 +98,6 @@ export default function PlanningGlobalClient(props: PlanningProps) {
       <div className={screen.page}>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>{fmtWeekLabel(q.weekStart)}</p>
             <h1 className={screen.title}>Planning</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -209,7 +208,7 @@ export default function PlanningGlobalClient(props: PlanningProps) {
           )}
 
           {view === 'liste' && (weekSlots.length === 0 ? (
-            empty('Aucun créneau cette semaine', 'Planifie les passages de tes équipes sur tes chantiers.')
+            empty('Aucun créneau cette semaine')
           ) : (
             <div className={styles.stack}>
               {weekDays.filter(d => byDayWeek(getLocalDateStr(d)).length > 0).map(d => (

@@ -1,7 +1,10 @@
 .root {
   width: calc(100% - 32px);
   max-width: 340px;
-  margin: 28px auto 0;
+  margin: 32px auto;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
   color: var(--at-encre);
   text-align: center;
 }
@@ -13,7 +16,7 @@
 }
 
 .description {
-  margin: 6px 0 18px;
+  margin: -8px 0 0;
   color: var(--at-encre-2);
   font: 400 15px / 20px var(--font-inter);
   text-wrap: balance;

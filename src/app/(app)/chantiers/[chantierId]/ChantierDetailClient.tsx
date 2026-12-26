@@ -97,11 +97,10 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                 <ProgressRing value={q.donePct} size={92} stroke={9} label={`Avancement : ${q.donePct}${NB}%`}>{q.donePct}{NB}%</ProgressRing>
                 <div className={fiche.next}>
                   <p className={fiche.nextLabel}>
-                    {nextTask ? 'Prochaine étape' : q.taches.length ? 'Travaux terminés' : 'Aucune tâche'}
-                    {' - '}
+                    {nextTask && <span>Prochaine étape</span>}
                     <StatusPill status={pill.status}>{pill.label}</StatusPill>
                   </p>
-                  <p className={fiche.nextTitle}>{nextTask ? nextTask.title : q.taches.length ? 'Toutes les tâches sont faites' : 'Ajoute les premières tâches'}</p>
+                  <p className={fiche.nextTitle}>{nextTask?.title ?? (q.taches.length ? 'Travaux terminés' : 'Aucune tâche')}</p>
                   <p className={fiche.nextSub}>{nextTask ? (nextWho ? `Assignée à ${nextWho}` : 'Non assignée') : `${q.tachesDone}${NB}/${NB}${q.tachesCount}${NB}tâches`}</p>
                 </div>
               </div>
@@ -134,7 +133,6 @@ export default function ChantierDetailClient(props: ChantierDetailProps) {
                 <ListRow
                   leading={<Avatar name={clientName ?? 'Client'} />}
                   title={clientName ?? 'Client'}
-                  description="Voir la fiche client"
                   href={`/clients/${c.client.id}`}
                 />
               )}

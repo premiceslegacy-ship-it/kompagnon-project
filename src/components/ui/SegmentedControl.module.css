@@ -63,8 +63,8 @@
 .track {
   position: absolute;
   z-index: -1;
-  inset: 6px 0;
-  border-radius: 9px;
+  inset: 0;
+  border-radius: 15px;
   background: var(--at-remplissage);
   pointer-events: none;
 }
@@ -72,15 +72,19 @@
 .thumb {
   position: absolute;
   z-index: 0;
-  top: 8px;
+  top: 3px;
   left: 0;
   width: var(--seg-thumb-w, 0px);
-  height: 28px;
-  border-radius: 7px;
+  height: 38px;
+  border-radius: 12px;
   background: var(--at-carte);
-  box-shadow: var(--at-ombre-segment), inset 0 0 0 1.5px var(--at-encre-2);
+  box-shadow: var(--at-ombre-segment);
   transform: translateX(var(--seg-thumb-x, 0px));
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .choices[data-thumb-ready] .thumb { transition: transform 180ms var(--at-courbe-ressort-vif); }
 }
 
 .choices[data-thumb-disabled] .thumb {
@@ -124,18 +128,17 @@
   display: grid;
   place-items: center;
   min-width: 100%;
-  min-height: 28px;
+  min-height: 38px;
   padding: 4px 14px;
-  border-radius: 7px;
+  border-radius: 12px;
   color: var(--at-encre);
   font-family: var(--font-inter), sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
   letter-spacing: -0.006em;
   text-align: center;
   white-space: nowrap;
-  transition: color var(--at-duree-couleur) var(--at-courbe-couleur);
 }
 
 .fullWidth .optionVisual {
@@ -146,7 +149,7 @@
 
 .choices:not([data-thumb-ready]) .option input:checked + .optionVisual {
   background: var(--at-carte);
-  box-shadow: var(--at-ombre-segment), inset 0 0 0 1.5px var(--at-encre-2);
+  box-shadow: var(--at-ombre-segment);
 }
 
 :global(html[data-atelier-surface='app'].dark) .choices:not([data-thumb-ready]) input:checked + .optionVisual {

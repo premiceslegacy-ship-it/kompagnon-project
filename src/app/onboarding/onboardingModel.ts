@@ -1,25 +1,8 @@
-// Onboarding : règles de parcours, de saisie et de présentation (sans React).
-// Le serveur (actions.ts) revalide tout ; ceci ne sert qu'à guider la saisie.
-
 import type { BusinessActivityId } from '@/lib/catalog-context'
-import {
-  normalizeEmail,
-  normalizeSiret,
-  type OrganizationFieldErrors,
-} from '@/lib/validations/organization'
+import { normalizeEmail, normalizeSiret, type OrganizationFieldErrors } from '@/lib/validations/organization'
 
-// Étapes dirigeant : 0 bienvenue - 1 entreprise - 2 coordonnées - 'launch' premier devis
-// - 3 factures électroniques - 4 équipe. Étape collaborateur : 'join'.
-// Téléphone, forme juridique, capital, RCS, IBAN/BIC, délais de paiement et tribunal
-// sont différés dans les Réglages : aucun n'est bloquant (colonnes nullables), seul le
-// SIRET reste requis pour démarrer l'essai self-service.
-export type OnboardingStep = 0 | 1 | 2 | 3 | 4 | 'launch' | 'join'
+export type OnboardingStep = 0 | 1 | 'join'
 
-export type InviteRow = { email: string; roleId: string }
-
-// Cinq familles mises en avant (docs/scope-verticales-prioritaires.md) plutôt que les
-// 21 activités à plat. Une famille à plusieurs activités propose un sous-choix une fois
-// sélectionnée (ex : métal regroupe trois activités de profils différents).
 export const PRIORITY_FAMILIES: { label: string; description: string; activityIds: BusinessActivityId[] }[] = [
   { label: 'Métallerie, tôlerie, chaudronnerie', description: 'Garde-corps, portails, escaliers, fabrication atelier.', activityIds: ['metallerie', 'tolerie', 'chaudronnerie'] },
   { label: 'Rénovation, entreprise générale', description: "Travaux tous corps d'état et interventions multi-lots.", activityIds: ['renovation'] },
@@ -35,30 +18,16 @@ export const ONBOARDING_ERRORS: Record<string, string> = {
   invalid_org_details: 'Corrige les informations de ton entreprise pour continuer.',
   siret_required: 'Ajoute ton SIRET pour activer ton essai gratuit.',
   trial_activation_failed: 'Ton atelier est prêt. Active ton accès pour continuer.',
+  kept_quote_invalid: 'Le devis conservé n’a pas pu être vérifié. Réessaie.',
   invalid_code: 'Ce code entreprise n’existe pas. Vérifie-le et réessaie.',
   join_failed: 'La connexion à l’entreprise n’a pas abouti. Réessaie.',
 }
 
 const JOIN_ERRORS = new Set(['invalid_code', 'join_failed'])
 
-/**
- * Après un refus du serveur, la page se recharge et l'état saisi est perdu. On
- * rouvre l'étape concernée plutôt que l'accueil, qui n'affiche jamais l'erreur.
- */
 export function initialStepForError(errorKey: string | null): OnboardingStep {
   if (!errorKey || !(errorKey in ONBOARDING_ERRORS)) return 0
   return JOIN_ERRORS.has(errorKey) ? 'join' : 1
-}
-
-/** Points d'avancement : le parcours dirigeant en compte quatre, les autres étapes aucun. */
-export function stepProgress(step: OnboardingStep): { current: number; total: number } | undefined {
-  switch (step) {
-    case 1: return { current: 0, total: 4 }
-    case 2: return { current: 1, total: 4 }
-    case 3: return { current: 2, total: 4 }
-    case 4: return { current: 3, total: 4 }
-    default: return undefined
-  }
 }
 
 export function validateCompany(input: { companyName: string; activity: BusinessActivityId | '' }): OrganizationFieldErrors {
@@ -83,7 +52,6 @@ export function hasErrors(errors: OrganizationFieldErrors): boolean {
   return Object.keys(errors).length > 0
 }
 
-/** Champs transmis tels quels au serveur : leurs réglages arrivent plus tard (Réglages). */
 export const DEFERRED_ORG_FIELDS = {
   phone: '',
   address_line1: '',
@@ -104,31 +72,3 @@ export const DEFERRED_ORG_FIELDS = {
   court_competent: '',
   logo_url: '',
 } as const
-
-export function einvoicingIntent(wantsReception: boolean, wantsEmission: boolean): 'activate' | 'later' {
-  return wantsReception || wantsEmission ? 'activate' : 'later'
-}
-
-export function isInviteEmailValid(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-}
-
-export function hasInvalidInviteEmail(invites: InviteRow[]): boolean {
-  return invites.some((invite) => invite.email.trim() !== '' && !isInviteEmailValid(invite.email))
-}
-
-export function addInviteRow(invites: InviteRow[], roleId: string): InviteRow[] {
-  return [...invites, { email: '', roleId }]
-}
-
-export function removeInviteRow(invites: InviteRow[], index: number): InviteRow[] {
-  return invites.filter((_, position) => position !== index)
-}
-
-export function updateInviteRow(invites: InviteRow[], index: number, field: keyof InviteRow, value: string): InviteRow[] {
-  return invites.map((invite, position) => (position === index ? { ...invite, [field]: value } : invite))
-}
-
-export function welcomeTitle(firstName: string | null): string {
-  return firstName ? `Bienvenue, ${firstName}` : 'Bienvenue'
-}

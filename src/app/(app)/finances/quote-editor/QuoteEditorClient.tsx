@@ -137,7 +137,6 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
 
         <header className={`${screen.header} ${styles.documentHeader}`}>
           <div>
-            <p className={screen.kicker}>{q.title || (client ? clientDisplayName(client) : 'Devis')}</p>
             <h1 className={screen.title}>{heading}</h1>
           </div>
           <div className={styles.headerEnd}>
@@ -168,7 +167,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                 ) : (
                   <a href="#quote-works" className={styles.guideAction} aria-current={guideStep === 'work' ? 'step' : undefined}>
                     <span className={styles.guideHeading}><span aria-hidden="true">2</span><span>Travaux</span></span>
-                    <span className={styles.guideState}>{q.visibleItems.length} ligne{q.visibleItems.length > 1 ? 's' : ''} - Voir</span>
+                    <span className={styles.guideState}>{q.visibleItems.length} ligne{q.visibleItems.length > 1 ? 's' : ''}</span>
                   </a>
                 )}
               </li>
@@ -257,7 +256,6 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           )}
 
           <ListGroup
-            title="Informations"
             description={clientNotes ? `Notes internes du client : ${clientNotes}` : undefined}
           >
             <ListRow
@@ -309,7 +307,6 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
               <ListGroup>
                 <ListRow
                   title="Ajouter une prestation"
-                  description="Description, quantité et prix"
                   className={styles.accentRow}
                   disabled={q.isPending || q.isAddingSection}
                   onClick={() => void addFirstLine()}
@@ -333,7 +330,6 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                     </span>
                   )}
                 >
-                  {sec.items.length === 0 && <li><p className={styles.notice}>Aucune ligne. Ajoute une saisie libre ou choisis dans le catalogue.</p></li>}
                   {sec.items.map(item => {
                     const isEquipment = q.isEquipmentLine(item)
                     const meta = isEquipment ? q.parseEquipmentAmortization(item.description, item.unit_price) : null
@@ -347,6 +343,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
                     return (
                       <ListRow
                         key={item._tempId}
+                        className={styles.workLine}
                         title={name || 'Ligne sans description'}
                         description={parts.join(' - ')}
                         trailing={item.is_internal || isEquipment
@@ -364,14 +361,12 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
             <ListGroup>
               <ListRow
                 title="Ajouter une section"
-                description="Un lot, avec son sous-total"
                 className={styles.accentRow}
                 disabled={q.isPending || q.isAddingSection}
                 onClick={() => void q.handleAddSection()}
               />
               <ListRow
                 title="Prestation type"
-                description={`Plusieurs lignes d'un coup, depuis ${q.catalogContext.labelSet.bundleTemplate.plural.toLowerCase()}`}
                 disabled={q.isPending || q.isAddingSection}
                 onClick={() => { q.setPrestationSearch(''); q.setPrestationOpen(true) }}
               />
@@ -381,7 +376,7 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           <ListGroup>
             <ListRow title="Total HT" trailing={<span className={styles.amount}>{fmt(q.totalHt)}</span>} />
             <ListRow title="TVA" trailing={<span className={styles.amount}>{fmt(q.totalTva)}</span>} />
-            <ListRow title="Total TTC" trailing={<span className={styles.recapTotal}>{fmt(q.totalTtc)}</span>} />
+            <ListRow title="Total TTC" trailing={<span key={q.totalTtc} className={styles.recapTotal}>{fmt(q.totalTtc)}</span>} />
             {aidActive && (
               <>
                 <ListRow title={q.aidLabel || 'Aide'} trailing={<span className={styles.amount}>−{fmt(q.aidAmount ?? 0)}</span>} />
@@ -393,12 +388,12 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           <ListGroup>
             <ListRow
               title="Texte d'introduction"
-              description={q.notesClient ? `${q.notesClient.slice(0, 70)}${q.notesClient.length > 70 ? '…' : ''}` : 'Ajouter un texte pour le client'}
+              description={q.notesClient ? `${q.notesClient.slice(0, 70)}${q.notesClient.length > 70 ? '…' : ''}` : undefined}
               onClick={() => setPanel('intro')}
             />
             <ListRow
               title="Aide ou subvention"
-              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : 'MaPrimeRénov’, CEE'}
+              description={aidActive ? `${q.aidLabel || 'Aide'}, −${fmt(q.aidAmount ?? 0)}` : undefined}
               onClick={() => setPanel('aid')}
             />
             {titledSections.length > 1 && (
@@ -421,12 +416,12 @@ export default function QuoteEditorClient(props: QuoteEditorProps) {
           <ListGroup>
             <ListRow
               title="Rentabilité"
-              description={q.hasInternalItems ? `Marge estimée ${Math.round(q.margePct)}${NB}%` : 'Renseigne des coûts internes pour voir ta marge'}
+              description={q.hasInternalItems ? `Marge estimée ${Math.round(q.margePct)}${NB}%` : undefined}
               onClick={() => setPanel('rentab')}
             />
             {q.quoteId && <ListRow title="Demandes de prix fournisseur" onClick={() => setPanel('fourn')} />}
             {q.quoteId && <ListRow title="Checklist technique" onClick={() => setPanel('checklist')} />}
-            {q.orgForMentions && <ListRow title="Mentions légales du bâtiment" description="Vérifiées d'après le devis" onClick={() => setPanel('mentions')} />}
+            {q.orgForMentions && <ListRow title="Mentions légales du bâtiment" onClick={() => setPanel('mentions')} />}
             <ListRow
               title="Aperçu du PDF"
               description={q.quoteId ? undefined : 'Ajoute une ligne pour générer l’aperçu'}

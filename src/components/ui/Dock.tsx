@@ -1,12 +1,12 @@
 'use client'
 
-import React, { type ReactNode } from 'react'
+import React from 'react'
 import { Button } from '@/components/ui/Button'
 import styles from './Dock.module.css'
 
 export type DockProps = {
   totalLabel: string
-  total: ReactNode
+  total: string
   actionLabel: string
   onAction: () => void
   disabled?: boolean
@@ -27,7 +27,7 @@ export function Dock({
     <aside className={styles.dock} aria-label="Total et action principale">
       <div className={styles.total} aria-live="polite">
         <span className={styles.totalLabel}>{totalLabel}</span>
-        <strong className={styles.totalValue}>{total}</strong>
+        <strong key={total} className={styles.totalValue}>{total}</strong>
       </div>
       <Button
         type="button"

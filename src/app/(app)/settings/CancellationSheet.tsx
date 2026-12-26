@@ -72,7 +72,7 @@ export default function CancellationSheet({ tier, selfService, open, onClose }: 
             {(CURRENT_TIER_BENEFITS[tier] ?? []).map(b => <ListRow key={b} title={b} />)}
           </ListGroup>
         ) : step === 'reason' ? (
-          <ListGroup title="Pourquoi tu résilies ?" description="Cette information nous aide à améliorer le service.">
+          <ListGroup title="Pourquoi tu résilies ?">
             {CANCEL_REASONS.map(r => (
               <ListRow key={r} title={r} trailing={reason === r ? <span className={local.tick}><Check size={18} aria-label="Choisi" role="img" /></span> : undefined} onClick={() => setReason(r)} />
             ))}

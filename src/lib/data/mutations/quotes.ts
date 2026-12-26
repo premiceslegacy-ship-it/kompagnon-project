@@ -1,10 +1,11 @@
 'use server'
 
+import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createSignatureTokenGrant } from '@/lib/security'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
-import { CreateQuoteSchema, UpdateQuoteSchema, UpsertQuoteItemSchema } from '@/lib/validations/quotes'
+import { AIQuoteDraftMaxBytes, AIQuoteDraftSchema, CreateQuoteSchema, UpdateQuoteSchema, UpsertQuoteItemSchema, measurementMetadataSchema, type AIQuoteDraftInput as KeptDraft } from '@/lib/validations/quotes'
 import { getOrganization } from '@/lib/data/queries/organization'
 import { sendEmail } from '@/lib/email'
 import { renderOrganizationEmail } from '@/lib/email/organization'
@@ -20,48 +21,21 @@ import { syncQuoteMemoryEntry, syncQuoteLearningEntry } from '@/lib/data/mutatio
 
 type Result = { error: string | null }
 
-type AIQuoteDraftInput = {
-  title?: string | null
-  clientName?: string | null
-  clientDraft?: {
-    type?: 'company' | 'individual' | null
-    company_name?: string | null
-    contact_name?: string | null
-    first_name?: string | null
-    last_name?: string | null
-    email?: string | null
-    phone?: string | null
-    siret?: string | null
-    vat_number?: string | null
-    address_line1?: string | null
-    postal_code?: string | null
-    city?: string | null
-  } | null
-  quoteWarnings?: string[]
-  sections: Array<{
-    title?: string | null
-    items: Array<{
-      designation?: string | null
-      details?: string | null
-      description?: string | null
-      quantity: number
-      unit?: string | null
-      unit_price: number
-      unit_cost_ht?: number | null
-      vat_rate?: number
-      is_internal?: boolean
-      is_estimated?: boolean
-      dim_quantity?: number
-      length_m?: number | null
-      width_m?: number | null
-      height_m?: number | null
-      dimension_pricing_mode?: 'none' | 'linear' | 'area' | 'volume' | null
-      ai_confidence?: number | null
-      ai_source?: 'catalog' | 'recent_quote' | 'memory' | 'client_input' | 'ai_estimate' | 'document' | null
-      ai_warnings?: string[]
-      measurement_metadata?: Record<string, unknown> | null
-    }>
-  }>
+type DraftSection = KeptDraft['sections'][number]
+type AssistantItem = Omit<DraftSection['items'][number], 'measurement_metadata'> & {
+  measurement_metadata?: Record<string, unknown> | null
+}
+type AIQuoteDraftInput = Omit<KeptDraft, 'sections'> & {
+  sections: Array<Omit<DraftSection, 'items'> & { items: AssistantItem[] }>
+}
+
+
+function deterministicUuid(key: string, identity: string): string {
+  const chars = createHash('sha256').update(`${key}:${identity}`).digest('hex').slice(0, 32).split('')
+  chars[12] = '5'
+  chars[16] = ((Number.parseInt(chars[16] ?? '8', 16) & 0x3) | 0x8).toString(16)
+  const hex = chars.join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
 function buildStructuredDescription(designation: string | null | undefined, details: string | null | undefined, fallback?: string | null) {
@@ -243,7 +217,7 @@ function buildClientDraftFromAI(aiQuote: AIQuoteDraftInput) {
   }
 }
 
-async function createProspectFromAIDraft(aiQuote: AIQuoteDraftInput): Promise<string | null> {
+async function createProspectFromAIDraft(aiQuote: AIQuoteDraftInput, idempotencyKey?: string): Promise<string | null> {
   if (!(await hasPermission('clients.create'))) return null
 
   const draft = buildClientDraftFromAI(aiQuote)
@@ -262,10 +236,12 @@ async function createProspectFromAIDraft(aiQuote: AIQuoteDraftInput): Promise<st
     'Prospect créé automatiquement par Sarah depuis une demande de devis. Informations à vérifier avant envoi.',
     draft.vat_number ? `TVA intracommunautaire détectée : ${draft.vat_number}` : null,
   ].filter(Boolean).join('\n')
+  const clientId = idempotencyKey ? deterministicUuid(idempotencyKey, 'client') : undefined
 
   const { data, error } = await supabase
     .from('clients')
     .insert({
+      ...(clientId ? { id: clientId } : {}),
       organization_id: orgId,
       type: draft.type,
       company_name: draft.type === 'company' ? draft.company_name : null,
@@ -287,6 +263,16 @@ async function createProspectFromAIDraft(aiQuote: AIQuoteDraftInput): Promise<st
     .single()
 
   if (error) {
+    if (clientId) {
+      const { data: existing } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('id', clientId)
+        .eq('organization_id', orgId)
+        .eq('created_by', user.id)
+        .maybeSingle()
+      if (existing) return existing.id
+    }
     console.error('[createProspectFromAIDraft]', error)
     return null
   }
@@ -307,6 +293,7 @@ function buildAIBriefNotes(aiQuote: AIQuoteDraftInput, clientWasCreated: boolean
 // ─── Create ───────────────────────────────────────────────────────────────────
 
 export async function createQuote(data: {
+  id?: string
   clientId?: string | null
   title?: string
   currency?: string
@@ -328,6 +315,7 @@ export async function createQuote(data: {
   const { data: quote, error } = await supabase
     .from('quotes')
     .insert({
+      ...(input.id ? { id: input.id } : {}),
       organization_id: orgId,
       client_id: input.clientId ?? null,
       title: input.title ?? 'Nouveau devis',
@@ -340,47 +328,93 @@ export async function createQuote(data: {
     .single()
 
   if (error) {
+    if (input.id && error.code === '23505') {
+      const { data: existing, error: existingError } = await supabase
+        .from('quotes')
+        .select('id')
+        .eq('id', input.id)
+        .eq('organization_id', orgId)
+        .eq('created_by', user.id)
+        .eq('status', 'draft')
+        .maybeSingle()
+      if (!existingError && existing) return { quoteId: existing.id, error: null }
+    }
     console.error('[createQuote]', error)
     return { quoteId: null, error: 'Erreur lors de la création du devis.' }
   }
-
   await syncQuoteMemoryEntry(supabase, orgId, quote.id)
   revalidatePath('/finances')
   return { quoteId: quote.id, error: null }
 }
 
-export async function createQuoteFromAIResult(aiQuote: AIQuoteDraftInput): Promise<{ quoteId: string | null; clientId: string | null; error: string | null }> {
-  let clientId = await findClientIdFromAIDraft(aiQuote)
+export async function createQuoteFromAIResult(
+  aiQuote: AIQuoteDraftInput,
+  options: { idempotencyKey?: string } = {},
+): Promise<{ quoteId: string | null; clientId: string | null; error: string | null }> {
+  const { idempotencyKey } = options
+  let quote = aiQuote
+  if (idempotencyKey !== undefined) {
+    if (!CreateQuoteSchema.shape.id.safeParse(idempotencyKey).success) {
+      return { quoteId: null, clientId: null, error: 'Le devis conservé est invalide.' }
+    }
+    let serialized: string
+    try {
+      serialized = JSON.stringify(aiQuote)
+    } catch {
+      return { quoteId: null, clientId: null, error: 'Le devis conservé est invalide.' }
+    }
+    if (new TextEncoder().encode(serialized).byteLength > AIQuoteDraftMaxBytes) {
+      return { quoteId: null, clientId: null, error: 'Le devis conservé est trop volumineux.' }
+    }
+    const parsed = AIQuoteDraftSchema.safeParse(aiQuote)
+    if (!parsed.success) return { quoteId: null, clientId: null, error: 'Le devis conservé est invalide.' }
+    quote = parsed.data
+  }
+  if (!(await hasPermission('quotes.create'))) {
+    return { quoteId: null, clientId: null, error: 'Permission refusée.' }
+  }
+
+  let clientId = await findClientIdFromAIDraft(quote)
   let clientWasCreated = false
   if (!clientId) {
-    clientId = await createProspectFromAIDraft(aiQuote)
+    clientId = await createProspectFromAIDraft(quote, idempotencyKey)
     clientWasCreated = Boolean(clientId)
   }
   const quoteRes = await createQuote({
+    ...(idempotencyKey ? { id: idempotencyKey } : {}),
     clientId,
-    title: aiQuote.title?.trim() || 'Nouveau devis',
-    briefNotes: buildAIBriefNotes(aiQuote, clientWasCreated),
+    title: quote.title?.trim() || 'Nouveau devis',
+    briefNotes: buildAIBriefNotes(quote, clientWasCreated),
   })
   if (quoteRes.error || !quoteRes.quoteId) {
     return { quoteId: null, clientId, error: quoteRes.error ?? 'Impossible de créer le devis.' }
   }
 
   const quoteId = quoteRes.quoteId
-  for (const [si, section] of aiQuote.sections.entries()) {
-    const secRes = await upsertQuoteSection({
+  for (const [sectionIndex, section] of quote.sections.entries()) {
+    const sectionResult = await upsertQuoteSection({
+      ...(idempotencyKey ? { id: deterministicUuid(idempotencyKey, `section:${sectionIndex}`) } : {}),
       quote_id: quoteId,
-      title: section.title?.trim() || `Section ${si + 1}`,
-      position: si + 1,
+      title: section.title?.trim() || `Section ${sectionIndex + 1}`,
+      position: sectionIndex + 1,
     })
-    if (!secRes.sectionId) continue
+    if (!sectionResult.sectionId) {
+      return { quoteId, clientId, error: sectionResult.error ?? 'Une section du devis n’a pas été créée.' }
+    }
 
-    for (const [ii, item] of section.items.entries()) {
+    for (const [itemIndex, item] of section.items.entries()) {
+      // L'assistant peut fournir un métré partiel. Conserver la ligne sans
+      // présenter ces données incomplètes comme un métré validé.
+      const metadata = !idempotencyKey && item.measurement_metadata
+        ? measurementMetadataSchema.safeParse(item.measurement_metadata).data
+        : item.measurement_metadata
       const designation = item.designation?.trim() || item.description?.split(/\n\n?Comprend\s*:\s*/i)[0]?.trim() || ''
       const details = item.details?.trim() || null
       const description = buildStructuredDescription(designation, details, item.description)
-      await upsertQuoteItem({
+      const itemResult = await upsertQuoteItem({
+        ...(idempotencyKey ? { id: deterministicUuid(idempotencyKey, `item:${sectionIndex}:${itemIndex}`) } : {}),
         quote_id: quoteId,
-        section_id: secRes.sectionId,
+        section_id: sectionResult.sectionId,
         type: 'custom',
         designation,
         details,
@@ -390,21 +424,21 @@ export async function createQuoteFromAIResult(aiQuote: AIQuoteDraftInput): Promi
         unit_price: item.unit_price,
         unit_cost_ht: item.unit_cost_ht ?? null,
         vat_rate: item.vat_rate,
-        position: ii + 1,
+        position: itemIndex + 1,
         ai_confidence: item.ai_confidence ?? null,
         ai_source: item.ai_source ?? (item.is_estimated ? 'ai_estimate' : null),
         ai_warnings: item.ai_warnings ?? [],
-        // Fige le prix propose par Chloe : compare a unit_price au moment
-        // de l'envoi du devis pour detecter les corrections de l'artisan
-        // (voir syncQuoteLearningEntry / migration 183).
         ai_suggested_unit_price: item.unit_price,
-        measurement_metadata: item.measurement_metadata ?? null,
+        measurement_metadata: metadata ?? null,
         dim_quantity: item.dim_quantity ?? 1,
         length_m: item.length_m ?? null,
         width_m: item.width_m ?? null,
         height_m: item.height_m ?? null,
         is_internal: item.is_internal === true || looksInternalLine(section.title, description),
       })
+      if (itemResult.error || !itemResult.itemId) {
+        return { quoteId, clientId, error: itemResult.error ?? 'Une ligne du devis n’a pas été créée.' }
+      }
     }
   }
 
