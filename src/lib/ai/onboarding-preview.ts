@@ -3,11 +3,13 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
-export const ONBOARDING_PREVIEW_USER_LIMIT = 15
-export const ONBOARDING_PREVIEW_IP_LIMIT = 30
-export const ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT = 100
-export const ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS = 7 * 24 * 60 * 60
-export const ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS = 24 * 60 * 60
+/** Dicter puis écrire un devis sont deux appels : chacun a ses compteurs, la dictée n'entame pas les aperçus. */
+const PREVIEW_LIMITS = {
+  quote: { scope: 'ai:quote_preview', account: 15, ip: 30, global: 100 },
+  dictation: { scope: 'ai:dictation_preview', account: 30, ip: 60, global: 200 },
+} as const
+const TRIAL_WINDOW_SECONDS = 7 * 24 * 60 * 60
+const DAILY_WINDOW_SECONDS = 24 * 60 * 60
 export const ONBOARDING_PREVIEW_MAX_TEXT_CHARS = 4_000
 export const ONBOARDING_PREVIEW_MAX_DESCRIPTION_CHARS = 2_000
 export const ONBOARDING_PREVIEW_MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -51,40 +53,57 @@ export async function resolveOnboardingPreviewAccess(user: OnboardingPreviewUser
   return { allowed: true, organizationId: membership.organization_id }
 }
 
+export type OnboardingPreviewKind = keyof typeof PREVIEW_LIMITS
+type LimitReason = 'account' | 'ip' | 'global'
+
 export async function consumeOnboardingPreviewLimit(
+  kind: OnboardingPreviewKind,
   userId: string,
   headers: Headers,
-): Promise<{ allowed: true } | { allowed: false; reason: 'account' | 'ip' | 'global' }> {
-  const ip = getClientIp(headers)
+): Promise<{ allowed: true } | { allowed: false; reason: LimitReason }> {
+  const limits = PREVIEW_LIMITS[kind]
   const accountLimit = await checkRateLimit({
-    scope: 'ai:quote_preview:user',
+    scope: `${limits.scope}:user`,
     identifier: userId,
-    limit: ONBOARDING_PREVIEW_USER_LIMIT,
-    windowSeconds: ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS,
+    limit: limits.account,
+    windowSeconds: TRIAL_WINDOW_SECONDS,
   })
   if (!accountLimit.allowed) return { allowed: false, reason: 'account' }
 
   const ipLimit = await checkRateLimit({
-    scope: 'ai:quote_preview:ip',
-    identifier: ip,
-    limit: ONBOARDING_PREVIEW_IP_LIMIT,
-    windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS,
+    scope: `${limits.scope}:ip`,
+    identifier: getClientIp(headers),
+    limit: limits.ip,
+    windowSeconds: DAILY_WINDOW_SECONDS,
   })
   if (!ipLimit.allowed) return { allowed: false, reason: 'ip' }
 
   const globalLimit = await checkRateLimit({
-    scope: 'ai:quote_preview:global',
+    scope: `${limits.scope}:global`,
     identifier: 'global',
-    limit: ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT,
-    windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS,
+    limit: limits.global,
+    windowSeconds: DAILY_WINDOW_SECONDS,
   })
-  return globalLimit.allowed ? { allowed: true } : { allowed: false, reason: 'global' }
+  if (globalLimit.allowed) return { allowed: true }
+  console.error('[onboarding-preview] plafond global du jour atteint, essai fermé aux nouveaux inscrits', { kind, limit: limits.global })
+  return { allowed: false, reason: 'global' }
 }
 
-export function getOnboardingPreviewLimitMessage(reason: 'account' | 'ip' | 'global'): string {
-  if (reason === 'account') return 'Tu as utilisé tes 15 aperçus prévus pendant l’essai de 7 jours.'
-  if (reason === 'ip') return 'La limite d’aperçus pour ce réseau est atteinte aujourd’hui. Réessaie demain.'
-  return 'Les aperçus sont temporairement indisponibles aujourd’hui. Réessaie demain.'
+const LIMIT_MESSAGES: Record<OnboardingPreviewKind, Record<LimitReason, string>> = {
+  quote: {
+    account: `Tu as utilisé tes ${PREVIEW_LIMITS.quote.account} aperçus prévus pendant l’essai de 7 jours. Continue avec un devis manuel.`,
+    ip: 'La limite d’aperçus de ce réseau est atteinte aujourd’hui. Réessaie demain ou continue avec un devis manuel.',
+    global: 'Les aperçus sont indisponibles pour aujourd’hui. Réessaie demain ou continue avec un devis manuel.',
+  },
+  dictation: {
+    account: `Tu as utilisé tes ${PREVIEW_LIMITS.dictation.account} dictées prévues pendant l’essai de 7 jours. Écris ta demande pour continuer.`,
+    ip: 'La limite de dictées de ce réseau est atteinte aujourd’hui. Écris ta demande pour continuer.',
+    global: 'La dictée est indisponible pour aujourd’hui. Écris ta demande pour continuer.',
+  },
+}
+
+export function getOnboardingPreviewLimitMessage(kind: OnboardingPreviewKind, reason: LimitReason): string {
+  return LIMIT_MESSAGES[kind][reason]
 }
 
 export type BoundedBodyResult =

@@ -12,11 +12,6 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit, getCl
 import {
   consumeOnboardingPreviewLimit,
   getOnboardingPreviewLimitMessage,
-  ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS,
-  ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT,
-  ONBOARDING_PREVIEW_IP_LIMIT,
-  ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS,
-  ONBOARDING_PREVIEW_USER_LIMIT,
   parseBoundedQuotePreviewRequest,
   resolveOnboardingPreviewAccess,
 } from './onboarding-preview'
@@ -66,36 +61,34 @@ describe('onboarding preview capability', () => {
       .resolves.toEqual({ allowed: true, organizationId: 'org-a' })
   })
 
-  it('uses 15 trial previews per account and daily safety limits', async () => {
-    await expect(consumeOnboardingPreviewLimit('user-a', new Headers())).resolves.toEqual({ allowed: true })
-    const inputs = mocks.checkRateLimit.mock.calls.map(([input]) => input as { scope: string; identifier: string; limit: number; windowSeconds: number })
-    expect(inputs).toEqual([
-      { scope: 'ai:quote_preview:user', identifier: 'user-a', limit: ONBOARDING_PREVIEW_USER_LIMIT, windowSeconds: ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS },
-      { scope: 'ai:quote_preview:ip', identifier: '203.0.113.8', limit: ONBOARDING_PREVIEW_IP_LIMIT, windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS },
-      { scope: 'ai:quote_preview:global', identifier: 'global', limit: ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT, windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS },
-    ])
+  it('compte les devis et les dictées à part, avec leurs propres limites', async () => {
+    const used = new Map<string, number>()
+    mocks.checkRateLimit.mockImplementation(async ({ scope, identifier, limit }: { scope: string; identifier: string; limit: number }) => {
+      const key = `${scope}|${identifier}`
+      used.set(key, (used.get(key) ?? 0) + 1)
+      return { allowed: used.get(key)! <= limit }
+    })
+
+    for (let index = 0; index < 15; index++) {
+      await expect(consumeOnboardingPreviewLimit('dictation', 'user-a', new Headers())).resolves.toEqual({ allowed: true })
+      await expect(consumeOnboardingPreviewLimit('quote', 'user-a', new Headers())).resolves.toEqual({ allowed: true })
+    }
+    await expect(consumeOnboardingPreviewLimit('quote', 'user-a', new Headers())).resolves.toEqual({ allowed: false, reason: 'account' })
+    await expect(consumeOnboardingPreviewLimit('dictation', 'user-a', new Headers())).resolves.toEqual({ allowed: true })
   })
 
-  it('stops after the account limit and tells the user the actual trial allowance', async () => {
-    mocks.checkRateLimit.mockResolvedValue({ allowed: false })
-    await expect(consumeOnboardingPreviewLimit('user-a', new Headers())).resolves.toEqual({ allowed: false, reason: 'account' })
-    expect(mocks.checkRateLimit).toHaveBeenCalledTimes(1)
-    expect(getOnboardingPreviewLimitMessage('account')).toContain('15 aperçus')
-    expect(getOnboardingPreviewLimitMessage('account')).toContain('7 jours')
+  it.each(['quote', 'dictation'] as const)('nomme la limite atteinte et donne une suite (%s)', async kind => {
+    const alert = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const next = kind === 'quote' ? 'devis manuel' : 'Écris ta demande'
+    for (const [suffix, reason] of [['user', 'account'], ['ip', 'ip'], ['global', 'global']] as const) {
+      mocks.checkRateLimit.mockImplementation(async ({ scope }: { scope: string }) => ({ allowed: !scope.endsWith(`:${suffix}`) }))
+      await expect(consumeOnboardingPreviewLimit(kind, 'user-a', new Headers())).resolves.toEqual({ allowed: false, reason })
+      expect(getOnboardingPreviewLimitMessage(kind, reason)).toContain(next)
+    }
+    expect(alert).toHaveBeenCalledTimes(1)
+    alert.mockRestore()
   })
 
-  it('distinguishes the daily IP and global safety limits', async () => {
-    mocks.checkRateLimit.mockImplementation(async ({ scope }: { scope: string }) => ({ allowed: scope !== 'ai:quote_preview:ip' }))
-    await expect(consumeOnboardingPreviewLimit('user-a', new Headers())).resolves.toEqual({ allowed: false, reason: 'ip' })
-    expect(mocks.checkRateLimit).toHaveBeenCalledTimes(2)
-
-    mocks.checkRateLimit.mockReset()
-    mocks.checkRateLimit.mockImplementation(async ({ scope }: { scope: string }) => ({ allowed: scope !== 'ai:quote_preview:global' }))
-    await expect(consumeOnboardingPreviewLimit('user-a', new Headers())).resolves.toEqual({ allowed: false, reason: 'global' })
-    expect(mocks.checkRateLimit).toHaveBeenCalledTimes(3)
-    expect(getOnboardingPreviewLimitMessage('ip')).toContain('aujourd’hui')
-    expect(getOnboardingPreviewLimitMessage('global')).toContain('Réessaie demain')
-  })
   it('rejects oversized text before any model request', async () => {
     const request = new Request('https://atelier.test/preview', {
       method: 'POST',

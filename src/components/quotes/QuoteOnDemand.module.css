@@ -213,6 +213,7 @@
   60%, 100% { transform: scaleX(1); opacity: 1; }
 }
 
+.line .priceError { color: var(--at-document-encre); font-weight: 600; }
 .error { margin: 12px 0 0; color: var(--at-encre); font: 500 15px/20px var(--font-inter); }
 
 .manual {

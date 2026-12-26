@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { animate, motion, useReducedMotion } from 'motion/react'
 import { FileUp, Mic, Pause, PenLine, X } from 'lucide-react'
 import Link from 'next/link'
-import type { AIQuoteResult } from '@/app/api/ai/analyze-quote/route'
+import type { AIQuoteItem, AIQuoteResult } from '@/app/api/ai/analyze-quote/route'
 import { DictationWave } from './DictationWave'
 import { Button } from '@/components/ui/Button'
 import { getMotionTransition, motionSprings } from '@/lib/motion'
@@ -64,6 +64,17 @@ function Total({ value, delay }: { value: number; delay: number }) {
   return <span ref={ref}>{euros.format(value)}</span>
 }
 
+/** Le prix unitaire tel qu'il s'écrit dans le champ ; vide tant que rien n'est chiffré. */
+function priceText(item: AIQuoteItem) {
+  return item.unit_price ? String(item.unit_price).replace('.', ',') : ''
+}
+
+/** « 1 200,50 € » donne 1200.5. Vide, lettres ou plus de deux décimales (« 1.200 ») : null. */
+function readPrice(raw: string): number | null {
+  const value = raw.replace(/[\s€]/g, '').replace(',', '.')
+  return /^\d+(\.\d{0,2})?$/.test(value) ? Number(value) : null
+}
+
 export function QuoteOnDemand({
   companyName,
   generate,
@@ -95,12 +106,15 @@ export function QuoteOnDemand({
   const [error, setError] = useState<string | null>(null)
   const [seconds, setSeconds] = useState<number | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
+  const [priceError, setPriceError] = useState<string | null>(null)
+  const priceId = useId()
   const writingRef = useRef<AbortController | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const microphoneRequest = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const aliveRef = useRef(true)
+  const dictatedRef = useRef<(spoken: string) => void>(() => {})
 
   useEffect(() => {
     aliveRef.current = true
@@ -121,6 +135,15 @@ export function QuoteOnDemand({
   useEffect(() => {
     onTitleChange?.(title)
   }, [onTitleChange, title])
+
+  // La dictée finit bien après son lancement : elle s'ajoute au texte et au fichier du moment.
+  useEffect(() => {
+    dictatedRef.current = spoken => {
+      const demand = [text.trim(), spoken.trim()].filter(Boolean).join(' ')
+      setText(demand)
+      if (writeAfterDictation) void write(demand)
+    }
+  })
 
   function cancelMicrophoneRequest() {
     microphoneRequest.current++
@@ -159,11 +182,7 @@ export function QuoteOnDemand({
         if (!aliveRef.current) return
         setListening(false)
         if ('error' in result) setError(result.error)
-        else {
-          const demand = [text.trim(), result.text.trim()].filter(Boolean).join(' ')
-          setText(demand)
-          if (writeAfterDictation) void write(demand)
-        }
+        else dictatedRef.current(result.text)
       }
       recorderRef.current = recorder
       recorder.start()
@@ -212,10 +231,21 @@ export function QuoteOnDemand({
     setWriting(false)
   }
 
-  function setPrice(target: (typeof lines)[number], raw: string) {
-    setEditing(null)
-    const price = Number(raw.replace(',', '.'))
-    if (!Number.isFinite(price) || price < 0 || price === target.unit_price) return
+  function editPrice(index: number | null) {
+    setEditing(index)
+    setPriceError(null)
+  }
+
+  function commitPrice(target: AIQuoteItem, raw: string) {
+    if (raw === priceText(target)) return editPrice(null)
+    const price = readPrice(raw)
+    if (price === null) {
+      setPriceError(raw.trim()
+        ? 'Prix illisible. Écris par exemple 1\u00a0200 ou 12,50.'
+        : `Il faut un prix unitaire. C’était ${euros.format(target.unit_price)}.`)
+      return
+    }
+    editPrice(null)
     setQuotes(current => current?.map(candidate => ({
       ...candidate,
       sections: candidate.sections.map(section => ({
@@ -227,7 +257,7 @@ export function QuoteOnDemand({
 
   async function finishQuote() {
     const shownQuote = quotes?.find(candidate => visibleLines(candidate).length > 0)
-    if (!shownQuote) return
+    if (!shownQuote || priceError) return
     setOpening(true)
     setError(null)
     const failure = keep ? await keep([shownQuote]) : open ? await open([shownQuote]) : null
@@ -340,6 +370,8 @@ export function QuoteOnDemand({
                 <ul className={styles.lines}>
                   {shown.map((item, index) => {
                     const amount = (Number(item.quantity) || 0) * (Number(item.unit_price) || 0)
+                    const name = item.designation || item.description
+                    const priceLabel = `Prix unitaire HT${item.unit ? ` / ${item.unit}` : ''}`
                     return (
                       <motion.li
                         key={index}
@@ -349,22 +381,29 @@ export function QuoteOnDemand({
                         transition={{ delay: reduce ? 0 : 0.06 + index * 0.14, duration: 0.22 }}
                       >
                         <span>
-                          {item.designation || item.description}
-                          <small>{item.quantity} {item.unit}{item.is_estimated ? ' · prix estimé' : ''}</small>
+                          {name}
+                          {editing === index
+                            ? <small><label htmlFor={priceId}>{priceLabel}</label></small>
+                            : <small>{item.quantity} {item.unit}{item.is_estimated ? ' · prix estimé' : ''}</small>}
+                          {editing === index && priceError && <small id={`${priceId}-erreur`} className={styles.priceError} role="alert">{priceError}</small>}
                         </span>
                         {editing === index ? (
                           <input
+                            id={priceId}
                             className={styles.priceInput}
                             type="text"
                             inputMode="decimal"
                             autoFocus
-                            defaultValue={item.unit_price || ''}
-                            aria-label={`Prix unitaire HT, ${item.designation || item.description}`}
-                            onBlur={event => setPrice(item, event.target.value)}
-                            onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setEditing(null) }}
+                            defaultValue={priceText(item)}
+                            aria-label={`${priceLabel}, ${name}`}
+                            aria-invalid={Boolean(priceError)}
+                            aria-describedby={priceError ? `${priceId}-erreur` : undefined}
+                            onChange={() => setPriceError(null)}
+                            onBlur={event => commitPrice(item, event.target.value)}
+                            onKeyDown={event => { if (event.key === 'Enter') commitPrice(item, event.currentTarget.value); if (event.key === 'Escape') editPrice(null) }}
                           />
                         ) : (
-                          <button type="button" className={styles.price} onClick={() => setEditing(index)} aria-label={`Modifier le prix de ${item.designation || item.description}`}>
+                          <button type="button" className={styles.price} onClick={() => editPrice(index)} aria-label={`Modifier le prix unitaire de ${name}`}>
                             {amount > 0 ? euros.format(amount) : 'À chiffrer'}
                           </button>
                         )}
@@ -377,7 +416,7 @@ export function QuoteOnDemand({
                   <span>Total HT</span>
                   <b><Total value={total} delay={reduce ? 0 : 0.06} /></b>
                 </p>
-                <p className={styles.hint}>Touche un prix pour mettre le tien.</p>
+                <p className={styles.hint}>Touche un prix pour mettre ton prix unitaire HT.</p>
               </>
             ) : (
               <>
@@ -403,7 +442,7 @@ export function QuoteOnDemand({
               <Button size="lg" onClick={finishQuote} loading={opening} loadingText="Ouverture en cours">
                 {keep ? keepLabel : 'Ouvrir mon devis'}
               </Button>
-            <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setSeconds(null); setError(null) }} disabled={opening}>
+            <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setSeconds(null); setError(null); editPrice(null) }} disabled={opening}>
               Corriger ma demande
             </button>
           </>
