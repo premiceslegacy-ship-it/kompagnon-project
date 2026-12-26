@@ -2,21 +2,23 @@ import { NextRequest } from 'next/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { POST } from './route'
 
-const { standard, preview, checkRateLimit } = vi.hoisted(() => ({ standard: vi.fn(), preview: vi.fn(), checkRateLimit: vi.fn() }))
+const { standard, preview, rpc } = vi.hoisted(() => ({ standard: vi.fn(), preview: vi.fn(), rpc: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => ({ auth: { getUser: () => ({ data: { user: { id: 'membre' } } }) } }) }))
 vi.mock('@/lib/data/queries/membership', () => ({
   hasPermission: (key: string) => key === 'ai.sarah',
   getCurrentMembershipContext: () => ({ organizationId: 'entreprise' }),
 }))
 vi.mock('@/lib/ai/callAI', () => ({ callAI: standard, callAIForOnboardingPreview: preview, AIRateLimitError: class extends Error {} }))
-vi.mock('@/lib/rate-limit', () => ({ checkRateLimit, getClientIp: () => '203.0.113.8' }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc }) }))
 vi.mock('@/lib/ai/onboarding-preview', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/ai/onboarding-preview')>(),
   resolveOnboardingPreviewAccess: () => ({ allowed: true, organizationId: 'entreprise' }),
 }))
 beforeEach(() => {
   vi.clearAllMocks()
-  checkRateLimit.mockResolvedValue({ allowed: true })
+  rpc.mockReset().mockImplementation(async (name: string) => ({
+    data: name === 'reserve_onboarding_preview' ? [{ reason: null, reservation_id: 'd1', global_used: 1 }] : true,
+  }))
 })
 
 const longText = 'Pose de carrelage. '.repeat(250)
@@ -36,6 +38,7 @@ it('conserve la longue dictée Sarah même avec un flux sans signature WebM', as
   expect(await response.json()).toEqual({ text: longText })
   expect((await POST(request(true, audio))).status).toBe(415)
   expect(preview).not.toHaveBeenCalled()
+  expect(rpc).not.toHaveBeenCalled()
 })
 it('transmet un enregistrement Safari MP4 sous le nom attendu par le fournisseur', async () => {
   standard.mockResolvedValue({ data: { text: 'Pose de carrelage.' } })
@@ -62,23 +65,40 @@ it('accepte les conteneurs MP4 Safari dans l’aperçu vocal', async () => {
   const file = providerForm.get('file') as File
   expect(file.name).toBe('recording.m4a')
   expect(file.type).toBe('audio/mp4')
+  expect(rpc).toHaveBeenLastCalledWith('settle_onboarding_preview', expect.objectContaining({
+    p_scope: 'ai:dictation_preview', p_reservation_id: 'd1', p_success: true,
+  }))
 })
 
 it('refuse une transcription de plus de 4 000 caractères sur le seul aperçu', async () => {
   preview.mockResolvedValue({ data: { text: longText } })
   const audio = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' })
   expect((await POST(request(true, audio))).status).toBe(422)
+  expect(rpc).toHaveBeenLastCalledWith('settle_onboarding_preview', expect.objectContaining({ p_success: false }))
 })
 
-it('garde la dictée ouverte quand les aperçus de devis sont épuisés, et propose d’écrire sinon', async () => {
+it.each(['account', 'ip', 'global'])('refuse la dictée sans la décompter si la limite %s est atteinte', async reason => {
   preview.mockResolvedValue({ data: { text: 'Pose de carrelage.' } })
   const audio = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' })
-  checkRateLimit.mockImplementation(async ({ scope }: { scope: string }) => ({ allowed: !scope.startsWith('ai:quote_preview') }))
-  expect((await POST(request(true, audio))).status).toBe(200)
-
-  checkRateLimit.mockResolvedValue({ allowed: false })
+  rpc.mockResolvedValueOnce({ data: [{ reason, reservation_id: null }] })
   const refused = await POST(request(true, audio))
   expect(refused.status).toBe(429)
-  expect((await refused.json()).error).toContain('Écris ta demande')
-  expect(preview).toHaveBeenCalledTimes(1)
+  expect((await refused.json()).error).toContain('Écrivez votre demande')
+  expect(preview).not.toHaveBeenCalled()
+  expect(rpc).toHaveBeenCalledTimes(1)
+})
+
+it.each([422, 503])('libère la place si la dictée est vide ou échoue (%s)', async status => {
+  if (status === 422) preview.mockResolvedValueOnce({ data: { text: '   ' } })
+  else preview.mockRejectedValueOnce(new Error('timeout'))
+  const audio = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' })
+  expect((await POST(request(true, audio))).status).toBe(status)
+  expect(rpc).toHaveBeenLastCalledWith('settle_onboarding_preview', expect.objectContaining({
+    p_reservation_id: 'd1', p_success: false,
+  }))
+})
+
+it('ne soumet pas un enregistrement vide sur le parcours abonné', async () => {
+  expect((await POST(request(false, new Blob([], { type: 'audio/webm' })))).status).toBe(400)
+  expect(standard).not.toHaveBeenCalled()
 })

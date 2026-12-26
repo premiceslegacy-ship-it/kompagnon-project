@@ -3,7 +3,7 @@
 
 import type { EinvoicingConfig } from '@/lib/einvoicing-config'
 import type { OrganizationModules } from '@/lib/organization-modules'
-import type { SubscriptionTier } from '@/lib/quota-catalog'
+import { dictationAllowance, type SubscriptionTier } from '@/lib/quota-catalog'
 import type { AccessStatus } from '@/lib/subscription-access'
 
 export type TierInfo = {
@@ -19,12 +19,12 @@ export type TierInfo = {
 // Starter n'est plus une offre commerciale (seules setup_only / pro / expert existent).
 export const TIER_INFO: TierInfo[] = [
   {
-    tier: 'pro', label: 'Pro', price: '69', description: 'Sarah, ta secrétaire métier disponible 24h/24.',
+    tier: 'pro', label: 'Pro', price: '69', description: 'Sarah, votre secrétaire métier disponible 24h/24.',
     stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_PRO', highlight: 'Conseillé',
     features: [
       'Tous les outils de gestion, sans limites',
-      'Sarah, secrétaire métier IA (120 échanges/mois)',
-      'Dictée vocale et pièces jointes dans Sarah',
+      '120 échanges avec Sarah par mois, avec ou sans pièce jointe',
+      dictationAllowance('pro'),
       'Planning IA illimité',
       'Catalogue IA et import de documents (50 par mois chacun)',
     ],
@@ -32,22 +32,22 @@ export const TIER_INFO: TierInfo[] = [
   {
     tier: 'expert', label: 'Expert', price: '169', description: 'L’IA sans compteur, Sarah disponible par texte, dictée et fichiers.',
     stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_EXPERT',
-    features: ['Tout Pro, sans plafond sur l’IA écrite', 'Sarah illimitée : texte, dictée et fichiers', 'Devis, relances, catalogue et imports illimités', 'Support prioritaire'],
+    features: ['Tous les outils Pro', 'Échanges avec Sarah illimités', dictationAllowance('expert'), 'Devis, relances, catalogue et imports illimités', 'Support prioritaire'],
   },
 ]
 
 export const CURRENT_TIER_BENEFITS: Record<SubscriptionTier, string[]> = {
   setup_only: [],
   pro: [
-    'Sarah répond à tes questions métier à tout moment',
-    'Dicte ta demande à Sarah ou joins un fichier au message',
-    'Tous les outils du quotidien sans compteur qui stresse',
-    '120 échanges avec Sarah par mois',
+    'Tous les outils de gestion',
+    '120 échanges avec Sarah par mois, avec ou sans pièce jointe',
+    dictationAllowance('pro'),
   ],
   expert: [
-    'Aucune limite sur Sarah à l’écrit, ni sur les autres outils IA',
-    'Tous les outils de la plateforme ouverts',
-    'Le support prioritaire quand ça coince',
+    'Échanges avec Sarah illimités',
+    dictationAllowance('expert'),
+    'Devis, relances, catalogue et imports illimités',
+    'Support prioritaire',
   ],
 }
 

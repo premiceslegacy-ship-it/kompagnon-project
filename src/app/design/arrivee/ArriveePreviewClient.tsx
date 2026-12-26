@@ -5,10 +5,10 @@
 import { useState } from 'react'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { AuthCenter, AuthLinkButton } from '@/components/auth/AuthParts'
-import { CompanyStep, JoinStep } from '@/app/onboarding/OnboardingSteps'
+import { CompanyStep, JoinStep, PREVIEW_SUBTITLE } from '@/app/onboarding/OnboardingSteps'
 import { useOnboarding } from '@/app/onboarding/useOnboarding'
 import ActivationView from '@/app/activation/ActivationView'
-import { QuoteOnDemand } from '@/components/quotes/QuoteOnDemand'
+import { QUOTE_REQUEST_TITLE, QuoteOnDemand } from '@/components/quotes/QuoteOnDemand'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
 import { Euro, FileText, HardHat } from 'lucide-react'
 import { CountUp } from '@/components/ui/CountUp'
@@ -45,7 +45,7 @@ const exampleQuote = async (): Promise<{ quotes: AIQuoteResult[] }> => {
 
 export function ArriveePreviewClient({ scenario }: { scenario: string }) {
   const q = useOnboarding({ initialEmail: 'contact@example.test', selfService: true })
-  const [title, setTitle] = useState('Dis ce que tu as à chiffrer')
+  const [title, setTitle] = useState(QUOTE_REQUEST_TITLE)
   const [kept, setKept] = useState<AIQuoteResult | null>(null)
   if (q.step === 'join') return <div inert><JoinStep q={q} /></div>
   if (kept && q.step === 1) return <div inert><CompanyStep q={q} keptQuote={kept} idempotencyKey="exemple" /></div>
@@ -80,7 +80,7 @@ export function ArriveePreviewClient({ scenario }: { scenario: string }) {
   if (scenario === 'activation') {
     return (
       <ActivationView
-        mood="trial" companyName="Dupont Rénovation" isOwner canStartTrial showPortal={false} showPlans={false}
+        mood="trial" companyName="Dupont Rénovation" isOwner canStartTrial showPortal={false} showPlans
         checkoutPending={false} checkoutCancelled={false} errorMessage={null} exportMessage={null} cancelledMessage=""
         preferredTier="pro" setupAmount={3000} setupWhatsappUrl={null}
         startTrialAction={noop} checkoutAction={noop} portalAction={noop} exportDataAction={noop}
@@ -89,9 +89,9 @@ export function ArriveePreviewClient({ scenario }: { scenario: string }) {
   }
 
   return (
-    <AuthLayout hideLogo size="wide" title={title}>
+    <AuthLayout hideLogo size="wide" title={title} subtitle={PREVIEW_SUBTITLE}>
       <QuoteOnDemand
-        companyName="Ton atelier"
+        companyName="Votre atelier"
         hideHeading
         onTitleChange={setTitle}
         generate={exampleQuote}

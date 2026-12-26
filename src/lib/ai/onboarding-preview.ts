@@ -1,15 +1,16 @@
 import 'server-only'
 
+import { NextResponse } from 'next/server'
+import { ONBOARDING_PREVIEW_QUOTAS } from '@/lib/quota-catalog'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+import { getClientIp, hashRateLimitIdentifier } from '@/lib/rate-limit'
 
 /** Dicter puis écrire un devis sont deux appels : chacun a ses compteurs, la dictée n'entame pas les aperçus. */
 const PREVIEW_LIMITS = {
-  quote: { scope: 'ai:quote_preview', account: 15, ip: 30, global: 100 },
-  dictation: { scope: 'ai:dictation_preview', account: 30, ip: 60, global: 200 },
+  quote: { scope: 'ai:quote_preview', account: ONBOARDING_PREVIEW_QUOTAS.quote, ip: 30, global: 100 },
+  dictation: { scope: 'ai:dictation_preview', account: ONBOARDING_PREVIEW_QUOTAS.dictation, ip: 60, global: 200 },
 } as const
-const TRIAL_WINDOW_SECONDS = 7 * 24 * 60 * 60
-const DAILY_WINDOW_SECONDS = 24 * 60 * 60
 export const ONBOARDING_PREVIEW_MAX_TEXT_CHARS = 4_000
 export const ONBOARDING_PREVIEW_MAX_DESCRIPTION_CHARS = 2_000
 export const ONBOARDING_PREVIEW_MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -56,54 +57,71 @@ export async function resolveOnboardingPreviewAccess(user: OnboardingPreviewUser
 export type OnboardingPreviewKind = keyof typeof PREVIEW_LIMITS
 type LimitReason = 'account' | 'ip' | 'global'
 
-export async function consumeOnboardingPreviewLimit(
+/** Une réservation couvre tout l'aperçu, y compris le second modèle du devis. */
+export async function withOnboardingPreviewLimit(
   kind: OnboardingPreviewKind,
   userId: string,
-  headers: Headers,
-): Promise<{ allowed: true } | { allowed: false; reason: LimitReason }> {
+  request: Request,
+  generate: () => Promise<NextResponse>,
+): Promise<NextResponse> {
   const limits = PREVIEW_LIMITS[kind]
-  const accountLimit = await checkRateLimit({
-    scope: `${limits.scope}:user`,
-    identifier: userId,
-    limit: limits.account,
-    windowSeconds: TRIAL_WINDOW_SECONDS,
+  const admin = createAdminClient()
+  const account = { p_scope: limits.scope, p_account_hash: hashRateLimitIdentifier(userId) }
+  request.signal.throwIfAborted()
+  const { data, error } = await admin.rpc('reserve_onboarding_preview', {
+    ...account,
+    p_ip_hash: hashRateLimitIdentifier(getClientIp(request.headers)),
+    p_global_hash: hashRateLimitIdentifier('global'),
+    p_account_limit: limits.account,
+    p_ip_limit: limits.ip,
+    p_global_limit: limits.global,
   })
-  if (!accountLimit.allowed) return { allowed: false, reason: 'account' }
+  const row = Array.isArray(data) && data.length === 1 ? data[0] : null
+  const reason: unknown = row?.reason
+  if (!error && (reason === 'account' || reason === 'ip' || reason === 'global')) {
+    if (reason === 'global') console.error('[onboarding-preview] plafond global atteint', { kind, limit: limits.global })
+    return NextResponse.json({ error: LIMIT_MESSAGES[kind][reason] }, { status: 429 })
+  }
+  if (error || reason !== null || typeof row?.reservation_id !== 'string' || !row.reservation_id
+    || !Number.isInteger(row.global_used) || row.global_used < 1 || row.global_used > limits.global) {
+    console.error('[onboarding-preview] réservation indisponible', { kind })
+    throw new Error('Preview reservation unavailable')
+  }
+  // Le compteur renvoyé sous verrou franchit le seuil une seule fois par jour.
+  if (row.global_used === Math.ceil(limits.global * 0.8)) {
+    console.warn('[onboarding-preview] plafond global proche', { kind, used: row.global_used, limit: limits.global })
+  }
 
-  const ipLimit = await checkRateLimit({
-    scope: `${limits.scope}:ip`,
-    identifier: getClientIp(headers),
-    limit: limits.ip,
-    windowSeconds: DAILY_WINDOW_SECONDS,
-  })
-  if (!ipLimit.allowed) return { allowed: false, reason: 'ip' }
-
-  const globalLimit = await checkRateLimit({
-    scope: `${limits.scope}:global`,
-    identifier: 'global',
-    limit: limits.global,
-    windowSeconds: DAILY_WINDOW_SECONDS,
-  })
-  if (globalLimit.allowed) return { allowed: true }
-  console.error('[onboarding-preview] plafond global du jour atteint, essai fermé aux nouveaux inscrits', { kind, limit: limits.global })
-  return { allowed: false, reason: 'global' }
+  let response: NextResponse | undefined
+  let settled: boolean
+  try {
+    request.signal.throwIfAborted()
+    response = await generate()
+    request.signal.throwIfAborted()
+  } finally {
+    const result = await admin.rpc('settle_onboarding_preview', {
+      ...account,
+      p_reservation_id: row.reservation_id,
+      p_success: response?.ok === true && !request.signal.aborted,
+    })
+    settled = !result.error && result.data === true
+    if (!settled) console.error('[onboarding-preview] clôture indisponible', { kind })
+  }
+  if (!settled && response.ok) throw new Error('Preview reservation not confirmed')
+  return response
 }
 
 const LIMIT_MESSAGES: Record<OnboardingPreviewKind, Record<LimitReason, string>> = {
   quote: {
-    account: `Tu as utilisé tes ${PREVIEW_LIMITS.quote.account} aperçus prévus pendant l’essai de 7 jours. Continue avec un devis manuel.`,
-    ip: 'La limite d’aperçus de ce réseau est atteinte aujourd’hui. Réessaie demain ou continue avec un devis manuel.',
-    global: 'Les aperçus sont indisponibles pour aujourd’hui. Réessaie demain ou continue avec un devis manuel.',
+    account: `Vous avez utilisé vos ${PREVIEW_LIMITS.quote.account} aperçus sur 7 jours. Vous pouvez continuer avec un devis manuel.`,
+    ip: 'Ce réseau a atteint sa limite d’aperçus. Réessayez demain ou continuez avec un devis manuel.',
+    global: 'Les aperçus sont indisponibles aujourd’hui. Réessayez demain ou continuez avec un devis manuel.',
   },
   dictation: {
-    account: `Tu as utilisé tes ${PREVIEW_LIMITS.dictation.account} dictées prévues pendant l’essai de 7 jours. Écris ta demande pour continuer.`,
-    ip: 'La limite de dictées de ce réseau est atteinte aujourd’hui. Écris ta demande pour continuer.',
-    global: 'La dictée est indisponible pour aujourd’hui. Écris ta demande pour continuer.',
+    account: `Vous avez utilisé vos ${PREVIEW_LIMITS.dictation.account} dictées sur 7 jours. Écrivez votre demande pour continuer.`,
+    ip: 'Ce réseau a atteint sa limite de dictées. Écrivez votre demande pour continuer.',
+    global: 'La dictée est indisponible aujourd’hui. Écrivez votre demande pour continuer.',
   },
-}
-
-export function getOnboardingPreviewLimitMessage(kind: OnboardingPreviewKind, reason: LimitReason): string {
-  return LIMIT_MESSAGES[kind][reason]
 }
 
 export type BoundedBodyResult =

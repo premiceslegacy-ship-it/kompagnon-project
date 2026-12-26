@@ -21,11 +21,11 @@ describe('activationModel', () => {
     expect(activationMood({ isUnpaid: false, canStartTrial: false, hasConsumedTrial: false })).toBe('choose')
   })
 
-  it('donne un titre à chaque ambiance', () => {
-    expect(activationHeading('trial').title).toBe('Essaie Pro pendant 7 jours')
-    expect(activationHeading('ended').title).toBe('Récupère tes soirées')
-    expect(activationHeading('unpaid').title).toBe('Régularise ton abonnement')
-    expect(activationHeading('choose').title).toBe('Choisis ta formule')
+  it('explique la situation et la décision à prendre à chaque étape', () => {
+    expect(activationHeading('trial').title).toContain('7 jours')
+    expect(activationHeading('ended').description).toContain('en pause')
+    expect(activationHeading('unpaid').description).toContain('moyen de paiement')
+    expect(activationHeading('choose').description).toContain('dictées')
   })
 
   it("met Pro en avant pendant l'essai, sinon la formule déjà choisie", () => {
@@ -62,6 +62,11 @@ describe('activationModel', () => {
   it('reprend les prix du catalogue', () => {
     expect(PLAN_COPY.pro.price).toBe(69)
     expect(PLAN_COPY.expert.price).toBe(169)
+  })
+
+  it('distingue la dictée des échanges et des analyses avant activation', () => {
+    expect(PLAN_COPY.pro.quotas).toContain('120 dictées par mois')
+    expect(PLAN_COPY.expert.quotas).toContain('Dictées illimitées')
   })
 
   it("annonce l'export demandé", () => {

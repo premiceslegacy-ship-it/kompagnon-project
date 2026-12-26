@@ -260,8 +260,8 @@ export function buildAtelierTrialReminderEmail({
       'Si vous souhaitez continuer sans interruption, voici les deux formules. Le paiement est mensuel, sans frais de départ.',
     ],
     facts: [
-      { label: `Pro, ${PRO_PRICE}`, value: '120 échanges IA et 60 analyses de devis par mois' },
-      { label: `Expert, ${EXPERT_PRICE}`, value: 'Échanges et analyses de devis illimités' },
+      { label: `Pro, ${PRO_PRICE}`, value: `120 échanges IA, ${QUOTAS_BY_TIER.pro.voice_input} dictées et 60 analyses de devis par mois` },
+      { label: `Expert, ${EXPERT_PRICE}`, value: 'Échanges, dictées et analyses de devis illimités' },
     ],
     quote: guidance,
     cta,

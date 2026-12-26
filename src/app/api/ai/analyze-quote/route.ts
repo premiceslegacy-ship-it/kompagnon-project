@@ -10,17 +10,14 @@ import { AIQuotaExceededError } from '@/lib/quota'
 import { fetchRAGContext } from '@/lib/ai/rag'
 import { buildIndustryQualityPrompt } from '@/lib/ai/industry-context'
 import { getVerticalPackDefinition } from '@/lib/vertical-packs'
-import { AIQuoteDraftMaxBytes } from '@/lib/validations/quotes'
+import { AIQuoteDraftMaxBytes, AIQuoteDraftSchema } from '@/lib/validations/quotes'
 import { getCurrentMembershipContext, hasPermission } from '@/lib/data/queries/membership'
 import { getBusinessContext } from '@/lib/ai/business-context'
 import { applyManualPriceKnowledge, formatManualPriceGridContext, type CatalogPriceReference, type PriceKnowledgeSources, type RecentPriceReference } from '@/lib/ai/manual-pricing'
 import {
-  consumeOnboardingPreviewLimit,
-  getOnboardingPreviewLimitMessage,
-  matchesImageSignature,
+  withOnboardingPreviewLimit,
   parseBoundedQuotePreviewRequest,
   resolveOnboardingPreviewAccess,
-  supportedQuoteFileType,
   type QuotePreviewInput,
 } from '@/lib/ai/onboarding-preview'
 export type AIQuoteItem = {
@@ -898,10 +895,6 @@ export async function POST(req: NextRequest) {
     if (!access.allowed) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
-    const previewLimit = await consumeOnboardingPreviewLimit('quote', userId, req.headers)
-    if (!previewLimit.allowed) {
-      return NextResponse.json({ error: getOnboardingPreviewLimitMessage('quote', previewLimit.reason) }, { status: 429 })
-    }
     const parsedInput = await parseBoundedQuotePreviewRequest(req)
     if (!parsedInput.ok) {
       const error = parsedInput.status === 413
@@ -979,23 +972,20 @@ export async function POST(req: NextRequest) {
 
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
-    const base64 = fileBuffer.toString('base64')
     const mimeType = file.type || 'application/pdf'
-    if (isPreview && !supportedQuoteFileType(mimeType)) {
-      return NextResponse.json({ error: 'Format de fichier non pris en charge.' }, { status: 415 })
-    }
-    if (isPreview && mimeType !== 'application/pdf' && !matchesImageSignature(mimeType, new Uint8Array(arrayBuffer))) {
-      return NextResponse.json({ error: 'Le fichier ne correspond pas à son format.' }, { status: 415 })
-    }
 
     if (mimeType === 'application/pdf') {
-      const validation = await validatePdfForVision(fileBuffer)
+      const validation = await validatePdfForVision(fileBuffer, 'Envoyez un extrait ciblé.')
       if (!validation.ok) {
         return NextResponse.json({ error: validation.message, code: validation.code }, { status: validation.code === 'pdf_images_too_heavy' ? 422 : 400 })
+      }
+      if (isPreview && !validation.inspection?.pageCount) {
+        return NextResponse.json({ error: 'Le PDF est illisible ou vide.' }, { status: 400 })
       }
       pdfParserPlugins = buildPdfParserPlugins(validation.inspection)
     }
 
+    const base64 = fileBuffer.toString('base64')
     const userPrompt = userDescription
       ? `Analyse ce document et structure les travaux en sections et lignes de devis.\n\nPrécisions de l'utilisateur : ${userDescription}\n\nRetourne uniquement le JSON.`
       : 'Analyse ce document et structure les travaux en sections et lignes de devis. Retourne uniquement le JSON.'
@@ -1026,7 +1016,7 @@ export async function POST(req: NextRequest) {
     ]
   }
 
-  try {
+  async function generateQuote() {
     async function callQuoteModel(modelName: string, timeoutMs: number): Promise<AIQuoteResult[] | null> {
       const params = {
         organizationId: orgId ?? userId,
@@ -1074,7 +1064,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!quotes) {
-      return NextResponse.json({ error: 'Réponse IA invalide, réessaie' }, { status: 500 })
+      return NextResponse.json({ error: 'Aucun devis exploitable. Précisez les travaux et les quantités.' }, { status: 500 })
     }
 
     const pricingBeforeNormalization = applyManualPriceKnowledge(
@@ -1112,13 +1102,23 @@ export async function POST(req: NextRequest) {
     quotes = pricingAfterNormalization.quotes
 
     const result: AIQuoteMultiResult = { quotes }
-    if (isPreview && new TextEncoder().encode(JSON.stringify(result)).byteLength > AIQuoteDraftMaxBytes) {
-      return NextResponse.json({ error: 'Aperçu indisponible.' }, { status: 500 })
+    if (isPreview && (
+      new TextEncoder().encode(JSON.stringify(result)).byteLength > AIQuoteDraftMaxBytes
+      || !quotes.every(quote => AIQuoteDraftSchema.safeParse(quote).success)
+      || !quotes.some(quote => quote.sections.some(section => section.items.some(item => !item.is_internal)))
+    )) {
+      return NextResponse.json({ error: 'Aucun devis exploitable. Précisez les travaux et les quantités.' }, { status: 422 })
     }
     return NextResponse.json(result)
+  }
+
+  try {
+    return isPreview
+      ? await withOnboardingPreviewLimit('quote', userId, req, generateQuote)
+      : await generateQuote()
   } catch (err: unknown) {
     if (isPreview) {
-      return NextResponse.json({ error: 'L’aperçu est indisponible. Tu peux continuer avec un devis manuel.' }, { status: 503 })
+      return NextResponse.json({ error: 'L’aperçu est indisponible. Vous pouvez continuer avec un devis manuel.' }, { status: 503 })
     }
     if (err instanceof AIQuotaExceededError) {
       return NextResponse.json({ error: 'Quota mensuel d’analyses de devis atteint.' }, { status: 402 })
