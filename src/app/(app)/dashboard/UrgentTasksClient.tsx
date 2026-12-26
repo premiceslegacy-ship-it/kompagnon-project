@@ -228,8 +228,7 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
       {actionItems.length === 0 && sentItems.length === 0 ? (
         <section className={styles.group}>
           <div className={styles.empty}>
-            <b>Rien à traiter</b>
-            Les échéances, factures en retard et devis sans réponse apparaîtront ici.
+            <IconTile icon={FileText} tone="orange" size={44} />
             {canCreateQuote || model.canUseAssistant ? (
               <div className={styles.emptyActions}>
                 {canCreateQuote ? (
@@ -278,7 +277,6 @@ export default function UrgentTasksClient({ initialItems, quoteAiEnabled }: {
               )
             })}
           </ul>
-          <p className={styles.note}>Touche une ligne pour agir : relancer, encaisser ou ouvrir.</p>
         </section>
       ) : null}
 

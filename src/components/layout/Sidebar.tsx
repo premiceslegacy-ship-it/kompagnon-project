@@ -2,7 +2,6 @@
 // @atelier-migrated
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useNavigationAccess } from './NavigationAccess'
 import { NavigationCommands } from './NavigationCommands'
 import { NavigationIcon } from './NavigationIcon'
@@ -10,9 +9,8 @@ import { LinkPending } from '@/components/ui/Pending'
 import { activeNavigationPlace, navigationPathMatches } from './navigation'
 import styles from './Sidebar.module.css'
 
-export function Sidebar() {
+export function Sidebar({ pathname }: { pathname: string }) {
   const { model } = useNavigationAccess()
-  const pathname = usePathname() || '/dashboard'
   const activePlace = activeNavigationPlace(pathname)
   const primary = model.primary.filter((entry) => entry.place !== 'company')
   const company = model.primary.find((entry) => entry.place === 'company')

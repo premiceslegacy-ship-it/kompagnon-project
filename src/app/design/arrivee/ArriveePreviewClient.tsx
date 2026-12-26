@@ -1,8 +1,12 @@
 'use client'
 // Relecture visuelle du parcours d'arrivée sur des données fictives.
-// `?s=atelier|accueil|jour|matieres|activation|chargement`. Les actions serveur ne sont pas à déclencher ici ;
-// le devis d'`accueil` est un exemple fixe.
+// `?s=atelier|accueil|jour|matieres|activation|chargement`. Aucun appel IA ni donnée de production.
 
+import { useState } from 'react'
+import { AuthLayout } from '@/components/auth/AuthLayout'
+import { AuthCenter, AuthLinkButton } from '@/components/auth/AuthParts'
+import { CompanyStep, JoinStep } from '@/app/onboarding/OnboardingSteps'
+import { useOnboarding } from '@/app/onboarding/useOnboarding'
 import ActivationView from '@/app/activation/ActivationView'
 import { QuoteOnDemand } from '@/components/quotes/QuoteOnDemand'
 import { PageSkeleton } from '@/components/ui/PageSkeleton'
@@ -12,17 +16,18 @@ import { DotCount, Donut, MiniBars } from '@/components/ui/Diagrams'
 import { IconTile } from '@/components/ui/IconTile'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import screen from '@/components/layout/Screen.module.css'
-import { LaunchStep } from '@/app/onboarding/OnboardingSteps'
-import { useOnboarding } from '@/app/onboarding/useOnboarding'
+import type { AIQuoteResult } from '@/app/api/ai/analyze-quote/route'
 
 const noop = async () => {}
 
-// Exemple écrit à la main pour la relecture : aucun appel IA.
 const exampleLine = (designation: string, quantity: number, unit: string, price: number) => ({
   designation, description: designation, quantity, unit, unit_price: price, vat_rate: 10, is_estimated: true,
 })
-const exampleQuote = async () => {
-  await new Promise(resolve => setTimeout(resolve, 2500))
+
+const exampleQuote = async (): Promise<{ quotes: AIQuoteResult[] }> => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  setTimeout(resolve, 1200)
+  await promise
   return {
     quotes: [{
       title: 'Peinture du salon (exemple)',
@@ -39,8 +44,11 @@ const exampleQuote = async () => {
 }
 
 export function ArriveePreviewClient({ scenario }: { scenario: string }) {
-  const q = useOnboarding({ firstName: 'Karim', initialEmail: 'demo@example.test', roles: [], joinCode: null, selfService: true })
-
+  const q = useOnboarding({ initialEmail: 'contact@example.test', selfService: true })
+  const [title, setTitle] = useState('Dis ce que tu as à chiffrer')
+  const [kept, setKept] = useState<AIQuoteResult | null>(null)
+  if (q.step === 'join') return <div inert><JoinStep q={q} /></div>
+  if (kept && q.step === 1) return <div inert><CompanyStep q={q} keptQuote={kept} idempotencyKey="exemple" /></div>
   if (scenario === 'chargement') return <PageSkeleton figures rows={4} />
   if (scenario === 'matieres') {
     return (
@@ -79,12 +87,20 @@ export function ArriveePreviewClient({ scenario }: { scenario: string }) {
       />
     )
   }
-  if (scenario === 'accueil' || scenario === 'jour') {
-    return (
-      <main style={{ padding: 16 }}>
-        <QuoteOnDemand companyName="Dupont Rénovation" generate={exampleQuote} open={async () => null} transcribe={async () => ({ text: 'Repeindre un salon de 25 m².' })} startOpen={scenario === 'accueil'} />
-      </main>
-    )
-  }
-  return <LaunchStep q={{ ...q, companyName: 'Dupont Rénovation' }} />
+
+  return (
+    <AuthLayout hideLogo size="wide" title={title}>
+      <QuoteOnDemand
+        companyName="Ton atelier"
+        hideHeading
+        onTitleChange={setTitle}
+        generate={exampleQuote}
+        keep={([quote]) => { setKept(quote); q.setStep(1); return null }}
+        transcribe={async () => ({ text: 'Repeindre un salon de 25 m².' })}
+        startOpen={scenario !== 'jour'}
+        manualHref="/design/ecrans?s=editeur"
+      />
+      <AuthCenter><AuthLinkButton quiet onClick={() => q.setStep('join')}>Rejoindre une équipe</AuthLinkButton></AuthCenter>
+    </AuthLayout>
+  )
 }

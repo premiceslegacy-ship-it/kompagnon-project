@@ -2,7 +2,7 @@
 // @atelier-migrated
 // Catalogue : fournitures, main-d'œuvre, ressources internes, modèles de devis, fournisseurs.
 
-import { MoreHorizontal, Plus } from 'lucide-react'
+import { MoreHorizontal, Plus, Package } from 'lucide-react'
 import { AlertDialog } from '@/components/ui/AlertDialog'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
@@ -62,14 +62,12 @@ export default function CatalogClient(props: CatalogProps) {
   const sups = visibleSlice(q.filteredSuppliers, q.count)
   const rest = q.tab === 'materials' || q.tab === 'services' ? mats.rest : q.tab === 'labor' ? labs.rest : q.tab === 'prestations' ? pres.rest : sups.rest
 
-  const empty = (() => {
-    if (q.search.trim()) return { title: q.tab === 'prestations' ? `Aucun ${ls.bundleTemplate.singular.toLowerCase()} trouvé` : 'Aucun élément trouvé', description: 'Modifie la recherche.', action: false }
-    if (q.tab === 'materials') return { title: ls.material.emptyLabel, description: ls.material.emptyHelp, action: true }
-    if (q.tab === 'services') return { title: ls.service.emptyLabel, description: ls.service.emptyHelp, action: true }
-    if (q.tab === 'labor') return { title: ls.laborRate.emptyLabel, description: ls.laborRate.emptyHelp, action: true }
-    if (q.tab === 'prestations') return { title: ls.bundleTemplate.emptyLabel, description: ls.bundleTemplate.emptyHelp, action: true }
-    return { title: 'Aucun fournisseur pour l’instant', description: 'Ajoute tes fournisseurs pour les associer à tes produits.', action: true }
-  })()
+  const emptyTitle = q.search.trim()
+    ? q.tab === 'prestations' ? `Aucun ${ls.bundleTemplate.singular.toLowerCase()} trouvé` : 'Aucun élément trouvé'
+    : q.tab === 'materials' ? ls.material.emptyLabel
+      : q.tab === 'services' ? ls.service.emptyLabel
+        : q.tab === 'labor' ? ls.laborRate.emptyLabel
+          : q.tab === 'prestations' ? ls.bundleTemplate.emptyLabel : 'Aucun fournisseur'
 
   const importTitle = (tab: CatalogTab) => tab === 'services' ? `Importer ${ls.service.plural.toLowerCase()}`
     : tab === 'materials' ? `Importer ${ls.material.plural.toLowerCase()}`
@@ -105,14 +103,13 @@ export default function CatalogClient(props: CatalogProps) {
     <main className={screen.root}>
       <div className={screen.page}>
         <header className={screen.header}>
-          <div className={local.headerText}>
-            <p className={`${screen.kicker} ${local.kickerOneLine}`}>{ls.catalogSubtitle}</p>
-            <h1 className={screen.title}>{ls.catalogTitle}</h1>
-          </div>
+          <h1 className={screen.title}>{ls.catalogTitle}</h1>
           <div className={styles.headerEnd}>
             <Menu title="Catalogue" items={menuItems} trigger={<button type="button" className={screen.round} aria-label="Plus d’options"><MoreHorizontal size={20} aria-hidden="true" /></button>} />
+            {(total > 0 || q.search.trim()) && <>
             <Button size="md" className={styles.createWide} onClick={q.openCreate}>{createLabel}</Button>
             <button type="button" className={styles.createRound} onClick={q.openCreate} aria-label={createLabel}><Plus size={20} aria-hidden="true" /></button>
+            </>}
           </div>
         </header>
 
@@ -128,9 +125,9 @@ export default function CatalogClient(props: CatalogProps) {
           {q.actionError && <p className={screen.error} role="alert">{q.actionError}</p>}
 
           {total === 0 ? (
-            empty.action
-              ? <EmptyState title={empty.title} description={empty.description} actionLabel={createLabel} onAction={q.openCreate} />
-              : <EmptyState title={empty.title} description={empty.description} actionLabel="Effacer la recherche" onAction={() => q.setSearch('')} />
+            q.search.trim()
+              ? <EmptyState icon={Package} title={emptyTitle} actionLabel="Effacer la recherche" onAction={() => q.setSearch('')} />
+              : <EmptyState icon={Package} title={emptyTitle} actionLabel={createLabel} onAction={q.openCreate} />
           ) : (
             <ListGroup description={q.tab === 'labor' ? 'Les coûts internes ne figurent jamais sur le devis du client.' : q.tab === 'materials' || q.tab === 'services' ? 'Prix de vente hors taxes.' : undefined}>
               {(q.tab === 'materials' || q.tab === 'services') && mats.items.map(m => (

@@ -12,11 +12,12 @@ import { getOrganizationModules } from '@/lib/data/queries/organization-modules'
 import { getMetalPriceGrids } from '@/lib/data/mutations/metal-price-grids'
 import { getMetalPriceSnapshotsForQuote } from '@/lib/data/queries/metal-price-snapshots'
 import QuoteEditorClient from './QuoteEditorClient'
+import { OnboardingQuoteClear } from './OnboardingQuoteClear'
 
 export default async function QuoteEditorPage({
   searchParams: searchParamsPromise,
 }: {
-  searchParams: Promise<{ id?: string; client?: string; returnTo?: string }>
+  searchParams: Promise<{ id?: string; client?: string; returnTo?: string; source?: string }>
 }) {
   const searchParams = await searchParamsPromise
   const [clients, materials, laborRates, prestationTypes, organization, modules, allQuotes, metalPriceGrids, clauseTemplates, allSuppliers, membership, permissions] = await Promise.all([
@@ -56,6 +57,8 @@ export default async function QuoteEditorPage({
   const catalogContext = resolveCatalogContext(organization)
 
   return (
+    <>
+      {searchParams.source === 'onboarding' && <OnboardingQuoteClear userId={membership?.userId ?? null} />}
     <QuoteEditorClient
       clients={clients}
       initialQuote={initialQuote}
@@ -102,5 +105,6 @@ export default async function QuoteEditorPage({
         defaultShowSectionSubtotals: organization?.default_show_section_subtotals ?? false,
       }}
     />
+    </>
   )
 }

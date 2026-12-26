@@ -38,7 +38,6 @@ export default function ActivityPicker({ q }: { q: OnboardingState }) {
             <ListRow
               key={candidate.label}
               title={candidate.label}
-              description={candidate.description}
               trailing={selected ? <Tick /> : undefined}
               onClick={() => {
                 if (!selected) q.selectActivity(candidate.activityIds[0])
@@ -48,13 +47,12 @@ export default function ActivityPicker({ q }: { q: OnboardingState }) {
         })}
         <ListRow
           title="Autre activité"
-          description="Choisir parmi tous les métiers, par domaine."
           className={styles.more}
           onClick={() => q.setShowOtherActivities(true)}
         />
       </ListGroup>
       {subChoices && (
-        <ListGroup title="Précise ton métier" description="Tu pourras aussi chiffrer d’autres prestations.">
+        <ListGroup title="Précise ton métier">
           {subChoices.map((activityId) => {
             const activity = getBusinessActivityById(activityId)
             if (!activity) return null

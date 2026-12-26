@@ -4,15 +4,24 @@ import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
 import { resolveCatalogContext, getBusinessActivityById, normalizeSecondaryActivityIds } from '@/lib/catalog-context'
 import { getInternalResourceUnitCost } from '@/lib/catalog-ui'
 import { APP_NAME } from '@/lib/brand'
-import { AIModuleDisabledError, AIProviderCreditError, AIRateLimitError, callAI } from '@/lib/ai/callAI'
-import { buildDocumentContentBlock, buildPdfParserPlugins, validatePdfForVision, type PdfParserPlugin } from '@/lib/ai/document-content'
+import { AIModuleDisabledError, AIProviderCreditError, AIRateLimitError, callAI, callAIForOnboardingPreview } from '@/lib/ai/callAI'
+import { buildDocumentContentBlock, buildPdfParserPlugins, validatePdfForVision, type AIDocumentContentBlock, type PdfParserPlugin } from '@/lib/ai/document-content'
 import { AIQuotaExceededError } from '@/lib/quota'
 import { fetchRAGContext } from '@/lib/ai/rag'
 import { buildIndustryQualityPrompt } from '@/lib/ai/industry-context'
 import { getVerticalPackDefinition } from '@/lib/vertical-packs'
+import { AIQuoteDraftMaxBytes } from '@/lib/validations/quotes'
 import { getCurrentMembershipContext, hasPermission } from '@/lib/data/queries/membership'
 import { getBusinessContext } from '@/lib/ai/business-context'
 import { applyManualPriceKnowledge, formatManualPriceGridContext, type CatalogPriceReference, type PriceKnowledgeSources, type RecentPriceReference } from '@/lib/ai/manual-pricing'
+import {
+  consumeOnboardingPreviewLimit,
+  matchesImageSignature,
+  parseBoundedQuotePreviewRequest,
+  resolveOnboardingPreviewAccess,
+  supportedQuoteFileType,
+  type QuotePreviewInput,
+} from '@/lib/ai/onboarding-preview'
 export type AIQuoteItem = {
   designation: string
   details?: string | null
@@ -78,6 +87,7 @@ const FALLBACK_MODEL_TIMEOUT_MS = 45_000
 type QuoteAIContext = {
   context: string
   sector: string
+
   activityId: string | null
   activityDescription: string | null
   secondaryActivityLabels: string[]
@@ -85,6 +95,15 @@ type QuoteAIContext = {
   verticalPackPrompt: string
   clientsContext: string
   pricingSources: PriceKnowledgeSources
+}
+
+type QuoteAIMessage = {
+  role: 'system' | 'user'
+  content: string | (AIDocumentContentBlock | { type: 'text'; text: string })[]
+}
+
+type QuoteModelResponse = {
+  choices?: Array<{ message?: { content?: string | null } | null } | null>
 }
 
 function extractJson(text: string): string {
@@ -861,48 +880,74 @@ function quoteNeedsFallback(quotes: AIQuoteResult[]): boolean {
 }
 
 export async function POST(req: NextRequest) {
+  const previewModes = req.nextUrl.searchParams.getAll('preview')
+  if (previewModes.length > 1 || (previewModes.length === 1 && previewModes[0] !== 'onboarding')) {
+    return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
+  }
+  const isPreview = previewModes[0] === 'onboarding'
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
-  }
+  if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
   const userId = user.id
 
-  if (!await hasPermission('ai.manage')) {
-    return NextResponse.json({ error: 'permission_denied', code: 'permission_denied' }, { status: 403 })
+  let orgId: string | null
+  let previewInput: QuotePreviewInput | null = null
+  if (isPreview) {
+    const access = await resolveOnboardingPreviewAccess(user)
+    if (!access.allowed) {
+      return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
+    }
+    if (!await consumeOnboardingPreviewLimit(userId, req.headers)) {
+      return NextResponse.json({ error: 'Tu as fait tes essais du jour. Crée ton entreprise pour continuer.' }, { status: 429 })
+    }
+    const parsedInput = await parseBoundedQuotePreviewRequest(req)
+    if (!parsedInput.ok) {
+      const error = parsedInput.status === 413
+        ? 'Fichier trop volumineux.'
+        : parsedInput.status === 415
+          ? 'Format de fichier non pris en charge.'
+          : 'Demande invalide.'
+      return NextResponse.json({ error }, { status: parsedInput.status })
+    }
+    previewInput = parsedInput.input
+    orgId = access.organizationId
+  } else {
+    if (!await hasPermission('ai.manage')) {
+      return NextResponse.json({ error: 'permission_denied', code: 'permission_denied' }, { status: 403 })
+    }
+    if (!await hasPermission('quotes.create')) {
+      return NextResponse.json({ error: 'Action non autorisée.' }, { status: 403 })
+    }
+    const membership = await getCurrentMembershipContext()
+    if (membership?.roleSlug !== 'owner' && membership?.roleSlug !== 'admin') {
+      return NextResponse.json({ error: 'Action réservée aux administrateurs.' }, { status: 403 })
+    }
+    orgId = await getCurrentOrganizationId()
   }
 
-  if (!await hasPermission('quotes.create')) {
-    return NextResponse.json({ error: 'Action non autorisée.' }, { status: 403 })
-  }
-
-  const membership = await getCurrentMembershipContext()
-  if (membership?.roleSlug !== 'owner' && membership?.roleSlug !== 'admin') {
-    return NextResponse.json({ error: 'Action réservée aux administrateurs.' }, { status: 403 })
-  }
-
-
-  const orgId = await getCurrentOrganizationId()
-  const contentType = req.headers.get('content-type') ?? ''
+  let contentType = req.headers.get('content-type') ?? ''
+  if (previewInput) contentType = previewInput.kind === 'file' ? 'multipart/form-data' : 'application/json'
   let model: string
-  let messages: { role: string; content: any }[]
+  let messages: QuoteAIMessage[]
   let pdfParserPlugins: PdfParserPlugin[] | undefined
 
-  // Extraire la description tôt pour l'embedding RAG, avant le chargement catalogue
   let formDataCache: FormData | null = null
   let bodyCache: { text?: string } | null = null
   let queryText = 'devis chantier BTP'
+  if (previewInput?.kind === 'text') queryText = previewInput.text
+  if (previewInput?.kind === 'file' && previewInput.description) queryText = previewInput.description
 
-  if (contentType.includes('multipart/form-data')) {
+  if (!isPreview && contentType.includes('multipart/form-data')) {
     formDataCache = await req.formData()
     const desc = (formDataCache.get('description') as string | null)?.trim()
     if (desc) queryText = desc
-  } else {
+  } else if (!isPreview) {
     bodyCache = await req.json()
     if (bodyCache?.text?.trim()) queryText = bodyCache.text.trim()
   }
 
-  const context = orgId
+
+  const context = !isPreview && orgId
     ? await loadQuoteAIContext(orgId)
     : {
         context: '',
@@ -915,23 +960,31 @@ export async function POST(req: NextRequest) {
         clientsContext: '',
         pricingSources: { hasMetalPricing: false, catalogPrices: [], recentPrices: [], manualGrids: [] },
       }
-  const ragContext = orgId
+  const ragContext = !isPreview && orgId
     ? await fetchRAGContext(orgId, queryText, { activityId: context.activityId })
     : ''
   const systemPrompt = buildSystemPrompt(context.context, context.sector, ragContext, context.activityDescription, context.secondaryActivityLabels, context.manualPricingPrompt, context.clientsContext, context.verticalPackPrompt)
 
   if (contentType.includes('multipart/form-data')) {
-    const formData = formDataCache!
-    const file = formData.get('file') as File | null
-    if (!file) return NextResponse.json({ error: 'Fichier manquant' }, { status: 400 })
-    if (file.size > 10 * 1024 * 1024) return NextResponse.json({ error: 'Fichier trop volumineux (max 10 Mo)' }, { status: 400 })
+    const formData = formDataCache
+    const file = previewInput?.kind === 'file' ? previewInput.file : formData?.get('file')
+    if (!(file instanceof File)) return NextResponse.json({ error: 'Fichier manquant' }, { status: 400 })
+    if (file.size > 10 * 1024 * 1024) return NextResponse.json({ error: 'Fichier trop volumineux (max 10 Mo)' }, { status: 413 })
 
-    const userDescription = (formData.get('description') as string | null)?.trim() || null
+    const userDescription = previewInput?.kind === 'file'
+      ? previewInput.description || null
+      : (formData?.get('description') as string | null)?.trim() || null
 
     const arrayBuffer = await file.arrayBuffer()
     const fileBuffer = Buffer.from(arrayBuffer)
     const base64 = fileBuffer.toString('base64')
     const mimeType = file.type || 'application/pdf'
+    if (isPreview && !supportedQuoteFileType(mimeType)) {
+      return NextResponse.json({ error: 'Format de fichier non pris en charge.' }, { status: 415 })
+    }
+    if (isPreview && mimeType !== 'application/pdf' && !matchesImageSignature(mimeType, new Uint8Array(arrayBuffer))) {
+      return NextResponse.json({ error: 'Le fichier ne correspond pas à son format.' }, { status: 415 })
+    }
 
     if (mimeType === 'application/pdf') {
       const validation = await validatePdfForVision(fileBuffer)
@@ -946,18 +999,21 @@ export async function POST(req: NextRequest) {
       : 'Analyse ce document et structure les travaux en sections et lignes de devis. Retourne uniquement le JSON.'
 
     model = VISION_MODEL
+    const documentName = isPreview
+      ? mimeType === 'application/pdf' ? 'reference.pdf' : mimeType === 'image/png' ? 'reference.png' : 'reference.jpg'
+      : file.name
     messages = [
       { role: 'system', content: systemPrompt },
       {
         role: 'user',
         content: [
-          buildDocumentContentBlock(mimeType, base64, file.name),
+          buildDocumentContentBlock(mimeType, base64, documentName),
           { type: 'text', text: userPrompt },
         ],
       },
     ]
   } else {
-    const text: string = bodyCache?.text ?? ''
+    const text = previewInput?.kind === 'text' ? previewInput.text : bodyCache?.text ?? ''
     if (!text || text.trim().length < 5) {
       return NextResponse.json({ error: 'Texte trop court' }, { status: 400 })
     }
@@ -970,12 +1026,12 @@ export async function POST(req: NextRequest) {
 
   try {
     async function callQuoteModel(modelName: string, timeoutMs: number): Promise<AIQuoteResult[] | null> {
-      const { data } = await callAI<any>({
+      const params = {
         organizationId: orgId ?? userId,
-        provider: 'openrouter',
-        feature: 'quote_analysis',
+        provider: 'openrouter' as const,
+        feature: 'quote_analysis' as const,
         model: modelName,
-        inputKind: contentType.includes('multipart/form-data') ? 'mixed' : 'text',
+        inputKind: contentType.includes('multipart/form-data') ? 'mixed' as const : 'text' as const,
         request: {
           body: {
             messages,
@@ -989,8 +1045,12 @@ export async function POST(req: NextRequest) {
           route: 'api/ai/analyze-quote',
           app_name: APP_NAME,
           fallback: modelName === FALLBACK_MODEL,
+          onboarding_preview: isPreview,
         },
-      })
+      }
+      const { data } = isPreview
+        ? await callAIForOnboardingPreview<QuoteModelResponse>(params)
+        : await callAI<QuoteModelResponse>(params)
 
       return parseQuotesFromAIRaw(data.choices?.[0]?.message?.content ?? '')
     }
@@ -1002,10 +1062,12 @@ export async function POST(req: NextRequest) {
       if (fastErr instanceof AIQuotaExceededError || fastErr instanceof AIModuleDisabledError || fastErr instanceof AIRateLimitError || fastErr instanceof AIProviderCreditError) {
         throw fastErr
       }
-      console.warn('[ai/analyze-quote] fast model error, trying fallback', fastErr instanceof Error ? fastErr.message : fastErr)
+      if (!isPreview) {
+        console.warn('[ai/analyze-quote] fast model error, trying fallback', fastErr instanceof Error ? fastErr.message : fastErr)
+      }
     }
     if (!quotes || quoteNeedsFallback(quotes)) {
-      console.warn('[ai/analyze-quote] fast model insufficient, trying fallback')
+      if (!isPreview) console.warn('[ai/analyze-quote] fast model insufficient, trying fallback')
       quotes = await callQuoteModel(FALLBACK_MODEL, FALLBACK_MODEL_TIMEOUT_MS)
     }
 
@@ -1048,11 +1110,16 @@ export async function POST(req: NextRequest) {
     quotes = pricingAfterNormalization.quotes
 
     const result: AIQuoteMultiResult = { quotes }
-
+    if (isPreview && new TextEncoder().encode(JSON.stringify(result)).byteLength > AIQuoteDraftMaxBytes) {
+      return NextResponse.json({ error: 'Aperçu indisponible.' }, { status: 500 })
+    }
     return NextResponse.json(result)
-  } catch (err: any) {
+  } catch (err: unknown) {
+    if (isPreview) {
+      return NextResponse.json({ error: 'L’aperçu est indisponible. Tu peux continuer avec un devis manuel.' }, { status: 503 })
+    }
     if (err instanceof AIQuotaExceededError) {
-      return NextResponse.json({ error: 'Quota mensuel d\'analyses de devis atteint.' }, { status: 402 })
+      return NextResponse.json({ error: 'Quota mensuel d’analyses de devis atteint.' }, { status: 402 })
     }
     if (err instanceof AIModuleDisabledError) {
       return NextResponse.json({ error: 'Module IA devis désactivé pour cette organisation.' }, { status: 403 })
@@ -1064,6 +1131,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Vérifie ton solde et ta connexion dans « Mon budget IA ».' }, { status: 402 })
     }
     console.error('[ai/analyze-quote]', err)
-    return NextResponse.json({ error: 'Erreur lors de l\'analyse IA' }, { status: 500 })
+    return NextResponse.json({ error: 'Erreur lors de l’analyse IA' }, { status: 500 })
   }
 }
+

@@ -1,66 +1,110 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { AIRateLimitError, callAI } from '@/lib/ai/callAI'
+import { AIRateLimitError, callAI, callAIForOnboardingPreview } from '@/lib/ai/callAI'
 import { AIQuotaExceededError } from '@/lib/quota'
 import { getCurrentMembershipContext, hasPermission } from '@/lib/data/queries/membership'
+import {
+  consumeOnboardingPreviewLimit,
+  parseBoundedAudioRequest,
+  resolveOnboardingPreviewAccess,
+} from '@/lib/ai/onboarding-preview'
 
 const TRANSCRIPTION_MODEL = 'mistralai/voxtral-mini-transcribe'
+const MAX_PREVIEW_TRANSCRIPTION_CHARS = 4_000
 
 export async function POST(req: NextRequest) {
+  const previewModes = req.nextUrl.searchParams.getAll('preview')
+  if (previewModes.length > 1 || (previewModes.length === 1 && previewModes[0] !== 'onboarding')) {
+    return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 })
+  }
+  const isPreview = previewModes[0] === 'onboarding'
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non authentifié' }, { status: 401 })
 
-  // Utilisée à la fois par la dictée du générateur de devis (ai.terrain) et par le
-  // micro du chat Sarah (ai.sarah) : accepter l'une ou l'autre plutôt que de restreindre
-  // à owner/admin, qui excluait les employés ayant pourtant accès à ces fonctionnalités.
-  const [terrainAllowed, sarahAllowed] = await Promise.all([
-    hasPermission('ai.terrain'),
-    hasPermission('ai.sarah'),
-  ])
-  if (!terrainAllowed && !sarahAllowed) {
-    return NextResponse.json({ error: 'permission_denied', code: 'permission_denied' }, { status: 403 })
-  }
-
-  const currentMembership = await getCurrentMembershipContext()
-
-
-  const orgId = currentMembership?.organizationId
-  if (!orgId) {
-    return NextResponse.json({ error: 'Organisation introuvable.' }, { status: 403 })
-  }
-
-  const formData = await req.formData()
-  const audio = formData.get('audio')
-
-  if (!audio || !(audio instanceof Blob)) {
-    return NextResponse.json({ error: 'Fichier audio requis' }, { status: 400 })
+  let organizationId: string
+  let audio: Blob
+  if (isPreview) {
+    const access = await resolveOnboardingPreviewAccess(user)
+    if (!access.allowed) {
+      return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
+    }
+    organizationId = access.organizationId
+    if (!await consumeOnboardingPreviewLimit(user.id, req.headers)) {
+      return NextResponse.json({ error: 'Tu as atteint la limite d’aperçus. Réessaie demain.' }, { status: 429 })
+    }
+    const parsed = await parseBoundedAudioRequest(req)
+    if (!parsed.ok) {
+      const error = parsed.status === 413
+        ? 'Enregistrement trop volumineux.'
+        : parsed.status === 415
+          ? 'Format audio non pris en charge.'
+          : 'Enregistrement invalide.'
+      return NextResponse.json({ error }, { status: parsed.status })
+    }
+    audio = parsed.audio
+  } else {
+    const [terrainAllowed, sarahAllowed] = await Promise.all([
+      hasPermission('ai.terrain'),
+      hasPermission('ai.sarah'),
+    ])
+    if (!terrainAllowed && !sarahAllowed) {
+      return NextResponse.json({ error: 'permission_denied', code: 'permission_denied' }, { status: 403 })
+    }
+    const membership = await getCurrentMembershipContext()
+    if (!membership?.organizationId) {
+      return NextResponse.json({ error: 'Organisation introuvable.' }, { status: 403 })
+    }
+    organizationId = membership.organizationId
+    const recording = (await req.formData()).get('audio')
+    if (!(recording instanceof Blob)) {
+      return NextResponse.json({ error: 'Fichier audio requis' }, { status: 400 })
+    }
+    audio = recording
   }
 
   const transcriptionForm = new FormData()
-  transcriptionForm.append('file', audio, audio.type.includes('mp4') ? 'recording.m4a' : 'recording.webm')
+  const mimeType = audio.type.split(';', 1)[0]?.trim().toLowerCase()
+  const filename = mimeType === 'audio/mp4' ? 'recording.m4a'
+    : mimeType === 'audio/wav' || mimeType === 'audio/x-wav' ? 'recording.wav'
+      : mimeType === 'audio/ogg' ? 'recording.ogg'
+        : mimeType === 'audio/mpeg' ? 'recording.mp3'
+          : mimeType === 'audio/aac' ? 'recording.aac'
+            : 'recording.webm'
+  transcriptionForm.append('file', audio, filename)
   transcriptionForm.append('model', TRANSCRIPTION_MODEL)
   transcriptionForm.append('language', 'fr')
 
   try {
-    const result = await callAI<{ text: string }>({
-      organizationId: orgId,
-      provider: 'openrouter',
-      feature: 'voice_transcription',
+    const params = {
+      organizationId,
+      provider: 'openrouter' as const,
+      feature: 'voice_transcription' as const,
       model: TRANSCRIPTION_MODEL,
-      inputKind: 'audio',
-      request: { body: transcriptionForm, timeoutMs: 30000 },
-    })
-
-    return NextResponse.json({ text: result.data.text ?? '' })
-  } catch (err: unknown) {
-    if (err instanceof AIRateLimitError) {
-      return NextResponse.json({ error: err.message }, { status: 429 })
+      inputKind: 'audio' as const,
+      request: { body: transcriptionForm, timeoutMs: 30_000 },
+      metadata: { route: 'api/ai/transcribe-audio', onboarding_preview: isPreview },
     }
-    if (err instanceof AIQuotaExceededError) {
+    const result = isPreview
+      ? await callAIForOnboardingPreview<{ text?: string }>(params)
+      : await callAI<{ text?: string }>(params)
+    const text = typeof result.data.text === 'string' ? result.data.text : ''
+    if (isPreview && text.length > MAX_PREVIEW_TRANSCRIPTION_CHARS) {
+      return NextResponse.json({ error: 'La dictée est trop longue. Réduis-la avant de continuer.' }, { status: 422 })
+    }
+    return NextResponse.json({ text: isPreview ? text.trim() : text })
+  } catch (error: unknown) {
+    if (isPreview) {
+      return NextResponse.json({ error: 'La dictée est indisponible. Tu peux écrire ta demande.' }, { status: 503 })
+    }
+    if (error instanceof AIRateLimitError) {
+      return NextResponse.json({ error: error.message }, { status: 429 })
+    }
+    if (error instanceof AIQuotaExceededError) {
       return NextResponse.json({ error: 'Quota mensuel de saisie vocale atteint.' }, { status: 402 })
     }
-    const msg = err instanceof Error ? err.message : 'Erreur transcription'
-    return NextResponse.json({ error: msg }, { status: 500 })
+    const message = error instanceof Error ? error.message : 'Erreur transcription'
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

@@ -88,14 +88,8 @@
 .secondaryLine,
 .avatar,
 .value {
-  background: linear-gradient(
-    90deg,
-    var(--at-remplissage) 25%,
-    color-mix(in srgb, var(--at-remplissage) 40%, transparent) 50%,
-    var(--at-remplissage) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  background: var(--at-remplissage);
+  animation: shimmer 1s ease-in-out alternate 4;
 }
 
 .line,
@@ -110,13 +104,8 @@
 }
 
 @keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-
-  to {
-    background-position: -100% 0;
-  }
+  from { opacity: .48; }
+  to { opacity: 1; }
 }
 
 .page {
@@ -126,7 +115,7 @@
   flex-direction: column;
   gap: var(--at-espace-24);
   width: 100%;
-  max-width: 1080px;
+  max-width: 1104px;
   margin-inline: auto;
   padding: var(--at-espace-24) var(--at-espace-16);
 }

@@ -20,9 +20,10 @@ import type { SituationsSummary } from '@/lib/data/queries/invoices'
 import { todayParis } from '@/lib/utils'
 import { roundMoney } from '@/lib/utils/money'
 import { getClientDisplayName } from '@/lib/client'
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, Check } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus, Check, FileText } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { Hud } from '@/components/ui/Hud'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { Menu } from '@/components/ui/Menu'
@@ -716,7 +717,7 @@ export default function FinancesClient({
 
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>{activeTab === 'received' ? 'Factures fournisseurs' : fmtYM(month)}</p>
+            {activeTab === 'received' && <p className={screen.kicker}>Factures fournisseurs</p>}
             <h1 className={screen.title}>Documents</h1>
           </div>
           <div className={styles.actions}>
@@ -725,7 +726,7 @@ export default function FinancesClient({
               items={listMenu}
               trigger={<button type="button" className={screen.round} aria-label="Plus d'options"><MoreHorizontal size={20} aria-hidden="true" /></button>}
             />
-            {createPrimary ? (
+            {createPrimary && (!listIsEmpty || filtersActive) ? (
               <>
                 <Button size="md" className={styles.createWide} onClick={createPrimary.onClick}>{createPrimary.label}</Button>
                 <button type="button" className={styles.createRound} onClick={createPrimary.onClick} aria-label={createPrimary.label}>
@@ -746,13 +747,6 @@ export default function FinancesClient({
           />
           <p className={styles.summary}>{summary}</p>
         </div>
-        {activeTab === 'received' && (
-          <p className={screen.note}>
-            {canAllocateReceivedInvoices
-              ? 'Si le PDF original est disponible, compare-le aux montants HT et à la TVA par chantier. Pour corriger, choisis « Modifier la répartition ».'
-              : 'Ouvre une facture pour consulter ses montants HT et sa TVA par chantier, ainsi que son PDF original s’il est disponible.'}
-          </p>
-        )}
         {splitSegments.some(seg => seg.value > 0) && <SplitBar className={styles.split} label={splitLabel} segments={splitSegments} />}
 
         <div className={styles.searchRow}>
@@ -788,21 +782,17 @@ export default function FinancesClient({
         </div>
 
         {listIsEmpty ? (
-          <div className={`${screen.empty} ${styles.emptyBlock}`}>
-            <b>{filtersActive ? `Aucun ${noun} ne correspond` : activeTab === 'received' ? "Aucune facture reçue pour l'instant" : `Aucun${activeTab === 'invoices' ? 'e' : ''} ${noun} ce mois-ci`}</b>
-            {filtersActive
-              ? 'Essaie un autre statut ou une autre recherche.'
-              : activeTab === 'received'
-                ? canProcessReceivedInvoices
-                  ? 'Ajoute une facture fournisseur avec son PDF original, puis répartis son montant HT par chantier.'
-                  : 'Les factures reçues par ta plateforme de facturation électronique apparaîtront ici.'
-                : 'Change de mois, ou crée un document.'}
-            {filtersActive ? (
-              <div className={styles.emptyAction}>
-                <Button variant="secondary" size="md" onClick={() => { setStatusFilter('all'); setSearchTerm(''); setPage(1) }}>Effacer les filtres</Button>
-              </div>
-            ) : null}
-          </div>
+          filtersActive ? (
+            <EmptyState icon={FileText} title={activeTab === 'quotes' ? 'Aucun devis trouvé' : 'Aucune facture trouvée'}
+              actionLabel="Effacer les filtres" onAction={() => { setStatusFilter('all'); setSearchTerm(''); setPage(1) }} />
+          ) : (
+            (() => {
+              const title = activeTab === 'received' ? 'Aucune facture reçue' : activeTab === 'quotes' ? 'Aucun devis ce mois-ci' : 'Aucune facture ce mois-ci'
+              return createPrimary
+                ? <EmptyState icon={FileText} title={title} actionLabel={createPrimary.label} onAction={createPrimary.onClick} />
+                : <EmptyState icon={FileText} title={title} />
+            })()
+          )
         ) : (
           <section className={screen.group} aria-label={`Liste des ${noun}s`}>
             <ul className={screen.list}>
@@ -900,7 +890,7 @@ export default function FinancesClient({
           if (canSendQuote && (q.status === 'sent' || q.status === 'viewed') && primary?.label !== 'Marquer accepté') next.push(<ListRow key="acc" title="Marquer accepté" description="Le client a donné son accord" onClick={() => run(() => handleMarkQuoteAccepted(q.id), `${q.number ?? 'Devis'} accepté`)} />)
           if (canCreateInvoice && acceptedLike(q.status)) {
             if (primary?.label !== "Générer l'acompte") next.push(<ListRow key="dep" title="Générer l'acompte" description="Taux et échéances au choix" onClick={() => openDeposit(q)} />)
-            next.push(<ListRow key="ch" title="Créer le chantier" description="À partir de ce devis" onClick={() => run(() => handleCreateChantierFromQuote(q.id))} />)
+            next.push(<ListRow key="ch" title="Créer le chantier" onClick={() => run(() => handleCreateChantierFromQuote(q.id))} />)
           }
           if (canCreateSolde && acceptedLike(q.status)) {
             next.push(<ListRow key="balance" title="Créer le solde" description="Calculé sur les lignes du devis et les factures déjà émises" pending={balanceLoadingId === q.id} onClick={() => { void handleCreateBalance(q.id) }} />)

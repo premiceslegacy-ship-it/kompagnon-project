@@ -265,17 +265,17 @@
   html[data-atelier-surface="app"],
   [data-atelier-auth-surface] {
     --font-jakarta: var(--font-geist);
-    --at-fond-rgb: 242 242 247;
-    --at-carte-rgb: 253 253 254;
-    --at-carte-2-rgb: 242 242 247;
-    --at-encre-rgb: 26 26 26;
-    --at-encre-2-rgb: 110 110 111;
-    --at-encre-3-rgb: 146 146 146;
-    --at-trait-rgb: 216 216 217;
-    --at-remplissage-rgb: 230 230 231;
+    --at-fond-rgb: 248 247 243;
+    --at-carte-rgb: 255 255 255;
+    --at-carte-2-rgb: 243 241 235;
+    --at-encre-rgb: 31 30 27;
+    --at-encre-2-rgb: 94 92 87;
+    --at-encre-3-rgb: 111 108 102;
+    --at-trait-rgb: 220 217 209;
+    --at-remplissage-rgb: 235 233 227;
     --at-accent-rgb: 255 159 28;
     --at-sur-accent-rgb: 13 13 13;
-    --at-accent-texte-rgb: 176 93 0;
+    --at-accent-texte-rgb: 158 78 0;
     --at-hausse-rgb: 52 199 89;
     --at-baisse-rgb: 255 59 48;
     --at-alerte-rgb: var(--at-accent-rgb);
@@ -410,8 +410,8 @@
     --at-interligne-sous-titre: 20px;
     --at-approche-sous-titre: -0.23px;
     --at-poids-sous-titre: 400;
-    --at-taille-note: 13px;
-    --at-interligne-note: 18px;
+    --at-taille-note: 15px;
+    --at-interligne-note: 20px;
     --at-approche-note: -0.08px;
     --at-poids-note: 400;
     --at-taille-legende-1: 12px;
@@ -456,7 +456,7 @@
     --at-rayon-carte-web-petite: 18px;
     --at-rayon-pilule: 999px;
 
-    --at-duree-appui: 0.1s;
+    --at-duree-appui: 90ms;
     --at-duree-apparition: 0.24s;
     --at-duree-deplacement: 0.3s;
     --at-duree-couleur: 0.32s;

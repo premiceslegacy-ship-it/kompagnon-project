@@ -6,9 +6,9 @@
   height: 22px;
   color: color-mix(in srgb, var(--status-color) var(--at-sens-texte-badge), var(--at-encre));
   font-family: var(--font-inter);
-  font-size: var(--at-taille-legende-1);
+  font-size: 15px;
   font-weight: 600;
-  line-height: var(--at-interligne-legende-1);
+  line-height: 20px;
   letter-spacing: var(--at-approche-legende-1);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

@@ -2,6 +2,7 @@
 // @atelier-migrated
 
 import { Avatar } from '@/components/ui/Avatar'
+import { Inbox } from 'lucide-react'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -21,7 +22,6 @@ export default function RequestsClient({ initialRequests }: { initialRequests: Q
       <div className={screen.page}>
         <header className={screen.header}>
           <div>
-            <p className={screen.kicker}>Reçues par ton formulaire public</p>
             <h1 className={screen.title}>{q.newCount > 0 ? `${q.newCount} nouvelle${q.newCount > 1 ? 's' : ''} demande${q.newCount > 1 ? 's' : ''}` : 'Demandes de devis'}</h1>
           </div>
         </header>
@@ -39,9 +39,8 @@ export default function RequestsClient({ initialRequests }: { initialRequests: Q
           {q.filtered.length === 0 ? (
             <EmptyState
               title={q.filter === 'new' ? 'Aucune nouvelle demande' : 'Aucune demande pour le moment'}
-              description={q.filter === 'new'
-                ? 'Toutes les demandes ont été traitées.'
-                : 'Partage le lien de ton formulaire à tes prospects pour recevoir des demandes ici.'}
+              icon={Inbox}
+              description={q.filter === 'new' ? undefined : 'Partage ton formulaire pour recevoir des demandes.'}
             />
           ) : (
             <ListGroup>

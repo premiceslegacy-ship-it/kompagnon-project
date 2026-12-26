@@ -20,7 +20,7 @@
 }
 
 .body {
-  margin-top: 18px;
+  margin-top: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -33,11 +33,6 @@
     grid-template-rows: min-content 1fr;
     gap: 16px 28px;
     align-items: start;
-  }
-
-
-  .body {
-    margin-top: 0;
   }
 }
 
@@ -62,14 +57,18 @@
 
 .nextLabel {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
   color: var(--at-encre-2);
-  font: 600 13px/18px var(--font-inter);
+  font: 600 15px/20px var(--font-inter);
 }
 
 .nextTitle {
-  margin: 2px 0 0;
+  margin: 6px 0 0;
   color: var(--at-encre);
-  font: 600 17px/22px var(--font-inter);
+  font: 600 21px/25px var(--font-geist);
   letter-spacing: -0.022em;
   overflow-wrap: anywhere;
 }
@@ -77,12 +76,12 @@
 .nextSub {
   margin: 2px 0 0;
   color: var(--at-encre-2);
-  font: 400 13px/18px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
 }
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 16px;
   padding-top: 14px;
@@ -96,7 +95,7 @@
 .statKey {
   display: block;
   color: var(--at-encre-2);
-  font: 500 13px/18px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
 }
 
 .statValue {
@@ -141,8 +140,10 @@
   border: 1.5px solid var(--at-encre-3);
   border-radius: 50%;
   color: var(--at-sur-accent);
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition: transform 180ms var(--at-courbe-ressort-vif);
 }
+
+.tick:active .tickDot { transform: scale(.86); transition-duration: var(--at-duree-appui); }
 
 .tickDot svg {
   width: 14px;
@@ -366,7 +367,7 @@
 .kpiLabel {
   margin: 0;
   color: var(--at-encre-2);
-  font: 600 13px/18px var(--font-inter);
+  font: 600 15px/20px var(--font-inter);
 }
 
 .kpiValue {
@@ -381,7 +382,7 @@
 .kpiSub {
   margin: 2px 0 0;
   color: var(--at-encre-2);
-  font: 400 13px/18px var(--font-inter);
+  font: 400 15px/20px var(--font-inter);
 }
 
 .kpiButton {
@@ -430,15 +431,6 @@
   min-width: 0;
 }
 
-@media (max-width: 560px) {
-  .headerText {
-    flex: 1 1 100%;
-  }
-
-  .header > :last-child {
-    margin-inline-start: auto;
-  }
-}
 
 /* Argent : choix de la vue, puis l'action principale de la vue juste dessous. */
 .argentViews {

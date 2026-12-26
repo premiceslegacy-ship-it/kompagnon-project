@@ -2,16 +2,14 @@
 // @atelier-migrated
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
 import { useNavigationAccess } from './NavigationAccess'
 import { NavigationIcon } from './NavigationIcon'
 import { LinkPending } from '@/components/ui/Pending'
 import { activeNavigationPlace } from './navigation'
 import styles from './TabBar.module.css'
 
-export function TabBar() {
+export function TabBar({ pathname }: { pathname: string }) {
   const { model } = useNavigationAccess()
-  const pathname = usePathname() || '/dashboard'
   const activePlace = activeNavigationPlace(pathname)
 
   return (

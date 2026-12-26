@@ -15,8 +15,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--at-espace-12);
-  padding-inline: var(--at-espace-16);
-  margin-block-end: 6px;
+  margin-block-end: 10px;
 }
 
 .heading {
@@ -206,7 +205,7 @@ button.rowAction[aria-busy='true'] {
 }
 
 .description {
-  margin: 6px 16px 0;
+  margin: 8px 0 0;
   color: var(--at-encre-2);
   font-family: var(--font-inter);
   font-size: var(--at-taille-note);

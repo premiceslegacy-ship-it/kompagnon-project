@@ -76,7 +76,7 @@ const nextConfig = {
                 // Le groupe de routes (app) n'apparaît pas dans l'URL réelle : on liste donc
                 // ses segments explicitement plutôt qu'un pattern '/(app)/(.*)' qui ne matche
                 // jamais rien et laissait silencieusement microphone=() bloquer tout accès.
-                source: '/:section(dashboard|clients|chantiers|finances|devis|catalog|contracts|rapports|requests|settings|atelier-ia|kompagnon-ia|orsayn)/:rest*',
+                source: '/:section(onboarding|dashboard|clients|chantiers|finances|devis|catalog|contracts|rapports|requests|settings|atelier-ia|kompagnon-ia|orsayn)/:rest*',
                 headers: [
                     {
                         key: 'Permissions-Policy',
@@ -84,6 +84,10 @@ const nextConfig = {
                     },
                 ],
             },
+            ...(process.env.NODE_ENV === 'development' ? [{
+                source: '/design/arrivee',
+                headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=self, geolocation=()' }],
+            }] : []),
         ];
     },
 };

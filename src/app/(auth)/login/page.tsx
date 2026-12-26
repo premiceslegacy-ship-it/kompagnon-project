@@ -15,7 +15,6 @@ export default function AuthPage() {
   return (
     <AuthLayout
       title={mode === 'login' ? 'Bon retour' : 'Crée ton compte'}
-      subtitle={mode === 'login' ? 'Tes devis et tes chantiers t’attendent.' : 'Juste après, tu prépares ton premier devis.'}
     >
       {mode === 'login' && searchParams.get('session') === 'expired' && (
         <AuthNotice tone="warning">Ta session a expiré. Reconnecte-toi pour reprendre.</AuthNotice>

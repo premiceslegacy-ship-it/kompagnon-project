@@ -5,7 +5,6 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding-bottom: 4px;
 }
 
 .segmentRow {
@@ -33,7 +32,7 @@
 }
 
 .searchRow {
-  margin-top: 12px;
+  margin-top: 20px;
 }
 
 .chips {
@@ -60,6 +59,14 @@
   letter-spacing: -0.014em;
   white-space: nowrap;
   cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip, .chipIcon, .chipLabel, .createRound { transition: transform 220ms var(--at-courbe-ressort-vif); }
+  .chip:active, .chipIcon:active, .chipLabel:active, .createRound:active {
+    transform: scale(.965);
+    transition-duration: var(--at-duree-appui);
+  }
 }
 
 .chip[data-on='true'] {
@@ -108,21 +115,11 @@
 
 .lateNote {
   color: var(--at-danger-texte);
-  font: 600 13px/18px var(--font-inter);
+  font: 600 15px/20px var(--font-inter);
 }
 
 .late {
   color: var(--at-danger-texte);
-}
-
-.emptyBlock {
-  margin-top: 24px;
-}
-
-.emptyAction {
-  display: flex;
-  justify-content: center;
-  margin-top: 14px;
 }
 
 .pager {
@@ -219,7 +216,7 @@
 
 .total small {
   color: var(--at-encre-2);
-  font: 500 13px/18px var(--font-inter);
+  font: 500 15px/20px var(--font-inter);
 }
 
 .total b {

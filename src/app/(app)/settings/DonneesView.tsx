@@ -34,7 +34,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
   return (
     <div className={local.detail}>
       <div className={local.sections}>
-        <ListGroup title="Pages publiques" description="Nos engagements sur la gestion et la protection de tes données métier et personnelles.">
+        <ListGroup title="Pages publiques">
           <ListRow title="Politique de confidentialité" href={LEGAL_PATHS.privacy} target="_blank" rel="noopener noreferrer" />
           <ListRow title="Conditions d’utilisation" href={LEGAL_PATHS.terms} target="_blank" rel="noopener noreferrer" />
           <ListRow title="Mentions légales" href={LEGAL_PATHS.legal} target="_blank" rel="noopener noreferrer" />
@@ -82,7 +82,7 @@ export default function DonneesView({ q }: { q: SettingsState }) {
         </div>
 
         <ListGroup title="Dernières sauvegardes">
-          {exports.length === 0 && <ListRow title="Aucune sauvegarde pour l’instant" description="Génère-en une ci-dessus." />}
+          {exports.length === 0 && <ListRow title="Aucune sauvegarde pour l’instant" />}
           {exports.map(item => {
             const status = backupStatus(item.status)
             const details = [

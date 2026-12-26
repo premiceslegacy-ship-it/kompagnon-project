@@ -18,3 +18,14 @@
   font: 500 15px/20px var(--font-inter);
   cursor: pointer;
 }
+
+.recovering,
+.recoveryError {
+  margin: 0 auto 20px;
+  color: var(--at-encre);
+  font: 500 15px/22px var(--font-inter);
+  text-align: center;
+}
+
+.recovering { padding: 20px; }
+.recoveryError a { font-weight: 650; text-underline-offset: 3px; }

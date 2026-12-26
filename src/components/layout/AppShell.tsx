@@ -158,13 +158,13 @@ export function AppShell({
               </div>
             )}
             <div className={styles.layout}>
-              <Sidebar />
+              <Sidebar pathname={pathname} />
               <div className={styles.main}>
                 {pathname !== '/entreprise' && <NavigationCommands variant="mobile" className={styles.mobileCommands} />}
                 <RouteShortcuts />
                 {children}
               </div>
-              <TabBar />
+              <TabBar pathname={pathname} />
             </div>
           </div>
           <AuthorizedSarahWidget

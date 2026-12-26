@@ -2,6 +2,8 @@
 
 import { createElement, useId } from 'react'
 import { Button } from './Button'
+import { IconTile } from './IconTile'
+import type { LucideIcon } from 'lucide-react'
 import { HEADING_TAGS, type HeadingLevel } from './heading-level'
 import styles from './EmptyState.module.css'
 
@@ -11,7 +13,8 @@ type EmptyStateAction =
 
 export type EmptyStateProps = {
   title: string
-  description: string
+  description?: string
+  icon?: LucideIcon
   headingLevel?: HeadingLevel
   className?: string
 } & EmptyStateAction
@@ -20,6 +23,7 @@ export type EmptyStateProps = {
 export function EmptyState({
   title,
   description,
+  icon,
   actionLabel,
   onAction,
   actionLoading = false,
@@ -34,12 +38,11 @@ export function EmptyState({
     <section
       className={className ? `${styles.root} ${className}` : styles.root}
       aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      aria-describedby={description ? descriptionId : undefined}
     >
+      {icon && <IconTile icon={icon} tone="orange" size={48} />}
       {heading}
-      <p id={descriptionId} className={styles.description}>
-        {description}
-      </p>
+      {description && <p id={descriptionId} className={styles.description}>{description}</p>}
       {onAction ? (
         <Button
           variant="primary"

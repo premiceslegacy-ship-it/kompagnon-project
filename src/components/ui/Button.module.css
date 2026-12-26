@@ -40,11 +40,7 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    transform var(--at-duree-appui) var(--at-courbe-appui),
-    filter var(--at-duree-couleur) var(--at-courbe-couleur),
-    background-color var(--at-duree-couleur) var(--at-courbe-couleur),
-    color var(--at-duree-couleur) var(--at-courbe-couleur);
+  transition: transform 220ms cubic-bezier(.23, 1, .32, 1);
 }
 
 
@@ -55,8 +51,8 @@
 }
 
 .button:active:not(:disabled):not([aria-disabled='true']) {
-  transform: scale(0.97);
-  filter: brightness(0.95);
+  transform: scale(.965);
+  transition-duration: var(--at-duree-appui);
 }
 
 .button:disabled,

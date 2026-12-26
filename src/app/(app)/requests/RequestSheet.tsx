@@ -82,7 +82,7 @@ export function RequestSheet({ request, patch, onClose }: { request: QuoteReques
 
           {converted ? (
             <ListGroup>
-              <ListRow title="Lead créé" description="Cette demande a déjà été convertie" />
+              <ListRow title="Lead créé" />
               {request.quote_id && <ListRow title="Voir le devis" className={styles.accentRow} onClick={() => a.openQuote(request.quote_id!)} />}
             </ListGroup>
           ) : (

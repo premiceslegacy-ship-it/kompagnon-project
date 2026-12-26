@@ -6,17 +6,13 @@ import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
-import { sendEmail } from '@/lib/email'
-import { buildInviteEmail } from '@/lib/email/templates'
-import { authUserExistsByEmail, buildInvitationCallbackUrl } from '@/lib/auth/invitation-link'
-import { canAssignRoleToCurrentUser } from '@/lib/data/queries/roles'
 import {
+  getBusinessActivityById,
   normalizeSecondaryActivityIds,
   resolveBusinessSelection,
   type BusinessActivityId,
-  type BusinessProfileConfig,
 } from '@/lib/catalog-context'
-import { seedStarterPresetsIfNeeded, seedStarterClausesIfNeeded } from '@/lib/data/mutations/catalog-seed'
+import { seedStarterPresetsIfNeeded } from '@/lib/data/mutations/catalog-seed'
 import { getEligibleVerticalPack } from '@/lib/vertical-packs'
 import {
   normalizeBic,
@@ -36,6 +32,9 @@ import {
   ensureLockedEntitlement,
   registerSelfServiceOrganization,
 } from '@/lib/data/mutations/subscription-self-service-server'
+
+import { createQuoteFromAIResult } from '@/lib/data/mutations/quotes'
+import { AIQuoteDraftMaxBytes, AIQuoteDraftSchema, CreateQuoteSchema, type AIQuoteDraftInput } from '@/lib/validations/quotes'
 
 const ONBOARDED_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -79,28 +78,20 @@ function buildOrganizationCatalogDefaults(activityId: BusinessActivityId) {
 }
 
 function formString(formData: FormData, key: string): string {
-  return ((formData.get(key) as string | null) ?? '').trim()
+  const value = formData.get(key)
+  return typeof value === 'string' ? value.trim() : ''
 }
 
-// N'active rien : sert juste à retenir si le client a exprimé le souhait d'activer
-// la facturation électronique dès que possible, pour lui en afficher le rappel dans
-// ses réglages. La vraie connexion Super PDP se fait uniquement depuis /settings — le
-// callback OAuth externe n'a pas de retour possible vers l'onboarding.
-async function saveEinvoicingOnboardingIntent(admin: ReturnType<typeof createAdminClient>, organizationId: string, formData: FormData) {
-  const intent = formString(formData, 'einvoicing_intent')
-  if (intent !== 'activate' && intent !== 'later') return
-  const { error } = await admin
-    .from('organization_einvoicing_config')
-    .upsert({ organization_id: organizationId, onboarding_intent: intent }, { onConflict: 'organization_id' })
-  if (error) console.error('[saveEinvoicingOnboardingIntent]', error)
-}
 
 function buildOrganizationUpdateFromForm(formData: FormData) {
   const companyName = formString(formData, 'company_name')
+  const activityId = formString(formData, 'business_activity')
+  const activity = getBusinessActivityById(activityId)
+  if (!activity) return { error: 'missing_fields' as const }
   const selection = resolveBusinessSelection({
-    activityId: (formData.get('business_activity') as string | null) ?? null,
-    businessProfile: (formData.get('business_profile') as string | null) ?? null,
-    sector: (formData.get('sector') as string | null) ?? null,
+    activityId: activity.id,
+    businessProfile: formString(formData, 'business_profile') || null,
+    sector: formString(formData, 'sector') || null,
   })
   const secondaryActivityIdsRaw = formString(formData, 'secondary_activity_ids')
   let secondaryActivityIds: BusinessActivityId[] = []
@@ -213,203 +204,41 @@ async function finalizeSelfServiceAccess(user: { user_metadata?: Record<string, 
 }
 
 
-/**
- * Finalise l'onboarding :
- * 1. Met à jour l'organisation créée auto lors du signup (trigger SQL).
- * 2. Envoie les invitations email (optionnel).
- * 3. Marque profiles.onboarding_done = true.
- * Redirige vers /dashboard en cas de succès.
- */
-export async function completeOnboarding(formData: FormData) {
-  const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
-
-  const orgForm = buildOrganizationUpdateFromForm(formData)
-  if ('error' in orgForm) redirect(`/onboarding?error=${orgForm.error}`)
-
-  // L'organisation est créée automatiquement par le trigger on_auth_user_created_init_org
-  const organizationId = await getCurrentOrganizationId()
-  if (!organizationId) redirect('/onboarding?error=org_not_found')
-
-  // Mettre à jour l'organisation avec les infos saisies
-  const { error: orgError } = await supabase
-    .from('organizations')
-    .update(orgForm.update)
-    .eq('id', organizationId)
-
-  if (orgError) {
-    console.error('[completeOnboarding] org update error:', orgError?.message)
-    redirect('/onboarding?error=org_update_failed')
-  }
-
-  // Traiter les invitations (champs invite_email_0, invite_role_0, invite_email_1, …)
-  const admin = createAdminClient()
-  await saveEinvoicingOnboardingIntent(admin, organizationId, formData)
-  const eligiblePack = getEligibleVerticalPack(orgForm.selection.activity.id)
-  await seedStarterPresetsIfNeeded({
-    admin,
-    organizationId,
-    createdBy: user.id,
-    starterPresets: [...orgForm.selection.profileConfig.starterPresets, ...(eligiblePack?.starterPresets ?? [])],
-  })
-  await seedStarterClausesIfNeeded({
-    admin,
-    organizationId,
-    starterClauses: [...(orgForm.selection.profileConfig.starterClauses ?? []), ...(eligiblePack?.starterClauses ?? [])],
-  })
-  const inviteErrors: string[] = []
-
-  // Récupérer le profil de l'invitant et les infos org pour les emails
-  const [{ data: profile }, { data: org }] = await Promise.all([
-    supabase.from('profiles').select('full_name').eq('id', user.id).single(),
-    admin.from('organizations').select('name, email_from_address, logo_url').eq('id', organizationId!).single(),
-  ])
-
-  let i = 0
-  while (true) {
-    const email = (formData.get(`invite_email_${i}`) as string | null)?.trim()
-    const roleId = (formData.get(`invite_role_${i}`) as string | null)?.trim()
-    if (!email) break
-
-    const normalizedEmail = email.toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || !roleId) {
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-    if (!(await canAssignRoleToCurrentUser(organizationId, roleId))) {
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-
-    let userExists: boolean
-    try {
-      userExists = await authUserExistsByEmail(admin, normalizedEmail)
-    } catch (error) {
-      console.error('[completeOnboarding] user lookup failed:', error)
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-    const { data: invitation, error: inviteInsertError } = await supabase
-      .from('invitations')
-      .insert({
-        organization_id: organizationId,
-        invited_by: user.id,
-        email: normalizedEmail,
-        role_id: roleId,
-        password_setup_required: !userExists,
-        expires_at: expiresAt,
-      })
-      .select('id')
-      .single()
-
-    if (inviteInsertError || !invitation) {
-      console.error('[completeOnboarding] invite insert error:', inviteInsertError?.message)
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-
-    const verificationType = userExists ? 'magiclink' : 'invite'
-    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-      type: verificationType,
-      email: normalizedEmail,
-    })
-
-    if (linkError || !linkData?.properties?.hashed_token) {
-      console.error('[completeOnboarding] generateLink error:', linkError?.message)
-      await admin.from('invitations').delete().eq('id', invitation.id).eq('organization_id', organizationId)
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-
-    let inviteUrl: string
-    try {
-      inviteUrl = buildInvitationCallbackUrl({
-        tokenHash: linkData.properties.hashed_token,
-        verificationType,
-        invitationId: invitation.id,
-      })
-    } catch (error) {
-      console.error('[completeOnboarding] callback URL error:', error)
-      await admin.from('invitations').delete().eq('id', invitation.id).eq('organization_id', organizationId)
-      inviteErrors.push(email)
-      i++
-      continue
-    }
-
-    const { subject, html } = buildInviteEmail({
-      orgName: org?.name ?? 'Ton entreprise',
-      logoUrl: org?.logo_url,
-      inviterName: profile?.full_name || user.email || 'Ton responsable',
-      inviteUrl,
-    })
-
-    const { error: sendError } = await sendEmail({
-      organizationId,
-      to: normalizedEmail,
-      subject,
-      html,
-      allowAtelierReplyTo: true,
-    })
-
-    if (sendError) {
-      console.error('[completeOnboarding] sendEmail error:', sendError)
-      await admin.from('invitations').delete().eq('id', invitation.id).eq('organization_id', organizationId)
-      inviteErrors.push(email)
-    }
-
-    i++
-  }
-
-  // Marquer onboarding_done = true
-  await supabase
-    .from('profiles')
-    .update({ onboarding_done: true })
-    .eq('id', user.id)
-
-  await setOnboardedCookie(user.id)
-  revalidatePath('/', 'layout')
-
-  await trackServerEvent(user.id, 'onboarding_completed', {
-    organization_id: organizationId,
-    flow: 'create_company',
-    invited_teammates: i,
-  })
-
-  const access = await finalizeSelfServiceAccess(user, organizationId)
-
-  if (inviteErrors.length > 0) {
-    const destination = withWelcome(access.destination)
-    const separator = destination.includes('?') ? '&' : '?'
-    redirect(`${destination}${separator}invite_errors=${encodeURIComponent(inviteErrors.join(','))}`)
-  }
-
-  redirect(withWelcome(access.destination))
-}
-
-/**
- * Finalise l'onboarding sans envoyer d'invitations.
- * Utilisé par le bouton "Passer cette étape".
- */
+/** Termine l’inscription sans invitation puis crée le devis conservé si l’accès est actif. */
 export async function skipInvites(formData: FormData) {
   const supabase = await createClient()
-
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
   if (!user) redirect('/login')
+
+  const requestedDestination = formString(formData, 'onboarding_destination')
+  let keptQuote: AIQuoteDraftInput | null = null
+  let idempotencyKey: string | null = null
+  if (requestedDestination === 'first-quote') {
+    const rawQuote = formString(formData, 'kept_quote_json')
+    const rawIdempotencyKey = formString(formData, 'kept_quote_idempotency_key')
+    if (
+      !rawQuote
+      || new TextEncoder().encode(rawQuote).byteLength > AIQuoteDraftMaxBytes
+      || !CreateQuoteSchema.shape.id.safeParse(rawIdempotencyKey).success
+    ) {
+      redirect('/onboarding?error=kept_quote_invalid')
+    }
+
+    let parsedJson: unknown
+    try {
+      parsedJson = JSON.parse(rawQuote)
+    } catch {
+      redirect('/onboarding?error=kept_quote_invalid')
+    }
+    const parsedQuote = AIQuoteDraftSchema.safeParse(parsedJson)
+    if (!parsedQuote.success) redirect('/onboarding?error=kept_quote_invalid')
+    keptQuote = parsedQuote.data
+    idempotencyKey = rawIdempotencyKey
+  }
 
   const orgForm = buildOrganizationUpdateFromForm(formData)
   if ('error' in orgForm) redirect(`/onboarding?error=${orgForm.error}`)
@@ -423,12 +252,11 @@ export async function skipInvites(formData: FormData) {
     .eq('id', organizationId)
 
   if (orgError) {
-    console.error('[skipInvites] org update error:', orgError?.message)
+    console.error('[skipInvites] org update error:', orgError.message)
     redirect('/onboarding?error=org_update_failed')
   }
 
   const skipAdmin = createAdminClient()
-  await saveEinvoicingOnboardingIntent(skipAdmin, organizationId, formData)
   const eligiblePack = getEligibleVerticalPack(orgForm.selection.activity.id)
   await seedStarterPresetsIfNeeded({
     admin: skipAdmin,
@@ -450,9 +278,16 @@ export async function skipInvites(formData: FormData) {
     invited_teammates: 0,
   })
   const access = await finalizeSelfServiceAccess(user, organizationId)
-  const requestedDestination = formString(formData, 'onboarding_destination')
-  if (requestedDestination === 'atelier-ia' && access.destination === '/dashboard') {
-    redirect('/atelier-ia?source=onboarding')
+  if (requestedDestination === 'manual-quote' && access.destination === '/dashboard') {
+    redirect('/finances/quote-editor')
+  }
+  if (requestedDestination === 'first-quote' && access.destination === '/dashboard' && keptQuote && idempotencyKey) {
+    const created = await createQuoteFromAIResult(keptQuote, { idempotencyKey })
+    if (created.error || !created.quoteId) {
+      console.error('[skipInvites] kept quote creation failed')
+      redirect('/dashboard?quote_creation=failed')
+    }
+    redirect(`/finances/quote-editor?id=${encodeURIComponent(created.quoteId)}&source=onboarding`)
   }
   redirect(withWelcome(access.destination))
 }
@@ -474,8 +309,8 @@ export async function joinViaCode(formData: FormData) {
 
   if (!user) redirect('/login')
 
-  const rawCode = (formData.get('join_code') as string | null)?.trim().toUpperCase()
-  const jobTitle = (formData.get('job_title') as string | null)?.trim() || null
+  const rawCode = formString(formData, 'join_code').toUpperCase()
+  const jobTitle = formString(formData, 'job_title') || null
 
   if (!rawCode) redirect('/onboarding?error=invalid_code')
 

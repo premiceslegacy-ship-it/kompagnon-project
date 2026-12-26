@@ -8,6 +8,7 @@ import { NavigationCommands } from '@/components/layout/NavigationCommands'
 import { NavigationIcon } from '@/components/layout/NavigationIcon'
 import { useNavigationAccess } from '@/components/layout/NavigationAccess'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
+import screen from '@/components/layout/Screen.module.css'
 import styles from './Entreprise.module.css'
 
 const ChevronRight = createLucideIcon('AtelierChevronRight', [
@@ -46,10 +47,10 @@ export default function EntreprisePage() {
   }, [router])
 
   return (
-    <main className={styles.root} aria-labelledby="entreprise-title">
-      <div className={styles.page}>
-        <header className={styles.header}>
-          <h1 className={styles.title} id="entreprise-title">Entreprise</h1>
+    <main className={screen.root} aria-labelledby="entreprise-title">
+      <div className={screen.page}>
+        <header className={screen.header}>
+          <h1 className={screen.title} id="entreprise-title">Entreprise</h1>
           <div className={styles.headerCommands}><NavigationCommands variant="mobile" /></div>
         </header>
         <div className={styles.profile}><NavigationCommands variant="profile" /></div>
