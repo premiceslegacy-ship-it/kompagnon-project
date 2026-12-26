@@ -72,7 +72,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
         {portalError && <p className={screen.error} role="alert">{portalError}</p>}
 
         {benefits.length > 0 && (
-          <ListGroup title="Ce que tu as avec cette offre">
+          <ListGroup title="Votre formule inclut">
             {benefits.map(b => <ListRow key={b} title={b} />)}
           </ListGroup>
         )}
@@ -95,7 +95,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
         <OpenRouterKeyGroup />
 
         {tier !== 'setup_only' && (
-          <ListGroup description="Sans engagement. Un préavis de 30 jours est requis. Tes données restent exportables à tout moment.">
+          <ListGroup description="Sans engagement. Un préavis de 30 jours est requis. Vos données restent exportables à tout moment.">
             <li className={styles.destructiveRow}><button type="button" onClick={() => { setCancelKey(k => k + 1); setCancelOpen(true) }}>Résilier mon abonnement</button></li>
           </ListGroup>
         )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accessPill, activateLabel, detectCurrentTier, isCancelConfirmed, oauthPill, setupAccessText, tierLabel, tierPrice, upgradeTiers } from '@/app/(app)/settings/abonnementModel'
+import { CURRENT_TIER_BENEFITS, accessPill, activateLabel, detectCurrentTier, isCancelConfirmed, oauthPill, setupAccessText, tierLabel, tierPrice, upgradeTiers } from '@/app/(app)/settings/abonnementModel'
 import type { OrganizationModules } from '@/lib/organization-modules'
 
 describe('abonnement : offres', () => {
@@ -7,6 +7,14 @@ describe('abonnement : offres', () => {
     expect(upgradeTiers('setup_only').map(t => t.tier)).toEqual(['pro', 'expert'])
     expect(upgradeTiers('pro').map(t => t.tier)).toEqual(['expert'])
     expect(upgradeTiers('expert')).toEqual([])
+  })
+
+  it('indique la même capacité de dictée avant et après souscription', () => {
+    for (const plan of upgradeTiers('setup_only')) {
+      const expected = plan.tier === 'pro' ? '120 dictées par mois' : 'Dictées illimitées'
+      expect(plan.features).toContain(expected)
+      expect(CURRENT_TIER_BENEFITS[plan.tier]).toContain(expected)
+    }
   })
 
   it('nomme l’offre et son prix', () => {

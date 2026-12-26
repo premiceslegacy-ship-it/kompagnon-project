@@ -4,8 +4,7 @@ import { AIRateLimitError, callAI, callAIForOnboardingPreview } from '@/lib/ai/c
 import { AIQuotaExceededError } from '@/lib/quota'
 import { getCurrentMembershipContext, hasPermission } from '@/lib/data/queries/membership'
 import {
-  consumeOnboardingPreviewLimit,
-  getOnboardingPreviewLimitMessage,
+  withOnboardingPreviewLimit,
   parseBoundedAudioRequest,
   resolveOnboardingPreviewAccess,
 } from '@/lib/ai/onboarding-preview'
@@ -32,10 +31,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
     organizationId = access.organizationId
-    const previewLimit = await consumeOnboardingPreviewLimit('dictation', user.id, req.headers)
-    if (!previewLimit.allowed) {
-      return NextResponse.json({ error: getOnboardingPreviewLimitMessage('dictation', previewLimit.reason) }, { status: 429 })
-    }
     const parsed = await parseBoundedAudioRequest(req)
     if (!parsed.ok) {
       const error = parsed.status === 413
@@ -60,7 +55,7 @@ export async function POST(req: NextRequest) {
     }
     organizationId = membership.organizationId
     const recording = (await req.formData()).get('audio')
-    if (!(recording instanceof Blob)) {
+    if (!(recording instanceof Blob) || !recording.size) {
       return NextResponse.json({ error: 'Fichier audio requis' }, { status: 400 })
     }
     audio = recording
@@ -84,7 +79,7 @@ export async function POST(req: NextRequest) {
   transcriptionForm.append('model', TRANSCRIPTION_MODEL)
   transcriptionForm.append('language', 'fr')
 
-  try {
+  async function transcribe() {
     const params = {
       organizationId,
       provider: 'openrouter' as const,
@@ -98,13 +93,22 @@ export async function POST(req: NextRequest) {
       ? await callAIForOnboardingPreview<{ text?: string }>(params)
       : await callAI<{ text?: string }>(params)
     const text = typeof result.data.text === 'string' ? result.data.text : ''
+    if (isPreview && !text.trim()) {
+      return NextResponse.json({ error: 'Aucune parole détectée. Réessayez ou écrivez votre demande.' }, { status: 422 })
+    }
     if (isPreview && text.length > MAX_PREVIEW_TRANSCRIPTION_CHARS) {
-      return NextResponse.json({ error: 'La dictée est trop longue. Réduis-la avant de continuer.' }, { status: 422 })
+      return NextResponse.json({ error: 'La dictée est trop longue. Raccourcissez-la pour continuer.' }, { status: 422 })
     }
     return NextResponse.json({ text: isPreview ? text.trim() : text })
+  }
+
+  try {
+    return isPreview
+      ? await withOnboardingPreviewLimit('dictation', user.id, req, transcribe)
+      : await transcribe()
   } catch (error: unknown) {
     if (isPreview) {
-      return NextResponse.json({ error: 'La dictée est indisponible. Tu peux écrire ta demande.' }, { status: 503 })
+      return NextResponse.json({ error: 'La dictée est indisponible. Vous pouvez écrire votre demande.' }, { status: 503 })
     }
     if (error instanceof AIRateLimitError) {
       return NextResponse.json({ error: error.message }, { status: 429 })

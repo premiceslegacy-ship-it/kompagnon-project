@@ -38,6 +38,11 @@ function getPeriodStart(value: string): string {
 }
 
 function resolveQuota(payload: OperatorUsageEventPayload) {
+  // Le coût fournisseur est journalisé, mais l'aperçu a son propre compteur.
+  // Ne pas reconstruire un quota mensuel depuis la fonctionnalité technique.
+  if (payload.metadata?.onboarding_preview === true && payload.quota_feature === null) {
+    return { quotaFeature: null, quotaUnit: null, quantity: payload.quota_quantity ?? 1 }
+  }
   const payloadQuotaFeature = payload.quota_feature && isQuotaFeature(payload.quota_feature)
     ? payload.quota_feature
     : null

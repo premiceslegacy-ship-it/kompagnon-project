@@ -2,6 +2,7 @@
 // l'essai et le paiement restent décidés côté serveur (page.tsx, actions.ts).
 
 import { ATELIER_PRICING } from '@/lib/pricing'
+import { dictationAllowance } from '@/lib/quota-catalog'
 
 export type Tier = 'pro' | 'expert'
 export const PLAN_ORDER: Tier[] = ['pro', 'expert']
@@ -9,21 +10,21 @@ export const PLAN_ORDER: Tier[] = ['pro', 'expert']
 export const ACTIVATION_ERRORS: Record<string, string> = {
   trial_already_used: 'L’essai gratuit a déjà servi pour cet email ou ce SIRET.',
   trial_email_already_used: 'Cet email a déjà eu son essai gratuit.',
-  trial_siret_already_used: 'Ce SIRET a déjà un atelier. Demande à la personne qui l’a créé de t’inviter (Réglages, puis Équipe).',
-  trial_activation_failed: 'Ton atelier est prêt, mais l’essai ne s’est pas activé. Réessaie.',
+  trial_siret_already_used: 'Ce SIRET a déjà un atelier. Son propriétaire peut vous inviter depuis Réglages, puis Équipe.',
+  trial_activation_failed: 'Votre atelier est prêt, mais l’essai ne s’est pas activé. Réessayez.',
   checkout_failed: 'Le paiement ne répond pas pour le moment. Rien n’a été débité.',
-  portal_failed: 'La facturation ne répond pas. Réessaie ou écris à contact@orsayn.fr.',
-  invalid_tier: 'Cette formule n’est plus proposée. Choisis-en une ci-dessous.',
-  checkout_cancelled: 'Paiement annulé. Ton accès n’a pas changé.',
+  portal_failed: 'La facturation ne répond pas. Réessayez ou écrivez à contact@orsayn.fr.',
+  invalid_tier: 'Cette formule n’est plus proposée. Choisissez une autre formule.',
+  checkout_cancelled: 'Paiement annulé. Votre accès n’a pas changé.',
 }
 
-export const CHECKOUT_CANCELLED_NOTICE = 'Paiement annulé. Ton accès n’a pas changé.'
+export const CHECKOUT_CANCELLED_NOTICE = ACTIVATION_ERRORS.checkout_cancelled
 
 export function exportNotice(value: string | undefined): string | null {
   if (!value) return null
   return value === 'failed'
-    ? 'L’export n’a pas pu démarrer. Réessaie.'
-    : 'Ton export est en préparation. Le lien sécurisé arrive par email.'
+    ? 'L’export n’a pas pu démarrer. Réessayez.'
+    : 'Votre export est en préparation. Le lien sécurisé arrive par email.'
 }
 
 export type ActivationMood = 'unpaid' | 'trial' | 'ended' | 'choose'
@@ -40,23 +41,23 @@ export function activationHeading(mood: ActivationMood): { title: string; descri
   switch (mood) {
     case 'unpaid':
       return {
-        title: 'Régularise ton abonnement',
-        description: 'Mets à jour ton moyen de paiement pour rouvrir ton atelier.',
+        title: 'Régularisez votre abonnement',
+        description: 'Mettez à jour votre moyen de paiement pour rouvrir votre atelier.',
       }
     case 'trial':
       return {
-        title: 'Essaie Pro pendant 7 jours',
-        description: 'Prépare tes devis avec Sarah, puis décide.',
+        title: 'Essayez Pro pendant 7 jours',
+        description: 'Préparez vos devis avec Sarah avant de choisir.',
       }
     case 'ended':
       return {
-        title: 'Récupère tes soirées',
-        description: 'Ton accès est en pause. Tes clients et tes devis sont toujours là.',
+        title: 'Reprenez votre activité',
+        description: 'Votre accès est en pause. Vos clients et vos devis sont toujours là.',
       }
     case 'choose':
       return {
-        title: 'Choisis ta formule',
-        description: 'Deux formules, selon la place que Sarah prend dans tes journées.',
+        title: 'Choisissez votre formule',
+        description: 'Comparez le nombre de dictées, d’échanges et d’analyses de devis.',
       }
   }
 }
@@ -72,14 +73,13 @@ export const PLAN_COPY: Record<Tier, {
   pro: {
     name: 'Pro',
     price: ATELIER_PRICING.pro.amountEur,
-    promise: 'Sarah prépare tes devis avec toi.',
+    promise: 'Sarah prépare vos devis avec vous.',
     audience: 'Pour l’artisan actif et les petites équipes.',
     benefits: [
-      'Sarah retrouve tes clients, tes chantiers et ton planning',
-      'Devis préparés depuis une note vocale, un texte ou un plan',
-      'Sarah lit tes fichiers et transcrit tes notes vocales',
+      'Sarah retrouve vos clients, vos chantiers et votre planning',
+      'Devis préparés à partir d’une dictée, d’un texte ou d’un plan',
     ],
-    quotas: ['120 échanges par mois', '60 analyses de devis par mois'],
+    quotas: ['120 échanges par mois', dictationAllowance('pro'), '60 analyses de devis par mois'],
   },
   expert: {
     name: 'Expert',
@@ -87,10 +87,10 @@ export const PLAN_COPY: Record<Tier, {
     promise: 'Sarah sans compteur pour les devis et les relances.',
     audience: 'Pour les équipes qui s’en servent tous les jours.',
     benefits: [
-      'Tout Pro, sans compteur sur l’écrit',
-      'Devis, relances et analyses sans quota',
+      'Tous les outils Pro',
+      'Devis et relances sans limite',
     ],
-    quotas: ['Échanges et analyses illimités', 'Imports de catalogue illimités'],
+    quotas: ['Échanges et analyses illimités', dictationAllowance('expert'), 'Imports de catalogue illimités'],
   },
 }
 
@@ -98,10 +98,10 @@ export const SETUP_COPY = {
   name: 'Atelier clé en main',
   headline: 'Un seul paiement, sans abonnement.',
   benefits: [
-    'Reprise de tes clients, devis et tarifs',
+    'Reprise de vos clients, devis et tarifs',
     '30 jours d’aide, dont 14 en priorité',
   ],
-  footnote: 'Tu paies l’IA à part, selon ton utilisation.',
+  footnote: 'Vous payez l’IA à part, selon votre utilisation.',
   cta: 'Voir ma commande',
 } as const
 

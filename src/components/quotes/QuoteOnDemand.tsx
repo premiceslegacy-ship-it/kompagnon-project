@@ -13,6 +13,7 @@ import styles from './QuoteOnDemand.module.css'
 const EXAMPLE = 'Ex. : repeindre un salon de 25 m², murs et plafond.'
 const SHOWN_LINES = 6
 const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
+export const QUOTE_REQUEST_TITLE = 'Quels travaux voulez-vous chiffrer ?'
 
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 
@@ -66,7 +67,7 @@ function Total({ value, delay }: { value: number; delay: number }) {
 
 /** Le prix unitaire tel qu'il s'écrit dans le champ ; vide tant que rien n'est chiffré. */
 function priceText(item: AIQuoteItem) {
-  return item.unit_price ? String(item.unit_price).replace('.', ',') : ''
+  return Number.isFinite(item.unit_price) ? String(item.unit_price).replace('.', ',') : ''
 }
 
 /** « 1 200,50 € » donne 1200.5. Vide, lettres ou plus de deux décimales (« 1.200 ») : null. */
@@ -129,7 +130,7 @@ export function QuoteOnDemand({
   const lines = quote ? visibleLines(quote) : []
   const total = lines.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0)
   const shown = lines.slice(0, SHOWN_LINES)
-  const title = quote ? 'Ton devis est écrit' : writing ? 'Ton devis s’écrit' : 'Dis ce que tu as à chiffrer'
+  const title = quote ? 'Votre devis est prêt' : writing ? 'Sarah prépare votre devis' : QUOTE_REQUEST_TITLE
   const voiceStatus = recording ? 'Enregistrement en cours' : listening ? 'Transcription en cours…' : requesting ? 'Accès au micro…' : ''
 
   useEffect(() => {
@@ -190,7 +191,7 @@ export function QuoteOnDemand({
     } catch {
       stream?.getTracks().forEach(track => track.stop())
       if (!aliveRef.current || requestId !== microphoneRequest.current) return
-      setError('Ton micro est bloqué. Autorise-le dans ton navigateur ou écris ta demande.')
+      setError('Autorisez le micro dans votre navigateur ou écrivez votre demande.')
     } finally {
       if (aliveRef.current && requestId === microphoneRequest.current) setRequesting(false)
     }
@@ -213,7 +214,7 @@ export function QuoteOnDemand({
       setWriting(false)
       if ('error' in result) setError(result.error)
       else if (!result.quotes.some(candidate => visibleLines(candidate).length > 0)) {
-        setError('Aucune ligne trouvée. Précise les travaux et les quantités.')
+        setError('Aucune ligne trouvée. Précisez les travaux et les quantités.')
       } else {
         setQuotes(result.quotes)
         setSeconds(Math.max(1, Math.round((performance.now() - startedAt) / 1000)))
@@ -222,7 +223,7 @@ export function QuoteOnDemand({
     } catch {
       if (!aliveRef.current || run.signal.aborted) return
       setWriting(false)
-      setError('Pas de réponse. Vérifie ta connexion, puis réessaie.')
+      setError('Pas de réponse. Vérifiez votre connexion, puis réessayez.')
     }
   }
 
@@ -241,7 +242,7 @@ export function QuoteOnDemand({
     const price = readPrice(raw)
     if (price === null) {
       setPriceError(raw.trim()
-        ? 'Prix illisible. Écris par exemple 1\u00a0200 ou 12,50.'
+        ? 'Prix illisible. Saisissez par exemple 1\u00a0200 ou 12,50.'
         : `Il faut un prix unitaire. C’était ${euros.format(target.unit_price)}.`)
       return
     }
@@ -287,7 +288,7 @@ export function QuoteOnDemand({
       <button type="button" className={styles.entryButton} onClick={() => { setMounted(true); setExpanded(true) }}>
         <span className={styles.entryMic} aria-hidden="true"><Mic size={20} /></span>
         <span className={styles.entryText}>
-          <b>{quote ? 'Reprendre mon devis' : 'Dis ce que tu as à chiffrer'}</b>
+          <b>{quote ? 'Reprendre mon devis' : QUOTE_REQUEST_TITLE}</b>
         </span>
       </button>
     </div>
@@ -298,7 +299,7 @@ export function QuoteOnDemand({
   return (
     <>
       {entry}
-      <section className={styles.stage} aria-label="Ton devis à la demande" hidden={!expanded}>
+      <section className={styles.stage} aria-label="Votre devis à la demande" hidden={!expanded}>
         {!hideHeading && <h2 className={styles.title}>{title}</h2>}
 
         {!writing && !quote && (
@@ -404,7 +405,7 @@ export function QuoteOnDemand({
                           />
                         ) : (
                           <button type="button" className={styles.price} onClick={() => editPrice(index)} aria-label={`Modifier le prix unitaire de ${name}`}>
-                            {amount > 0 ? euros.format(amount) : 'À chiffrer'}
+                            {Number.isFinite(item.unit_price) ? euros.format(amount) : 'À chiffrer'}
                           </button>
                         )}
                       </motion.li>
@@ -416,7 +417,7 @@ export function QuoteOnDemand({
                   <span>Total HT</span>
                   <b><Total value={total} delay={reduce ? 0 : 0.06} /></b>
                 </p>
-                <p className={styles.hint}>Touche un prix pour mettre ton prix unitaire HT.</p>
+                <p className={styles.hint}>Touchez un montant pour modifier le prix unitaire HT.</p>
               </>
             ) : (
               <>

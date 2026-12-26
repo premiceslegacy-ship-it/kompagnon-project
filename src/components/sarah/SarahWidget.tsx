@@ -719,11 +719,11 @@ function TypingDots({ presentation }: { presentation: 'app' | 'legacy' }) {
 // La dictée enregistre une note vocale, la transcrit et la place dans le brouillon.
 
 export function getSarahDictationErrorMessage(code: unknown): string {
-  if (code === 'permission_denied') return 'Ton rôle ne permet pas la transcription vocale.'
-  if (code === 'unauthenticated') return 'Ta session a expiré. Recharge la page pour te reconnecter.'
-  if (code === 'rate_limit') return 'Trop de demandes vocales. Réessaie dans un instant.'
-  if (code === 'quota_exceeded') return 'Le quota mensuel de transcription est atteint.'
-  return 'La transcription vocale n’a pas abouti. Réessaie dans un instant.'
+  if (code === 'permission_denied') return 'Votre rôle ne permet pas la dictée.'
+  if (code === 'unauthenticated') return 'Votre session a expiré. Rechargez la page pour vous reconnecter.'
+  if (code === 'rate_limit') return 'Trop de demandes vocales. Réessayez dans un instant.'
+  if (code === 'quota_exceeded') return 'Vous avez utilisé toutes les dictées incluses ce mois-ci.'
+  return 'La dictée n’a pas abouti. Réessayez dans un instant.'
 }
 
 function useDictation(onTranscribed: (text: string) => void) {
@@ -732,7 +732,7 @@ function useDictation(onTranscribed: (text: string) => void) {
   const [error, setError] = useState<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const levelRef = useRef(0)
-  const meterRef = useRef<{ audio: AudioContext; frame: number } | null>(null)
+  const meterRef = useRef<{ audio: AudioContext | null; frame: number | null } | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const mountedRef = useRef(true)
   const chunksRef = useRef<Blob[]>([])
@@ -742,8 +742,8 @@ function useDictation(onTranscribed: (text: string) => void) {
     meterRef.current = null
     levelRef.current = 0
     if (!meter) return
-    cancelAnimationFrame(meter.frame)
-    void meter.audio.close()
+    if (meter.frame !== null) cancelAnimationFrame(meter.frame)
+    void meter.audio?.close()
   }, [])
 
   useEffect(() => {
@@ -766,14 +766,18 @@ function useDictation(onTranscribed: (text: string) => void) {
 
 
   const start = useCallback(async () => {
+    if (meterRef.current || recorderRef.current) return
     setError(null)
     let acquiredStream: MediaStream | null = null
-    // Créé pendant le geste : Safari laisse sinon le contexte audio en pause et le niveau reste à zéro.
-    const audio = typeof AudioContext === 'undefined' ? null : new AudioContext()
     try {
+      // Safari exige le geste. Le démontage doit déjà pouvoir fermer le contexte
+      // pendant que la boîte de dialogue du micro attend une réponse.
+      const audio = typeof AudioContext === 'undefined' ? null : new AudioContext()
+      const meter = { audio, frame: null as number | null }
+      meterRef.current = meter
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       acquiredStream = stream
-      if (!mountedRef.current) {
+      if (!mountedRef.current || meterRef.current !== meter) {
         stream.getTracks().forEach(track => track.stop())
         return
       }
@@ -784,7 +788,6 @@ function useDictation(onTranscribed: (text: string) => void) {
         audio.createMediaStreamSource(stream).connect(analyser)
         void audio.resume()
         const samples = new Uint8Array(analyser.fftSize)
-        const meter = { audio, frame: 0 }
         const read = () => {
           analyser.getByteTimeDomainData(samples)
           let sum = 0
@@ -792,7 +795,6 @@ function useDictation(onTranscribed: (text: string) => void) {
           levelRef.current = Math.min(1, Math.sqrt(sum / samples.length) * 5)
           meter.frame = requestAnimationFrame(read)
         }
-        meterRef.current = meter
         read()
       }
       const supportedMimeType = selectSarahRecordingMimeType(type => MediaRecorder.isTypeSupported(type))
@@ -804,6 +806,7 @@ function useDictation(onTranscribed: (text: string) => void) {
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
 
       recorder.onstop = async () => {
+        if (meterRef.current === meter) closeMeter()
         stream.getTracks().forEach(track => track.stop())
         if (streamRef.current === stream) streamRef.current = null
         if (recorderRef.current === recorder) recorderRef.current = null
@@ -830,8 +833,7 @@ function useDictation(onTranscribed: (text: string) => void) {
       setIsRecording(true)
     } catch {
       acquiredStream?.getTracks().forEach(track => track.stop())
-      if (meterRef.current) closeMeter()
-      else void audio?.close()
+      closeMeter()
       if (streamRef.current === acquiredStream) streamRef.current = null
       recorderRef.current = null
       chunksRef.current = []

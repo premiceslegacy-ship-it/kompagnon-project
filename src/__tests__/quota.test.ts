@@ -171,11 +171,12 @@ function makeQuery(result: unknown) {
 
 function makeQuotaClient(params: {
   usageRows?: Array<{ status: string; quota_quantity: number }>
+  voiceLimit?: number
   usageError?: { message: string } | null
   reservation?: { data: unknown; error: { message: string } | null }
 }) {
   const modulesQuery = makeQuery({
-    data: { quota_config: { quote_ai: 10 }, overflow_mode: 'block', ai_billing_mode: 'orsayn_shared' },
+    data: { quota_config: { quote_ai: 10, voice_input: params.voiceLimit }, overflow_mode: 'block', ai_billing_mode: 'orsayn_shared' },
     error: null,
   })
   const usageResult = { data: params.usageRows ?? [], error: params.usageError ?? null }
@@ -195,6 +196,25 @@ function makeQuotaClient(params: {
 }
 
 describe('checkQuota reservation accounting', () => {
+  it('réserve une unité par dictée Pro, sans conversion en minutes', async () => {
+    const { supabase, rpc } = makeQuotaClient({
+      voiceLimit: QUOTAS_BY_TIER.pro.voice_input,
+      reservation: { data: { allowed: true, used: 120, reservation_id: 'last' }, error: null },
+    })
+    const result = await checkQuota({ supabase, organizationId: 'org-1', technicalFeature: 'voice_transcription', reserve: true })
+    expect(rpc).toHaveBeenCalledWith('reserve_quota', expect.objectContaining({
+      p_feature: 'voice_input', p_quantity: 1, p_limit: 120,
+    }))
+    expect(result).toMatchObject({ allowed: true, quotaUnit: 'call', remaining: 0 })
+  })
+
+  it('ne réserve pas de quota mensuel de dictées pour Expert', async () => {
+    const { supabase, rpc } = makeQuotaClient({ voiceLimit: QUOTAS_BY_TIER.expert.voice_input })
+    const result = await checkQuota({ supabase, organizationId: 'org-1', technicalFeature: 'voice_transcription', reserve: true })
+    expect(result).toMatchObject({ allowed: true, remaining: null, quotaMonthly: -1 })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('counts successful, in-flight, and failed calls before making a new allowance decision', async () => {
     const { supabase } = makeQuotaClient({
       usageRows: [

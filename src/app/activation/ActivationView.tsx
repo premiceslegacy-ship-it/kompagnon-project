@@ -63,13 +63,10 @@ export default function ActivationView(props: ActivationViewProps) {
         )}
         {!props.isOwner && <p className={styles.heroNote}>Seul le dirigeant du compte choisit la formule de l’équipe.</p>}
         {props.mood === 'ended' && props.isOwner && (
-          <>
-            <p className={styles.status}>
-              <CheckCircle2 size={20} aria-hidden="true" />
-              Essai terminé, aucun débit
-            </p>
-            <p className={styles.heroNote}>Tes données et documents sont conservés. Tu reprends sans rien ressaisir.</p>
-          </>
+          <p className={styles.status}>
+            <CheckCircle2 size={20} aria-hidden="true" />
+            Essai terminé, aucun débit
+          </p>
         )}
       </div>
 

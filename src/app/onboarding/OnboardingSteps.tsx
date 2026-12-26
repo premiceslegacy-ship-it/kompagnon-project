@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { Field } from '@/components/ui/Field'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { AuthError, AuthFields, AuthLinkButton, AuthSubmit, AuthCenter } from '@/components/auth/AuthParts'
-import { QuoteOnDemand } from '@/components/quotes/QuoteOnDemand'
+import { QUOTE_REQUEST_TITLE, QuoteOnDemand } from '@/components/quotes/QuoteOnDemand'
 import type { AIQuoteResult } from '@/app/api/ai/analyze-quote/route'
 import { formatJoinCode, JOB_TITLE_SUGGESTIONS } from '@/lib/auth-ui'
+import { ONBOARDING_PREVIEW_QUOTAS } from '@/lib/quota-catalog'
 import formStyles from '@/components/auth/Auth.module.css'
 import { joinViaCode, skipInvites } from './actions'
 import ActivityPicker from './ActivityPicker'
@@ -33,10 +34,10 @@ async function generatePreview(input: { text: string; file?: File }, signal: Abo
       signal,
     })
     const result = await response.json() as { quotes?: AIQuoteResult[]; error?: string }
-    if (!response.ok) return { error: result.error ?? 'L’aperçu est indisponible. Tu peux continuer avec un devis manuel.' }
+    if (!response.ok) return { error: result.error ?? 'L’aperçu est indisponible. Vous pouvez continuer avec un devis manuel.' }
     return { quotes: result.quotes ?? [] }
   } catch {
-    return { error: 'Pas de réponse. Vérifie ta connexion, puis réessaie.' }
+    return { error: 'Pas de réponse. Vérifiez votre connexion, puis réessayez.' }
   }
 }
 
@@ -46,12 +47,14 @@ async function transcribePreview(audio: Blob) {
     body.append('audio', audio, audio.type.includes('mp4') ? 'recording.m4a' : 'recording.webm')
     const response = await fetch('/api/ai/transcribe-audio?preview=onboarding', { method: 'POST', body })
     const result = await response.json() as { text?: string; error?: string }
-    if (!response.ok) return { error: result.error ?? 'La dictée est indisponible. Tu peux écrire ta demande.' }
+    if (!response.ok) return { error: result.error ?? 'La dictée est indisponible. Vous pouvez écrire votre demande.' }
     return { text: result.text ?? '' }
   } catch {
-    return { error: 'La dictée est indisponible. Tu peux écrire ta demande.' }
+    return { error: 'La dictée est indisponible. Vous pouvez écrire votre demande.' }
   }
 }
+
+export const PREVIEW_SUBTITLE = `Découverte : jusqu’à ${ONBOARDING_PREVIEW_QUOTAS.quote} aperçus de devis et ${ONBOARDING_PREVIEW_QUOTAS.dictation} dictées sur 7 jours.`
 
 export function FirstQuoteStep({
   q,
@@ -62,12 +65,12 @@ export function FirstQuoteStep({
   onKeep: (quote: AIQuoteResult) => string | null
   onManual: () => void
 }) {
-  const [title, setTitle] = useState('Dis ce que tu as à chiffrer')
+  const [title, setTitle] = useState(QUOTE_REQUEST_TITLE)
 
   return (
-    <AuthLayout hideLogo size="wide" title={title}>
+    <AuthLayout hideLogo size="wide" title={title} subtitle={PREVIEW_SUBTITLE}>
       <QuoteOnDemand
-        companyName="Ton atelier"
+        companyName="Votre atelier"
         generate={generatePreview}
         keep={quotes => quotes[0] ? onKeep(quotes[0]) : 'Aucune ligne à garder.'}
         transcribe={transcribePreview}

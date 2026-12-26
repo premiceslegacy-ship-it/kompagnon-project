@@ -57,6 +57,16 @@ it('dit que le prix saisi est unitaire et accepte « 1 200,50 »', async () => {
   expect(await keptPrice()).toBe(1200.5)
 })
 
+it('affiche, rouvre et garde un prix saisi à zéro', async () => {
+  const { user, keptPrice } = await openPrice()
+  await user.keyboard('0{Enter}')
+  const button = screen.getByRole('button', { name: /Modifier le prix unitaire/ })
+  expect(button.textContent).toMatch(/^0,00\s€$/)
+  await user.click(button)
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Prix unitaire HT/ }).value).toBe('0')
+  expect(await keptPrice()).toBe(0)
+})
+
 it.each([
   ['', /Il faut un prix unitaire/],
   ['douze', /Prix illisible/],

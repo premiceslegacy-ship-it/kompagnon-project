@@ -80,7 +80,7 @@ export const QUOTA_DEFINITIONS: Record<QuotaFeature, QuotaDefinition> = {
   chantier_report_ai: { label: 'Rapports chantier IA', unit: 'call', moduleKey: 'chantier_report_ai', section: 'ia_base' },
   labor_estimate_ai: { label: 'Estimation main d oeuvre', unit: 'call', moduleKey: 'labor_estimate_ai', section: 'ia_base' },
   receipt_ocr: { label: 'OCR tickets', unit: 'document', moduleKey: 'receipt_ocr', section: 'ia_base' },
-  voice_input: { label: 'Saisie vocale (transcription)', unit: 'minute', moduleKey: 'voice_input', section: 'ia_base' },
+  voice_input: { label: 'Dictées', unit: 'call', moduleKey: 'voice_input', section: 'ia_base' },
 }
 
 export const QUOTA_FEATURES = Object.keys(QUOTA_DEFINITIONS) as QuotaFeature[]
@@ -125,6 +125,8 @@ export const MODULES_BY_TIER: Record<SubscriptionTier, Record<ProductModuleKey, 
   ) as Record<ProductModuleKey, boolean>,
 }
 
+export const ONBOARDING_PREVIEW_QUOTAS = { quote: 15, dictation: 30 } as const
+
 const UNLIMITED = -1
 
 export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, number>> = {
@@ -159,6 +161,11 @@ export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, numbe
     receipt_ocr: UNLIMITED,
     voice_input: UNLIMITED,
   },
+}
+
+export function dictationAllowance(tier: 'pro' | 'expert'): string {
+  const limit = QUOTAS_BY_TIER[tier].voice_input
+  return limit === UNLIMITED ? 'Dictées illimitées' : `${limit} dictées par mois`
 }
 
 export function isSubscriptionTier(value: string): value is SubscriptionTier {
