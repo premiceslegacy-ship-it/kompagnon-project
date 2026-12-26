@@ -238,14 +238,6 @@ export async function syncClientQuotaConfig(
   const modules = getModulesForTier(syncedTier)
   const quotaConfig = getQuotaConfigForTier(syncedTier)
 
-  if (aiBillingMode === 'client_owned') {
-    // Le vocal live Sarah tourne toujours sur l'agent ElevenLabs centralisé Orsayn,
-    // jamais sur une clé fournie par le client : le coût (~0,10-0,12€/min) reste à la
-    // charge d'Orsayn quel que soit ai_billing_mode. Ne jamais l'ouvrir automatiquement
-    // ici — seul un add-on vocal configuré explicitement dans le cockpit doit l'activer.
-    modules.voice_live = false
-    quotaConfig.voice_live_minutes = 0
-  }
 
   const body = JSON.stringify({
     source_instance: sourceInstance,

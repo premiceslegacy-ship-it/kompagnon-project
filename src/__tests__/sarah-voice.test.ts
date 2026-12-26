@@ -12,13 +12,10 @@ describe('voix de Sarah', () => {
     expect(rules).toContain('chantier')
     expect(rules).toContain('vouvoie ce client')
     expect(rules).toContain('assistante IA')
-    const spoken = formatSarahVoiceRules({ spoken: true })
-    expect(spoken).toContain('À l\'oral')
-    expect(spoken).toContain('tu redis en une phrase')
-    expect(spoken).toContain('comme on les dit')
-    expect(rules).not.toContain('À l\'oral')
+    expect(rules).not.toContain('À l’oral')
     expect(rules).toContain('Une idée par phrase')
-    expect(`${spoken}${SARAH_VOICE_REMINDER}`).not.toMatch(/[\u2013\u2014\u2026]/)
+    expect(rules).toContain('aucune puce')
+    expect(`${rules}${SARAH_VOICE_REMINDER}`).not.toMatch(/[\u2013\u2014\u2026]/)
     expect(SARAH_VOICE_REMINDER).toContain('tutoies')
     expect(rules).toContain('Aucun markdown')
     expect(rules).toContain('Réponds d\'abord à ce qu\'on te demande')
@@ -27,13 +24,12 @@ describe('voix de Sarah', () => {
     expect(SARAH_VOICE_REMINDER).toContain('Au passage')
   })
 
-  it('est appliquée au chat, à la voix et au brief du matin, avec le rappel final dans le chat', () => {
+  it('est appliquée au chat et au brief du matin', () => {
     const chat = read('src/app/api/ai/sarah-secretary/route.ts')
     expect(chat).toContain('${formatSarahVoiceRules()}')
     expect(chat).toContain('${SARAH_VOICE_REMINDER}')
     expect(chat).not.toMatch(/Tu vouvois/)
     expect(chat).toContain('Pour toute autre question, réponds directement')
-    expect(read('src/app/api/ai/elevenlabs/signed-url/route.ts')).toContain('formatSarahVoiceRules({ spoken: true })')
     expect(read('src/app/api/cron/sarah-daily-brief/route.ts')).toContain('formatSarahVoiceRules()')
   })
 

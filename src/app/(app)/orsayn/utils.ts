@@ -202,7 +202,6 @@ export const MODULE_LABELS: Record<string, string> = {
   labor_estimate_ai: 'Estimation de main-d’œuvre',
   receipt_ocr: 'Lecture des tickets',
   voice_input: 'Saisie vocale',
-  voice_live: 'Vocal live Sarah',
 }
 
 export function getLatestQuotaRows(quotas: OperatorClientQuota[]): OperatorClientQuota[] {

@@ -30,6 +30,10 @@ type Props = {
   onTitleChange?: (title: string) => void
   manualHref?: string
   onManual?: () => void
+  /** Chantiers à toucher pour écrire un devis sans rien taper. */
+  examples?: readonly string[]
+  /** La dictée terminée écrit le devis, sans autre geste. */
+  writeAfterDictation?: boolean
 }
 
 function visibleLines(quote: AIQuoteResult) {
@@ -39,13 +43,16 @@ function visibleLines(quote: AIQuoteResult) {
 function Total({ value, delay }: { value: number; delay: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   const reduce = Boolean(useReducedMotion())
+  const shownRef = useRef(0)
 
   useEffect(() => {
     const node = ref.current
     if (!node || reduce) return
-    node.textContent = euros.format(0)
+    const from = shownRef.current
+    shownRef.current = value
+    node.textContent = euros.format(from)
 
-    const controls = animate(0, value, {
+    const controls = animate(from, value, {
       duration: 0.75,
       delay,
       ease: [0.2, 0.7, 0.1, 1],
@@ -69,6 +76,8 @@ export function QuoteOnDemand({
   onTitleChange,
   manualHref,
   onManual,
+  examples,
+  writeAfterDictation = false,
 }: Props) {
   const reduce = Boolean(useReducedMotion())
   const [expanded, setExpanded] = useState(startOpen)
@@ -84,6 +93,8 @@ export function QuoteOnDemand({
   const [recording, setRecording] = useState<MediaStream | null>(null)
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [seconds, setSeconds] = useState<number | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
   const writingRef = useRef<AbortController | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const microphoneRequest = useRef(0)
@@ -148,7 +159,11 @@ export function QuoteOnDemand({
         if (!aliveRef.current) return
         setListening(false)
         if ('error' in result) setError(result.error)
-        else setText(previous => [previous.trim(), result.text.trim()].filter(Boolean).join(' '))
+        else {
+          const demand = [text.trim(), result.text.trim()].filter(Boolean).join(' ')
+          setText(demand)
+          if (writeAfterDictation) void write(demand)
+        }
       }
       recorderRef.current = recorder
       recorder.start()
@@ -162,8 +177,8 @@ export function QuoteOnDemand({
     }
   }
 
-  async function write() {
-    const demand = text.trim()
+  async function write(spoken?: string) {
+    const demand = (spoken ?? text).trim()
     const activeFile = file
     if (!activeFile && demand.length < 5) return
     if (requesting) cancelMicrophoneRequest()
@@ -172,6 +187,7 @@ export function QuoteOnDemand({
     setError(null)
     const run = new AbortController()
     writingRef.current = run
+    const startedAt = performance.now()
     try {
       const result = await generate(activeFile ? { text: demand, file: activeFile } : { text: demand }, run.signal)
       if (!aliveRef.current || run.signal.aborted) return
@@ -179,7 +195,11 @@ export function QuoteOnDemand({
       if ('error' in result) setError(result.error)
       else if (!result.quotes.some(candidate => visibleLines(candidate).length > 0)) {
         setError('Aucune ligne trouvée. Précise les travaux et les quantités.')
-      } else setQuotes(result.quotes)
+      } else {
+        setQuotes(result.quotes)
+        setSeconds(Math.max(1, Math.round((performance.now() - startedAt) / 1000)))
+        navigator.vibrate?.(12)
+      }
     } catch {
       if (!aliveRef.current || run.signal.aborted) return
       setWriting(false)
@@ -190,6 +210,19 @@ export function QuoteOnDemand({
   function stopWriting() {
     writingRef.current?.abort()
     setWriting(false)
+  }
+
+  function setPrice(target: (typeof lines)[number], raw: string) {
+    setEditing(null)
+    const price = Number(raw.replace(',', '.'))
+    if (!Number.isFinite(price) || price < 0 || price === target.unit_price) return
+    setQuotes(current => current?.map(candidate => ({
+      ...candidate,
+      sections: candidate.sections.map(section => ({
+        ...section,
+        items: section.items.map(item => item === target ? { ...item, unit_price: price, is_estimated: false } : item),
+      })),
+    })) ?? null)
   }
 
   async function finishQuote() {
@@ -272,16 +305,24 @@ export function QuoteOnDemand({
                 aria-label={file ? 'Précision sur le fichier' : 'Travaux à chiffrer'}
                 placeholder={recording ? '' : file ? 'Une précision ? (facultatif)' : EXAMPLE}
                 rows={file || recording ? 2 : 3} value={text} onChange={event => setText(event.target.value)} />
-              <Button size="lg" onClick={write} disabled={(!file && text.trim().length < 5) || Boolean(recording) || listening}>
+              <Button size="lg" onClick={() => write()} disabled={(!file && text.trim().length < 5) || Boolean(recording) || listening}>
                 Écrire mon devis
               </Button>
             </div>
+            {examples && !text.trim() && !file && !recording && !listening && (
+              <div className={styles.examples} role="group" aria-label="Essayer avec un chantier d’exemple">
+                {examples.map(example => (
+                  <button key={example} type="button" className={styles.example} onClick={() => { setText(example); void write(example) }}>{example}</button>
+                ))}
+              </div>
+            )}
           </>
         )}
 
         {(writing || quote) && (
           <motion.article
             className={styles.paper}
+            data-ready={quote ? 'true' : undefined}
             onViewportEnter={entry => { if (entry) (entry.target as HTMLElement).dataset.visible = 'true' }}
             onViewportLeave={entry => { if (entry) (entry.target as HTMLElement).dataset.visible = 'false' }}
             initial={reduce ? false : { opacity: 0, y: 12 }}
@@ -291,7 +332,7 @@ export function QuoteOnDemand({
           >
             <header className={styles.head}>
               <span className={styles.company}>{companyName}</span>
-              <span className={styles.kind}>Devis</span>
+              <span className={styles.kind}>{quote && seconds ? `Devis écrit en ${seconds} s` : 'Devis'}</span>
             </header>
             {quote ? (
               <>
@@ -311,7 +352,22 @@ export function QuoteOnDemand({
                           {item.designation || item.description}
                           <small>{item.quantity} {item.unit}{item.is_estimated ? ' · prix estimé' : ''}</small>
                         </span>
-                        <b>{amount > 0 ? euros.format(amount) : 'À chiffrer'}</b>
+                        {editing === index ? (
+                          <input
+                            className={styles.priceInput}
+                            type="text"
+                            inputMode="decimal"
+                            autoFocus
+                            defaultValue={item.unit_price || ''}
+                            aria-label={`Prix unitaire HT, ${item.designation || item.description}`}
+                            onBlur={event => setPrice(item, event.target.value)}
+                            onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); if (event.key === 'Escape') setEditing(null) }}
+                          />
+                        ) : (
+                          <button type="button" className={styles.price} onClick={() => setEditing(index)} aria-label={`Modifier le prix de ${item.designation || item.description}`}>
+                            {amount > 0 ? euros.format(amount) : 'À chiffrer'}
+                          </button>
+                        )}
                       </motion.li>
                     )
                   })}
@@ -321,6 +377,7 @@ export function QuoteOnDemand({
                   <span>Total HT</span>
                   <b><Total value={total} delay={reduce ? 0 : 0.06} /></b>
                 </p>
+                <p className={styles.hint}>Touche un prix pour mettre le tien.</p>
               </>
             ) : (
               <>
@@ -346,7 +403,7 @@ export function QuoteOnDemand({
               <Button size="lg" onClick={finishQuote} loading={opening} loadingText="Ouverture en cours">
                 {keep ? keepLabel : 'Ouvrir mon devis'}
               </Button>
-            <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setError(null) }} disabled={opening}>
+            <button type="button" className={styles.quiet} onClick={() => { setQuotes(null); setSeconds(null); setError(null) }} disabled={opening}>
               Corriger ma demande
             </button>
           </>

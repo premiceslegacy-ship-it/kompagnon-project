@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { AI_ASSISTANTS } from '@/lib/brand'
 import styles from './SarahWidget.module.css'
@@ -19,6 +19,79 @@ export function SarahOrb({ size = 36, state = 'idle' }: { size?: number; state?:
     <span className={styles.orb} data-state={state} style={{ width: size, height: size }} aria-hidden="true">
       <img src={AI_ASSISTANTS.sarah.avatar} alt="" width={size} height={size} draggable={false} />
     </span>
+  )
+}
+
+export type SarahPresenceState = 'idle' | 'listening' | 'thinking'
+
+/**
+ * La présence de Sarah : une sphère de points qui respire au repos, tourne vite quand elle travaille
+ * et enfle avec la voix pendant la dictée. `level` (0 à 1) est lu à chaque image, sans re-rendu.
+ */
+export function SarahPresence({ state, level }: { state: SarahPresenceState; level: RefObject<number> }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const stateRef = useRef(state)
+  useEffect(() => { stateRef.current = state }, [state])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Les couleurs viennent des rôles Atelier posés sur le conteneur.
+    const tint = getComputedStyle(canvas)
+    const amber = tint.color
+    const light = tint.getPropertyValue('--at-point-clair').trim() || amber
+    // Répartition de Fibonacci : des points réguliers sur la sphère, sans pôles tassés.
+    const points = Array.from({ length: 520 }, (_, i) => {
+      const y = 1 - (i / 519) * 2
+      const ring = Math.sqrt(1 - y * y)
+      const angle = i * 2.399963
+      return [Math.cos(angle) * ring, y, Math.sin(angle) * ring] as const
+    })
+    let frame = 0
+    let turn = 0
+    let swell = 0
+    let previous = 0
+    const draw = (time: number) => {
+      const elapsed = Math.min(64, time - previous) / 1000
+      previous = time
+      const current = stateRef.current
+      turn += elapsed * (current === 'thinking' ? 1.9 : 0.22)
+      swell += ((current === 'listening' ? level.current ?? 0 : 0) - swell) * Math.min(1, elapsed * 14)
+      const size = canvas.clientWidth
+      const ratio = window.devicePixelRatio || 1
+      if (canvas.width !== Math.round(size * ratio)) { canvas.width = Math.round(size * ratio); canvas.height = canvas.width }
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.clearRect(0, 0, size, size)
+      const radius = size * 0.33 * (1 + (current === 'idle' ? Math.sin(time / 1100) * 0.025 : 0))
+      const cos = Math.cos(turn)
+      const sin = Math.sin(turn)
+      for (const [x, y, z] of points) {
+        const wave = Math.sin(y * 7 + time / 140) * Math.cos(x * 5 - time / 210)
+        const stretch = 1 + swell * 0.42 * wave + (current === 'thinking' ? 0.05 * Math.sin(y * 12 - time / 90) : 0)
+        const rx = x * cos - z * sin
+        const spun = x * sin + z * cos
+        // Axe incliné vers l'œil : la sphère se lit en volume, pas en disque.
+        const ry = y * 0.92 - spun * 0.39
+        const near = (y * 0.39 + spun * 0.92 + 1) / 2
+        context.globalAlpha = 0.06 + near * near * 0.94
+        context.fillStyle = near > 0.8 ? light : amber
+        context.beginPath()
+        context.arc(size / 2 + rx * radius * stretch, size / 2 + ry * radius * stretch, 0.4 + near * near * 1.7, 0, Math.PI * 2)
+        context.fill()
+      }
+      context.globalAlpha = 1
+      if (!still) frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [level])
+
+  return (
+    <div className={styles.presence} data-state={state} aria-hidden="true">
+      <canvas ref={canvasRef} />
+    </div>
   )
 }
 
@@ -83,7 +156,6 @@ export function SarahHero({ firstName, context, lead, brief, onPick, disabled }:
 }) {
   return (
     <div className={styles.hero}>
-      <SarahOrb size={84} state="idle" />
       <p className={styles.heroTitle}>
         {firstName ? `Bonjour ${firstName},` : 'Bonjour,'}
         <br />

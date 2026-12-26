@@ -839,85 +839,6 @@
   text-align: center;
 }
 
-/* ─── Conversation vocale ─────────────────────────────────────────────────── */
-
-.voiceScreen {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
-  gap: 24px;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 24px;
-  text-align: center;
-}
-
-.voiceStatus {
-  margin: 0;
-  color: var(--at-encre);
-  font: 600 20px/25px var(--font-geist), var(--font-inter), sans-serif;
-  letter-spacing: -0.02em;
-}
-
-.voiceDetail {
-  margin: 4px 0 0;
-  color: var(--at-encre-2);
-  font: 400 15px/20px var(--font-inter);
-}
-
-.voiceBars {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 32px;
-}
-
-.voiceBar {
-  width: 4px;
-  min-height: 4px;
-  border-radius: var(--at-rayon-pilule);
-  background: var(--at-accent-texte);
-}
-
-.voiceBars[data-active='true'] .voiceBar {
-  animation: voice-wave 650ms ease-in-out infinite alternate;
-}
-
-.voiceError {
-  width: min(100%, 440px);
-  padding: 14px;
-  border-radius: 20px;
-  background: var(--at-carte);
-  box-shadow: var(--at-matiere-carte);
-  text-align: left;
-}
-
-.voiceControls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-}
-
-.voicePrimary {
-  min-width: 64px;
-  min-height: 64px;
-  border-radius: var(--at-rayon-pilule);
-}
-
-.voiceSecondary {
-  min-width: 48px;
-  min-height: 48px;
-}
-
-.voiceBack {
-  min-height: 44px;
-  white-space: nowrap;
-}
 
 /* ─── Largeurs ────────────────────────────────────────────────────────────── */
 
@@ -983,7 +904,6 @@
   to { opacity: 1; filter: blur(0); }
 }
 
-@keyframes voice-wave { to { transform: scaleY(5); } }
 
 @media (prefers-reduced-motion: reduce) {
   .messageRow,
@@ -1000,8 +920,7 @@
   .chip[data-active] svg,
   .sendButton[data-ready] svg,
   .actionStatus[data-status='success'],
-  .actionStatus[data-status='success'] svg,
-  .voiceBars[data-active='true'] .voiceBar {
+  .actionStatus[data-status='success'] svg {
     animation: none !important;
   }
 
@@ -1036,3 +955,114 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* ─── Présence : l'espace devient nuit, Sarah est une sphère de points, la parole passe d'abord ─── */
+
+.sheet.sheet {
+  --at-fond: rgb(var(--at-nuit-fond-rgb));
+  --at-carte: rgb(var(--at-nuit-carte-rgb));
+  --at-encre: rgb(var(--at-craie-rgb));
+  --at-encre-2: rgb(var(--at-craie-2-rgb));
+  --at-encre-3: rgb(var(--at-craie-3-rgb));
+  --at-encre-aide: rgb(var(--at-craie-3-rgb));
+  --at-trait: rgb(var(--at-craie-rgb) / 0.12);
+  --at-remplissage: rgb(var(--at-craie-rgb) / 0.08);
+  --at-verre-teinte: rgb(var(--at-craie-rgb) / 0.07);
+  --at-verre-arete: inset 0 0 0 0.5px rgb(var(--at-craie-rgb) / 0.14);
+  --at-matiere-carte: inset 0 0 0 0.5px rgb(var(--at-craie-rgb) / 0.1);
+  height: min(94dvh, 860px);
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(var(--at-accent-rgb) / 0.16), transparent 62%),
+    rgb(var(--at-nuit-rgb));
+  color: var(--at-encre);
+}
+
+.sheet > header button { color: var(--at-encre-2); }
+
+.presence {
+  --at-point-clair: rgb(var(--at-ambre-clair-rgb));
+  flex: 0 0 auto;
+  align-self: center;
+  width: 92px;
+  aspect-ratio: 1;
+  color: rgb(var(--at-accent-rgb));
+  transition: width 500ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.presence canvas { display: block; width: 100%; height: 100%; }
+.appConversation[data-empty] .presence { width: min(220px, 24dvh); margin-top: auto; }
+/* Des points à régler : la liste passe avant la présence, le titre reste lisible sans défiler. */
+.appConversation[data-empty]:has(.heroBrief) .presence { width: min(128px, 16dvh); }
+.presence[data-state='listening'] { width: min(220px, 30dvh); }
+.appConversation[data-empty] .messages { flex: 0 1 auto; min-height: 0; margin-bottom: auto; }
+
+.sheet .hero { padding-block: 8px; }
+.heroTitle { font: 450 clamp(24px, 3.6dvh, 30px)/1.2 var(--font-geist), var(--font-inter), sans-serif; }
+.heroBrief { background: none; box-shadow: none; padding: 0; }
+.heroContext { background: none; box-shadow: none; color: var(--at-encre-3); }
+
+.messageRow > .orb { display: none; }
+.messageColumn { max-width: 100%; }
+.userMessageColumn { max-width: min(86%, 520px); }
+
+.sarahMessageBubble {
+  padding: 4px 4px;
+  background: none;
+  box-shadow: none;
+  font: 400 19px/29px var(--font-inter);
+  letter-spacing: -0.015em;
+}
+
+.userMessageBubble {
+  background: rgb(var(--at-accent-rgb) / 0.14);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--at-ambre-clair-rgb) / 0.3);
+  color: rgb(var(--at-ambre-clair-rgb));
+}
+
+/* L'action à valider est une feuille de papier, claire sur la nuit. */
+.actionCard {
+  --at-encre: rgb(var(--at-graphite-rgb));
+  --at-encre-2: rgb(var(--at-graphite-2-rgb));
+  --at-fond: rgb(var(--at-feuille-rgb));
+  --at-remplissage: rgb(var(--at-graphite-rgb) / 0.06);
+  padding: 18px;
+  border-radius: 18px;
+  background: rgb(var(--at-feuille-rgb));
+  box-shadow: 0 24px 48px -28px rgb(var(--at-nuit-rgb) / 0.8);
+  color: var(--at-encre);
+}
+
+.thinking { background: none; box-shadow: none; padding: 4px; }
+.skel { display: none; }
+
+.suggestion { width: auto; min-height: 44px; border-radius: 999px; padding: 10px 16px; }
+.suggestionPrompt { display: none; }
+
+.composerSurface {
+  border-radius: 28px;
+  background: rgb(var(--at-craie-rgb) / 0.06);
+  box-shadow: inset 0 0 0 0.5px rgb(var(--at-craie-rgb) / 0.14);
+}
+
+.composerActions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.composerActions > .chip { justify-self: start; }
+.composerActions > .sendButton { justify-self: end; }
+
+.mic {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--at-accent);
+  color: var(--at-sur-accent);
+  cursor: pointer;
+  box-shadow: 0 0 0 6px rgb(var(--at-accent-rgb) / 0.16), 0 14px 34px -10px rgb(var(--at-accent-rgb) / 0.75);
+  transition: transform 160ms var(--at-courbe-ressort), box-shadow 200ms ease;
+}
+
+.mic:active:not(:disabled) { transform: scale(0.94); }
+.mic:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.mic[data-active] { background: rgb(var(--at-feuille-rgb)); box-shadow: 0 0 0 10px rgb(var(--at-accent-rgb) / 0.22); }
+.mic:focus-visible { outline: 2px solid rgb(var(--at-ambre-clair-rgb)); outline-offset: 4px; }

@@ -76,10 +76,10 @@ export const PLAN_COPY: Record<Tier, {
     audience: 'Pour l’artisan actif et les petites équipes.',
     benefits: [
       'Sarah retrouve tes clients, tes chantiers et ton planning',
-      'Devis préparés depuis ta voix, un texte ou un plan',
-      'Tu lui parles à la voix, même en direct au téléphone',
+      'Devis préparés depuis une note vocale, un texte ou un plan',
+      'Sarah lit tes fichiers et transcrit tes notes vocales',
     ],
-    quotas: ['120 échanges par mois', '60 analyses de devis par mois', '60 min de voix en direct par mois'],
+    quotas: ['120 échanges par mois', '60 analyses de devis par mois'],
   },
   expert: {
     name: 'Expert',
@@ -89,9 +89,8 @@ export const PLAN_COPY: Record<Tier, {
     benefits: [
       'Tout Pro, sans compteur sur l’écrit',
       'Devis, relances et analyses sans quota',
-      '5 fois plus de voix en direct qu’en Pro',
     ],
-    quotas: ['Échanges et analyses illimités', '300 min de voix en direct par mois', 'Imports de catalogue illimités'],
+    quotas: ['Échanges et analyses illimités', 'Imports de catalogue illimités'],
   },
 }
 

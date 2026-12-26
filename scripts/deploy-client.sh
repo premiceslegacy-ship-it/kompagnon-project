@@ -107,8 +107,8 @@ if $GENERATE_ENV; then
   TIER_CHOICE=""
   ask_choice TIER_CHOICE "Tier MRR du client :" \
     "setup-only : pas de MRR, IA désactivée" \
-    "pro        : 69 EUR/mois, Sarah + vocal live 60 min" \
-    "expert     : 139 EUR/mois, tout illimité + vocal live 300 min"
+    "pro        : 69 EUR/mois, Sarah (120 échanges) + dictée et fichiers" \
+    "expert     : 169 EUR/mois, Sarah et l'IA illimitées, dictée et fichiers"
 
   TIER_SLUG=$(echo "$TIER_CHOICE" | awk -F: '{print $1}' | tr -d ' ')
 
@@ -178,12 +178,6 @@ if $GENERATE_ENV; then
   echo ""
   echo "Fichier $ENV_FILE genere (tier: $TIER_SLUG)."
 
-  if [[ "$TIER_SLUG" == "pro" || "$TIER_SLUG" == "expert" ]]; then
-    echo ""
-    echo "RAPPEL ElevenLabs : ajouter $APP_URL_VAL dans"
-    echo "  ElevenLabs → Agent → Security → Allowed Origins"
-    echo "  avant de tester le vocal live Sarah."
-  fi
 fi
 
 # ── Build + déploiement ─────────────────────────────────────────────────────

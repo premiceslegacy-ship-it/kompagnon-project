@@ -16,6 +16,7 @@ import { getBusinessContext } from '@/lib/ai/business-context'
 import { applyManualPriceKnowledge, formatManualPriceGridContext, type CatalogPriceReference, type PriceKnowledgeSources, type RecentPriceReference } from '@/lib/ai/manual-pricing'
 import {
   consumeOnboardingPreviewLimit,
+  getOnboardingPreviewLimitMessage,
   matchesImageSignature,
   parseBoundedQuotePreviewRequest,
   resolveOnboardingPreviewAccess,
@@ -897,8 +898,9 @@ export async function POST(req: NextRequest) {
     if (!access.allowed) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
-    if (!await consumeOnboardingPreviewLimit(userId, req.headers)) {
-      return NextResponse.json({ error: 'Tu as fait tes essais du jour. Crée ton entreprise pour continuer.' }, { status: 429 })
+    const previewLimit = await consumeOnboardingPreviewLimit(userId, req.headers)
+    if (!previewLimit.allowed) {
+      return NextResponse.json({ error: getOnboardingPreviewLimitMessage(previewLimit.reason) }, { status: 429 })
     }
     const parsedInput = await parseBoundedQuotePreviewRequest(req)
     if (!parsedInput.ok) {

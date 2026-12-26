@@ -38,7 +38,7 @@ test('Sarah conserve la demande et la pièce jointe après une réponse perdue, 
   await expect(input).toHaveValue('Prépare le point du chantier Martin pour demain.')
   await expect(dialog.getByText('photo-chantier.png', { exact: true })).toBeVisible()
   await expect(send).toBeDisabled()
-  await expect(dialog.getByRole('button', { name: 'Ouvrir la conversation vocale avec Sarah', exact: true })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Dicter un message', exact: true })).toBeEnabled()
   await input.focus()
   await page.keyboard.press('ControlOrMeta+A')
   expect(await input.evaluate(element => {

@@ -16,10 +16,10 @@ describe('abonnement : offres', () => {
     expect(tierPrice('setup_only')).toBeNull()
   })
 
-  it('détecte « Pro » quand Sarah et le vocal en direct sont actifs', () => {
-    const on = { sarah_assistant: true, voice_live: true } as OrganizationModules
+  it('détecte « Pro » quand Sarah est activée', () => {
+    const on = { sarah_assistant: true } as OrganizationModules
     expect(detectCurrentTier(on)).toBe('pro')
-    expect(detectCurrentTier({ sarah_assistant: true, voice_live: false } as OrganizationModules)).toBe('setup_only')
+    expect(detectCurrentTier({ sarah_assistant: false } as OrganizationModules)).toBe('setup_only')
   })
 
   it('traduit le statut d’accès en pastille et en phrase', () => {

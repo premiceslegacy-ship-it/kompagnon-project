@@ -27,9 +27,6 @@ const nextConfig = {
     async headers() {
         // Next applique toutes les règles qui matchent une URL, dans l'ordre de ce
         // tableau ; pour un header répété, la dernière valeur déclarée l'emporte.
-        // Permissions-Policy est donc sorti de la règle générale et placé en dernier,
-        // pour que la restriction par défaut (tout bloqué) ne vienne jamais écraser
-        // l'autorisation micro accordée juste avant aux pages app authentifiées.
         return [
             {
                 source: '/(.*)',
@@ -60,34 +57,18 @@ const nextConfig = {
                 ],
             },
             {
-                // Défaut : micro/caméra/géoloc bloqués partout, y compris les pages
-                // publiques et l'auth. Doit rester déclaré avant la règle app ci-dessous
-                // pour que celle-ci l'emporte sur les pages authentifiées.
+                // Le micro sert la dictée de Sarah, sur n'importe quelle page de l'app. La règle
+                // doit être la même partout : après la connexion, Next navigue sans recharger et
+                // le navigateur garde la règle du premier document (un refus sur /login bloquait
+                // la dictée sur toute la session). `(self)` refuse toujours les iframes tierces.
                 source: '/(.*)',
                 headers: [
                     {
                         key: 'Permissions-Policy',
-                        value: 'camera=(), microphone=(), geolocation=()',
+                        value: 'camera=(), microphone=(self), geolocation=()',
                     },
                 ],
             },
-            {
-                // Pages app authentifiées : micro autorisé pour Sarah (dictée et vocal live).
-                // Le groupe de routes (app) n'apparaît pas dans l'URL réelle : on liste donc
-                // ses segments explicitement plutôt qu'un pattern '/(app)/(.*)' qui ne matche
-                // jamais rien et laissait silencieusement microphone=() bloquer tout accès.
-                source: '/:section(onboarding|dashboard|clients|chantiers|finances|devis|catalog|contracts|rapports|requests|settings|atelier-ia|kompagnon-ia|orsayn)/:rest*',
-                headers: [
-                    {
-                        key: 'Permissions-Policy',
-                        value: 'camera=(), microphone=self, geolocation=()',
-                    },
-                ],
-            },
-            ...(process.env.NODE_ENV === 'development' ? [{
-                source: '/design/arrivee',
-                headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=self, geolocation=()' }],
-            }] : []),
         ];
     },
 };

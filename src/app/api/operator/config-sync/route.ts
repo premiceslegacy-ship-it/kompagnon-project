@@ -90,8 +90,6 @@ export async function POST(req: NextRequest) {
   if (payload.entitlement?.billing_model === 'setup' && (
     aiBillingMode !== 'client_owned'
     || payload.entitlement.effective_tier !== 'setup_only'
-    || normalizedModules.voice_live
-    || quotaConfig.voice_live_minutes !== 0
     || overflowMode !== 'block'
     || !['active', 'locked'].includes(payload.entitlement.access_status)
     || payload.entitlement.trial_started_at !== null

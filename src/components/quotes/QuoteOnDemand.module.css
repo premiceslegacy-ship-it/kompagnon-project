@@ -153,7 +153,22 @@
 
 .line span { min-width: 0; overflow-wrap: anywhere; }
 .line small { display: block; color: var(--at-document-encre-2); font-size: 15px; line-height: 20px; }
-.line b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.price,
+.priceInput {
+  flex: none;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: 600 15px/20px var(--font-inter);
+  font-variant-numeric: tabular-nums;
+}
+.price { cursor: text; text-decoration: underline dotted; text-decoration-color: var(--at-document-encre-2); text-underline-offset: 4px; }
+.price:hover { background: color-mix(in srgb, var(--at-accent) 12%, transparent); }
+.priceInput { width: 96px; text-align: right; outline: 2px solid var(--at-accent-texte); }
 
 .more {
   margin: 8px 0 0;
@@ -278,7 +293,7 @@
   .paper { padding: 16px; }
   .line { gap: 8px; flex-wrap: wrap; }
   .line span { flex: 1 1 110px; }
-  .line b { margin-inline-start: auto; }
+  .price, .priceInput { margin-inline-start: auto; }
   .total { flex-wrap: wrap; }
   .total b { font-size: 24px; }
 }
@@ -288,3 +303,23 @@
   .wave { display: none; }
   .mode, .removeFile, .entryButton { transition: none; }
 }
+
+/* Le devis écrit s'allume d'un contour d'ambre : la première chose que l'artisan fabrique ici. */
+.paper { transition: box-shadow 900ms ease 700ms; }
+.paper[data-ready='true'] { box-shadow: 0 0 0 1.5px rgb(var(--at-accent-rgb) / 0.7), 0 0 36px 4px rgb(var(--at-accent-rgb) / 0.22), 0 30px 60px -36px rgb(var(--at-accent-rgb) / 0.5); }
+.hint { margin: 6px 0 0; color: var(--at-document-encre-2); font: 500 13px/18px var(--font-inter); text-align: right; }
+.examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.example {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--at-carte);
+  box-shadow: var(--at-matiere-carte);
+  color: var(--at-encre);
+  font: 500 15px/20px var(--font-inter);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.example:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .paper, .example { transition: none; } }

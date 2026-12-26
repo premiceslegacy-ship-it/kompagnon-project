@@ -3,10 +3,11 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
-export const ONBOARDING_PREVIEW_USER_LIMIT = 3
-export const ONBOARDING_PREVIEW_IP_LIMIT = 20
-export const ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT = 500
-export const ONBOARDING_PREVIEW_WINDOW_SECONDS = 24 * 60 * 60
+export const ONBOARDING_PREVIEW_USER_LIMIT = 15
+export const ONBOARDING_PREVIEW_IP_LIMIT = 30
+export const ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT = 100
+export const ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS = 7 * 24 * 60 * 60
+export const ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS = 24 * 60 * 60
 export const ONBOARDING_PREVIEW_MAX_TEXT_CHARS = 4_000
 export const ONBOARDING_PREVIEW_MAX_DESCRIPTION_CHARS = 2_000
 export const ONBOARDING_PREVIEW_MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -53,30 +54,37 @@ export async function resolveOnboardingPreviewAccess(user: OnboardingPreviewUser
 export async function consumeOnboardingPreviewLimit(
   userId: string,
   headers: Headers,
-): Promise<boolean> {
+): Promise<{ allowed: true } | { allowed: false; reason: 'account' | 'ip' | 'global' }> {
   const ip = getClientIp(headers)
-  const limits = await Promise.all([
-    checkRateLimit({
-      scope: 'ai:quote_preview:user',
-      identifier: userId,
-      limit: ONBOARDING_PREVIEW_USER_LIMIT,
-      windowSeconds: ONBOARDING_PREVIEW_WINDOW_SECONDS,
-    }),
-    checkRateLimit({
-      scope: 'ai:quote_preview:ip',
-      identifier: ip,
-      limit: ONBOARDING_PREVIEW_IP_LIMIT,
-      windowSeconds: ONBOARDING_PREVIEW_WINDOW_SECONDS,
-    }),
-    checkRateLimit({
-      scope: 'ai:quote_preview:global',
-      identifier: 'global',
-      limit: ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT,
-      windowSeconds: ONBOARDING_PREVIEW_WINDOW_SECONDS,
-    }),
-  ])
+  const accountLimit = await checkRateLimit({
+    scope: 'ai:quote_preview:user',
+    identifier: userId,
+    limit: ONBOARDING_PREVIEW_USER_LIMIT,
+    windowSeconds: ONBOARDING_PREVIEW_TRIAL_WINDOW_SECONDS,
+  })
+  if (!accountLimit.allowed) return { allowed: false, reason: 'account' }
 
-  return limits.every(limit => limit.allowed)
+  const ipLimit = await checkRateLimit({
+    scope: 'ai:quote_preview:ip',
+    identifier: ip,
+    limit: ONBOARDING_PREVIEW_IP_LIMIT,
+    windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS,
+  })
+  if (!ipLimit.allowed) return { allowed: false, reason: 'ip' }
+
+  const globalLimit = await checkRateLimit({
+    scope: 'ai:quote_preview:global',
+    identifier: 'global',
+    limit: ONBOARDING_PREVIEW_GLOBAL_DAILY_LIMIT,
+    windowSeconds: ONBOARDING_PREVIEW_DAILY_WINDOW_SECONDS,
+  })
+  return globalLimit.allowed ? { allowed: true } : { allowed: false, reason: 'global' }
+}
+
+export function getOnboardingPreviewLimitMessage(reason: 'account' | 'ip' | 'global'): string {
+  if (reason === 'account') return 'Tu as utilisé tes 15 aperçus prévus pendant l’essai de 7 jours.'
+  if (reason === 'ip') return 'La limite d’aperçus pour ce réseau est atteinte aujourd’hui. Réessaie demain.'
+  return 'Les aperçus sont temporairement indisponibles aujourd’hui. Réessaie demain.'
 }
 
 export type BoundedBodyResult =

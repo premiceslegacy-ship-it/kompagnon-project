@@ -5,6 +5,7 @@ import { AIQuotaExceededError } from '@/lib/quota'
 import { getCurrentMembershipContext, hasPermission } from '@/lib/data/queries/membership'
 import {
   consumeOnboardingPreviewLimit,
+  getOnboardingPreviewLimitMessage,
   parseBoundedAudioRequest,
   resolveOnboardingPreviewAccess,
 } from '@/lib/ai/onboarding-preview'
@@ -31,8 +32,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
     organizationId = access.organizationId
-    if (!await consumeOnboardingPreviewLimit(user.id, req.headers)) {
-      return NextResponse.json({ error: 'Tu as atteint la limite d’aperçus. Réessaie demain.' }, { status: 429 })
+    const previewLimit = await consumeOnboardingPreviewLimit(user.id, req.headers)
+    if (!previewLimit.allowed) {
+      return NextResponse.json({ error: getOnboardingPreviewLimitMessage(previewLimit.reason) }, { status: 429 })
     }
     const parsed = await parseBoundedAudioRequest(req)
     if (!parsed.ok) {
@@ -65,14 +67,20 @@ export async function POST(req: NextRequest) {
   }
 
   const transcriptionForm = new FormData()
-  const mimeType = audio.type.split(';', 1)[0]?.trim().toLowerCase()
+  const rawMimeType = audio.type.split(';', 1)[0]?.trim().toLowerCase()
+  const audioName = 'name' in audio && typeof audio.name === 'string' ? audio.name.toLowerCase() : ''
+  const isMp4 = rawMimeType === 'audio/mp4' || audioName.endsWith('.m4a') || audioName.endsWith('.mp4')
+  const mimeType = isMp4 ? 'audio/mp4' : rawMimeType
   const filename = mimeType === 'audio/mp4' ? 'recording.m4a'
     : mimeType === 'audio/wav' || mimeType === 'audio/x-wav' ? 'recording.wav'
       : mimeType === 'audio/ogg' ? 'recording.ogg'
         : mimeType === 'audio/mpeg' ? 'recording.mp3'
           : mimeType === 'audio/aac' ? 'recording.aac'
             : 'recording.webm'
-  transcriptionForm.append('file', audio, filename)
+  const normalizedAudio = mimeType === 'audio/mp4' && audio.type !== 'audio/mp4'
+    ? new Blob([audio], { type: 'audio/mp4' })
+    : audio
+  transcriptionForm.append('file', normalizedAudio, filename)
   transcriptionForm.append('model', TRANSCRIPTION_MODEL)
   transcriptionForm.append('language', 'fr')
 

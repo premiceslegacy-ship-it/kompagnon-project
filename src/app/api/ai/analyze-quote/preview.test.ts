@@ -40,7 +40,7 @@ describe('onboarding quote preview route', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.createClient.mockResolvedValue({ auth: { getUser: async () => ({ data: { user: null } }) } })
-    mocks.consumeOnboardingPreviewLimit.mockResolvedValue(true)
+    mocks.consumeOnboardingPreviewLimit.mockResolvedValue({ allowed: true })
     mocks.resolveOnboardingPreviewAccess.mockResolvedValue({ allowed: true, organizationId: 'org-a' })
     mocks.parseBoundedQuotePreviewRequest.mockResolvedValue({ ok: true, input: { kind: 'text', text: 'Peindre un salon' } })
   })
