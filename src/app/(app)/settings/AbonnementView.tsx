@@ -42,7 +42,7 @@ export default function AbonnementView({ q }: { q: SettingsState }) {
           <ListGroup title="Mise en place accompagnée" description="Paiement unique. Le montant réglé figure sur ta facture.">
             <ListRow title="Accès Atelier" description={[setupAccessText(q.subscriptionAccessStatus), q.subscriptionAccessEndsAt ? `Accès jusqu’au ${frDate(q.subscriptionAccessEndsAt)}.` : null].filter(Boolean).join(' ')} />
             <ListRow title="Montant mensuel" description="0 € par mois pour Atelier, hors consommation IA." />
-            <ListRow title="Ton budget IA" description="Tu règles ta consommation à part. La conversation vocale en direct n’est pas incluse." />
+            <ListRow title="Ton budget IA" description="Tu règles ta consommation à part." />
           </ListGroup>
           <OpenRouterKeyGroup />
         </div>

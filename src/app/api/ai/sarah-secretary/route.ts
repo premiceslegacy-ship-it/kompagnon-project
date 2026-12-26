@@ -24,22 +24,14 @@ import { getRecurringInvoices } from '@/lib/data/queries/recurring'
 import { getReceivedInvoices } from '@/lib/data/queries/received-invoices'
 import { QUOTE_STATUS_LABELS } from '@/lib/status-labels'
 
+import { getOrganizationEntitlement } from '@/lib/data/queries/subscription-access'
+import { getSarahModelForEntitlement } from '@/lib/ai/sarah-model'
 // Les tables quotes/invoices/chantiers n'ont pas de colonne client_name :
 // le nom se résout via la relation clients (voir clientNameFromJoin).
 const CLIENT_JOIN = 'client:clients(company_name, first_name, last_name, contact_name, email)'
 
 export const dynamic = 'force-dynamic'
 
-// Sarah exécute des actions métier réelles (devis, factures, planning) où une
-// fuite de contexte ou une hallucination coûte cher en confiance : on utilise
-// donc un modèle plus capable que le Flash utilisé par les autres agents IA
-// de l'app, cohérent avec le fallback déjà en place sur analyze-quote /
-// scan-receipt / measure-plan pour les cas sensibles.
-// Testé le 19 juillet 2026 : claude-haiku-4.5 (3x moins cher) régresse sur la
-// fuite de contexte entre tours (mélange la demande précédente dans sa réponse),
-// le défaut précisément corrigé par le passage à Sonnet. On reste sur Sonnet ;
-// le levier de coût est la réduction du contexte injecté, pas le modèle.
-const MODEL = 'anthropic/claude-sonnet-4-6'
 
 // ─── Tool definitions ─────────────────────────────────────────────────────────
 
@@ -1507,7 +1499,8 @@ export async function POST(req: NextRequest) {
 
     const isFirstMessage = !conversationHistory.some(h => h.role === 'user')
 
-    const [businessCtx, environmentCtx, ragContext, recentConversationContext, dailyBriefResult, incomingBriefsResult, executedActionsResult, pendingActionsResult] = await Promise.all([
+    const [entitlement, businessCtx, environmentCtx, ragContext, recentConversationContext, dailyBriefResult, incomingBriefsResult, executedActionsResult, pendingActionsResult] = await Promise.all([
+      getOrganizationEntitlement(orgId),
       getBusinessContext(orgId),
       getEnvironmentContext(orgId),
       fetchRAGContext(orgId, message, { limit: 4 }),
@@ -1558,6 +1551,7 @@ export async function POST(req: NextRequest) {
         .order('created_at', { ascending: false })
         .limit(5),
     ])
+    const model = getSarahModelForEntitlement(entitlement)
     const businessPrompt = [
       formatBusinessContextForPrompt(businessCtx),
       '',
@@ -2149,7 +2143,7 @@ export async function POST(req: NextRequest) {
         organizationId: orgId,
         provider: 'openrouter',
         feature: 'sarah_assistant',
-        model: MODEL,
+        model,
         inputKind: attachment && round === 0 ? 'mixed' : 'text',
         request: {
           body: {

@@ -14,8 +14,8 @@ Atelier n'est pas un ERP universel, un métré certifié, un comptable, un juris
 
 | Chemin | Prix | Ce que le client obtient |
 |---|---|---|
-| **On s'occupe de tout** | **2 500 € HT une seule fois** | Reprise des clients, tarifs et anciens documents ; préparation d'Atelier pour l'entreprise ; ouverture des accès au nom de l'entreprise ; prise en main guidée ; 14 jours de support prioritaire. Ensuite, pas d'abonnement mensuel obligatoire : paiement selon l'usage. Sarah texte incluse, sans vocal live. |
-| **Je démarre maintenant** | **Pro 69 € HT/mois** ou **Expert 169 € HT/mois** | Aucun frais de setup. Pro : Sarah texte et voix, 120 échanges IA/mois, 60 analyses de devis/mois, 60 min de vocal live/mois. Expert : échanges et analyses illimités, 300 min de vocal live/mois, extraction catalogue et imports illimités. |
+| **On s'occupe de tout** | **2 500 € HT une seule fois** | Reprise des clients, tarifs et anciens documents ; préparation d'Atelier pour l'entreprise ; ouverture des accès au nom de l'entreprise ; prise en main guidée ; 14 jours de support prioritaire. Ensuite, pas d'abonnement mensuel obligatoire : paiement selon l'usage. Sarah en texte, dictée et fichiers. |
+| **Je démarre maintenant** | **Pro 69 € HT/mois** ou **Expert 169 € HT/mois** | Aucun frais de setup. Pro : Sarah (120 échanges/mois), dictée vocale et pièces jointes, 60 analyses de devis/mois. Expert : échanges et analyses illimités, Sarah sans plafond, extraction catalogue et imports illimités. |
 
 ### Essai et facturation
 

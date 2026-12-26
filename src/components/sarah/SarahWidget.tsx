@@ -5,20 +5,19 @@ import React, {
 } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
-  Send, Mic, MicOff, X,
-  AlertCircle, CheckCircle2, ExternalLink, Zap, PhoneOff,
-  Paperclip, FileText, ImageIcon, AudioLines, Loader2, ArrowUp,
+  Send, Mic, X,
+  AlertCircle, CheckCircle2, ExternalLink, Zap,
+  Paperclip, FileText, ImageIcon, AudioLines, Loader2, ArrowUp, Square,
 } from 'lucide-react'
 import type { NotificationsSummary } from '@/lib/data/queries/notifications'
-import { useSarahVoice } from './useSarahVoice'
-import type { VoiceLiveState, VoiceLiveError } from './useSarahVoice'
-import { RevealText, SarahHero, SarahOrb, ThinkingBlock } from './SarahCockpit'
+import { RevealText, SarahHero, SarahOrb, SarahPresence, ThinkingBlock } from './SarahCockpit'
 import { Button } from '@/components/ui/Button'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { SarahLegacyChrome } from './SarahLegacyChrome'
 import { SarahSheet } from './SarahSheet'
 import styles from './SarahWidget.module.css'
 import { getSarahErrorContent, type SarahErrorCode } from './errorCopy'
+import { selectSarahRecordingMimeType } from '@/lib/ai/sarah-audio'
 const UPGRADE_URL = process.env.NEXT_PUBLIC_STRIPE_UPGRADE_URL ?? 'https://orsayn.fr/tarifs'
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -89,9 +88,7 @@ type PersistedSarahAction = {
 }
 
 const ALERTS_SEEN_KEY = 'sarah_alerts_seen_signature'
-const VOICE_HINT_KEY = 'sarah_voice_hint_dismissed'
 
-function isClient() { return typeof window !== 'undefined' }
 // ─── Greeting ─────────────────────────────────────────────────────────────────
 
 function firstName(full: string | null) { return full?.split(' ')[0] ?? null }
@@ -719,8 +716,7 @@ function TypingDots({ presentation }: { presentation: 'app' | 'legacy' }) {
 
 
 // ─── Dictée transcrite ──────────────────────────────────────────────────────────
-// Alternative au vocal live (ElevenLabs, réservé Pro/Expert) : disponible pour tous
-// les membres ayant accès à Sarah, y compris les setups sans abonnement mensuel.
+// La dictée enregistre une note vocale, la transcrit et la place dans le brouillon.
 
 export function getSarahDictationErrorMessage(code: unknown): string {
   if (code === 'permission_denied') return 'Ton rôle ne permet pas la transcription vocale.'
@@ -735,14 +731,26 @@ function useDictation(onTranscribed: (text: string) => void) {
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
+  const levelRef = useRef(0)
+  const meterRef = useRef<{ audio: AudioContext; frame: number } | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const mountedRef = useRef(true)
   const chunksRef = useRef<Blob[]>([])
+
+  const closeMeter = useCallback(() => {
+    const meter = meterRef.current
+    meterRef.current = null
+    levelRef.current = 0
+    if (!meter) return
+    cancelAnimationFrame(meter.frame)
+    void meter.audio.close()
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      closeMeter()
       const recorder = recorderRef.current
       if (recorder) {
         recorder.ondataavailable = null
@@ -754,12 +762,14 @@ function useDictation(onTranscribed: (text: string) => void) {
       recorderRef.current = null
       chunksRef.current = []
     }
-  }, [])
+  }, [closeMeter])
 
 
   const start = useCallback(async () => {
     setError(null)
     let acquiredStream: MediaStream | null = null
+    // Créé pendant le geste : Safari laisse sinon le contexte audio en pause et le niveau reste à zéro.
+    const audio = typeof AudioContext === 'undefined' ? null : new AudioContext()
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       acquiredStream = stream
@@ -768,7 +778,27 @@ function useDictation(onTranscribed: (text: string) => void) {
         return
       }
       streamRef.current = stream
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' })
+      if (audio) {
+        const analyser = audio.createAnalyser()
+        analyser.fftSize = 512
+        audio.createMediaStreamSource(stream).connect(analyser)
+        void audio.resume()
+        const samples = new Uint8Array(analyser.fftSize)
+        const meter = { audio, frame: 0 }
+        const read = () => {
+          analyser.getByteTimeDomainData(samples)
+          let sum = 0
+          for (const sample of samples) sum += ((sample - 128) / 128) ** 2
+          levelRef.current = Math.min(1, Math.sqrt(sum / samples.length) * 5)
+          meter.frame = requestAnimationFrame(read)
+        }
+        meterRef.current = meter
+        read()
+      }
+      const supportedMimeType = selectSarahRecordingMimeType(type => MediaRecorder.isTypeSupported(type))
+      const recorder = supportedMimeType
+        ? new MediaRecorder(stream, { mimeType: supportedMimeType })
+        : new MediaRecorder(stream)
       chunksRef.current = []
 
       recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
@@ -777,11 +807,13 @@ function useDictation(onTranscribed: (text: string) => void) {
         stream.getTracks().forEach(track => track.stop())
         if (streamRef.current === stream) streamRef.current = null
         if (recorderRef.current === recorder) recorderRef.current = null
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+        const recordingMimeType = recorder.mimeType || chunksRef.current[0]?.type || supportedMimeType || 'audio/webm'
+        const baseMimeType = recordingMimeType.split(';', 1)[0].trim().toLowerCase()
+        const blob = new Blob(chunksRef.current, { type: recordingMimeType })
         setIsTranscribing(true)
         try {
           const fd = new FormData()
-          fd.append('audio', blob, 'recording.webm')
+          fd.append('audio', blob, baseMimeType === 'audio/mp4' ? 'recording.m4a' : 'recording.webm')
           const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
           const data = await res.json()
           if (!res.ok) setError(getSarahDictationErrorMessage(data?.code))
@@ -798,294 +830,24 @@ function useDictation(onTranscribed: (text: string) => void) {
       setIsRecording(true)
     } catch {
       acquiredStream?.getTracks().forEach(track => track.stop())
+      if (meterRef.current) closeMeter()
+      else void audio?.close()
       if (streamRef.current === acquiredStream) streamRef.current = null
       recorderRef.current = null
       chunksRef.current = []
       if (mountedRef.current) setError('Accès micro refusé ou non disponible.')
     }
-  }, [onTranscribed])
+  }, [closeMeter, onTranscribed])
 
   const stop = useCallback(() => {
     recorderRef.current?.stop()
+    closeMeter()
     setIsRecording(false)
-  }, [])
+  }, [closeMeter])
 
-  return { isRecording, isTranscribing, error, start, stop }
+  return { isRecording, isTranscribing, error, start, stop, levelRef }
 }
 
-// ─── Mode vocal ───────────────────────────────────────────────────────────────
-
-function formatTimer(seconds: number): string {
-  const m = Math.floor(seconds / 60).toString().padStart(2, '0')
-  const s = (seconds % 60).toString().padStart(2, '0')
-  return `${m}:${s}`
-}
-
-function voiceErrorLabel(err: VoiceLiveError): { title: string; body: string; upgrade: boolean } {
-  switch (err) {
-    case 'quota_exceeded':
-      return { title: 'Quota vocal atteint', body: 'Tu as utilisé toutes tes minutes de ce mois-ci.', upgrade: true }
-    case 'mic_denied':
-      return { title: 'Microphone refusé', body: 'Autorise le micro dans les réglages de ton navigateur.', upgrade: false }
-    case 'permission_denied':
-      return { title: 'Accès non autorisé', body: 'Ton rôle n’a pas accès à Sarah vocale.', upgrade: false }
-    case 'module_disabled':
-      return { title: 'Conversation en direct non incluse', body: 'Ta formule n’inclut pas la voix en direct. Tu peux dicter ton message à la place.', upgrade: false }
-    case 'configuration':
-      return { title: 'Configuration vocale incomplète', body: 'Le service vocal est indisponible pour le moment. Réessaie dans un instant ou contacte le support.', upgrade: false }
-    case 'network':
-      return { title: 'Problème de connexion', body: 'Vérifie ton réseau puis réessaie.', upgrade: false }
-    default:
-      return { title: 'Erreur inattendue', body: 'Si ça recommence, contacte le support.', upgrade: false }
-  }
-}
-
-function VoiceScreen({ onBack, pageCtx, pathname, userName, send, presentation }: {
-  onBack: () => void
-  pageCtx: PageContext
-  pathname: string
-  userName: string | null
-  send: (override?: string) => void
-  presentation: 'app' | 'legacy'
-}) {
-  const { voiceState, error, isMuted, elapsedSeconds, remainingMinutes, startSession, stopSession, toggleMute } = useSarahVoice({
-    pageLabel: pageCtx.label,
-    pathname,
-    userName,
-  })
-  const autoStartedRef = useRef(false)
-  const isActive = voiceState !== 'idle' && voiceState !== 'error'
-  const isConnecting = voiceState === 'connecting' || voiceState === 'disconnecting'
-  const {
-    isRecording: isDictationRecording,
-    isTranscribing: isDictationTranscribing,
-    start: startDictation,
-    stop: stopDictation,
-  } = useDictation(useCallback((text: string) => {
-    send(text)
-    onBack()
-  }, [send, onBack]))
-  const useDictationFallback = error === 'module_disabled'
-  const errInfo = error && !useDictationFallback ? voiceErrorLabel(error) : null
-
-  useEffect(() => {
-    if (autoStartedRef.current) return
-    autoStartedRef.current = true
-    startSession()
-  }, [startSession])
-
-  const status = voiceState === 'connecting' ? 'Connexion en cours'
-    : voiceState === 'listening' ? (isMuted ? 'Micro coupé' : 'Je t’écoute')
-      : voiceState === 'speaking' ? 'Je réponds'
-        : voiceState === 'muted' ? 'Micro coupé'
-          : voiceState === 'disconnecting' ? 'Déconnexion en cours'
-            : voiceState === 'error' ? 'Connexion interrompue'
-              : 'Appuie pour parler'
-  if (presentation === 'legacy') {
-    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-5 px-6 py-6 overflow-y-auto">
-        <SarahAvatar size={88} pulse={isActive && !isConnecting && !reducedMotion} />
-        {useDictationFallback ? (
-          <>
-            <div className="text-center">
-              <p className="text-sm font-medium">
-                {isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuie pour dicter'}
-              </p>
-              <p className="text-xs opacity-50 mt-1">Sarah te répond par écrit.</p>
-            </div>
-            <button
-              onClick={isDictationRecording ? stopDictation : startDictation}
-              disabled={isDictationTranscribing}
-              aria-label={isDictationRecording ? 'Arrêter la dictée' : 'Commencer la dictée'}
-              className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
-              style={{
-                background: isDictationRecording ? 'linear-gradient(to bottom, #f87171, #ef4444)' : 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
-                boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.35), 0 4px 0 0 #b45309, 0 6px 16px rgba(0,0,0,0.2)',
-              }}
-            >
-              {isDictationRecording ? <MicOff size={26} color="#fff" aria-hidden="true" /> : <Mic size={26} color="#000" aria-hidden="true" />}
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-[3px]" style={{ height: 32 }} aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
-                <span key={index} className="w-[3px] rounded-full"
-                  style={{
-                    background: voiceState === 'speaking' ? 'rgb(var(--accent-primary))' : 'currentColor',
-                    opacity: isActive && !isMuted ? 1 : 0.2,
-                    animation: isActive && !isMuted && !reducedMotion ? `sarahBar 0.65s ease-in-out ${index * 0.08}s infinite alternate` : 'none',
-                    height: isActive ? undefined : 3,
-                  }} />
-              ))}
-            </div>
-            <div className="text-center">
-              <p className="text-sm font-medium">{status}</p>
-              {isActive && (
-                <p className="text-xs opacity-50 mt-1 tabular-nums">
-                  {formatTimer(elapsedSeconds)}{remainingMinutes !== null && ` - ${remainingMinutes} min restantes`}
-                </p>
-              )}
-              {!isActive && !error && <p className="text-xs opacity-50 mt-1">Conversation vocale en direct</p>}
-            </div>
-            {errInfo && (
-              <div className="w-full rounded-2xl p-3 flex flex-col gap-2 border"
-                role="alert"
-                style={{
-                  background: errInfo.upgrade ? 'rgba(255,159,28,0.06)' : 'rgba(239,68,68,0.06)',
-                  borderColor: errInfo.upgrade ? 'rgba(255,159,28,0.25)' : 'rgba(239,68,68,0.2)',
-                }}>
-                <div className="flex items-start gap-2">
-                  {errInfo.upgrade ? <Zap size={13} className="mt-0.5 flex-shrink-0 text-accent" /> : <AlertCircle size={13} className="mt-0.5 flex-shrink-0 text-danger" />}
-                  <div>
-                    <p className="text-xs font-semibold mb-0.5" style={{ color: errInfo.upgrade ? 'rgb(var(--accent-primary))' : 'rgb(var(--danger))' }}>{errInfo.title}</p>
-                    <p className="text-xs opacity-70 leading-relaxed">{errInfo.body}</p>
-                  </div>
-                </div>
-                {errInfo.upgrade && (
-                  <a href={UPGRADE_URL} target="_blank" rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-black"
-                    style={{ background: 'rgb(var(--accent-primary))' }}>
-                    Voir les offres <ExternalLink size={12} />
-                  </a>
-                )}
-              </div>
-            )}
-            <div className="flex items-center gap-4">
-              {isActive && (
-                <button onClick={toggleMute} disabled={isConnecting}
-                  className="w-12 h-12 rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
-                  style={{
-                    background: isMuted ? 'rgba(239,68,68,0.12)' : 'var(--sarah-util-btn-bg)',
-                    border: isMuted ? '1px solid rgba(239,68,68,0.3)' : '1px solid var(--sarah-util-btn-border)',
-                    boxShadow: 'var(--sarah-util-btn-shadow)',
-                  }}
-                  aria-label={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
-                  title={isMuted ? 'Réactiver le micro' : 'Couper le micro'}>
-                  {isMuted ? <MicOff size={18} className="text-danger" /> : <Mic size={18} />}
-                </button>
-              )}
-              <button onClick={isActive ? stopSession : startSession} disabled={isConnecting}
-                className="w-[72px] h-[72px] rounded-full flex items-center justify-center transition-transform active:scale-95 disabled:opacity-60"
-                style={{
-                  background: isActive ? 'linear-gradient(to bottom, #f87171, #ef4444)' : 'linear-gradient(to bottom, #ffb84d, rgb(255,159,28))',
-                  boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.35), 0 4px 0 0 #b45309, 0 6px 16px rgba(0,0,0,0.2)',
-                }}
-                aria-label={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}
-                title={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}>
-                {isActive ? <PhoneOff size={26} color="#fff" aria-hidden="true" /> : <Mic size={26} color="#000" aria-hidden="true" />}
-              </button>
-            </div>
-          </>
-        )}
-        <button onClick={onBack} className="min-h-11 px-3 text-xs opacity-60 hover:opacity-90 transition-opacity underline underline-offset-2">
-          Passer en mode texte
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <section className={styles.voiceScreen} aria-label="Conversation vocale">
-      <SarahOrb size={96} state={useDictationFallback ? (isDictationRecording ? 'listening' : 'idle') : isActive && !isMuted ? 'listening' : 'idle'} />
-      <div>
-        <p className={styles.voiceStatus}>
-          {useDictationFallback
-            ? isDictationTranscribing ? 'Transcription en cours' : isDictationRecording ? 'Je t’écoute' : 'Appuie pour dicter'
-            : status}
-        </p>
-        <p className={styles.voiceDetail}>
-          {useDictationFallback
-            ? 'Sarah te répond par écrit.'
-            : isActive && remainingMinutes !== null
-              ? `${formatTimer(elapsedSeconds)} - ${remainingMinutes} min restantes`
-              : isActive
-                ? formatTimer(elapsedSeconds)
-                : !error
-                  ? 'Conversation vocale en direct'
-                  : ''}
-        </p>
-      </div>
-
-      {!useDictationFallback && (
-        <div className={styles.voiceBars} aria-hidden="true" data-active={isActive && !isMuted}>
-          {[0, 1, 2, 3, 4, 5, 6, 7].map(index => (
-            <span
-              key={index}
-              className={styles.voiceBar}
-              style={{
-                height: isActive ? undefined : 3,
-                opacity: isActive && !isMuted ? 1 : 0.2,
-                animationDelay: `${index * 0.08}s`,
-              }}
-            />
-          ))}
-        </div>
-      )}
-
-      {errInfo && (
-        <div className={styles.voiceError} role="alert">
-          <div className="flex items-start gap-2">
-            <AlertCircle size={18} aria-hidden="true" />
-            <div>
-              <p className={styles.errorTitle}>{errInfo.title}</p>
-              <p className={styles.errorBody}>{errInfo.body}</p>
-            </div>
-          </div>
-          {errInfo.upgrade && (
-            <a className={styles.errorLink} href={UPGRADE_URL} target="_blank" rel="noopener noreferrer">
-              Voir les offres <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          )}
-        </div>
-      )}
-
-      <div className={styles.voiceControls}>
-        {useDictationFallback ? (
-          <Button
-            variant={isDictationRecording ? 'destructive' : 'primary'}
-            size="lg"
-            className={styles.voicePrimary}
-            onClick={isDictationRecording ? stopDictation : startDictation}
-            disabled={isDictationTranscribing}
-            aria-label={isDictationRecording ? 'Arrêter la dictée' : 'Commencer la dictée'}
-          >
-            {isDictationRecording ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-          </Button>
-        ) : (
-          <>
-            {isActive && (
-              <Button
-                variant={isMuted ? 'destructive' : 'secondary'}
-                size="md"
-                className={styles.voiceSecondary}
-                onClick={toggleMute}
-                disabled={isConnecting}
-                aria-label={isMuted ? 'Réactiver le micro' : 'Couper le micro'}
-              >
-                {isMuted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-              </Button>
-            )}
-            <Button
-              variant={isActive ? 'destructive' : 'primary'}
-              size="lg"
-              className={styles.voicePrimary}
-              onClick={isActive ? stopSession : startSession}
-              disabled={isConnecting}
-              aria-label={isActive ? 'Terminer la conversation vocale' : 'Commencer la conversation vocale'}
-            >
-              {isActive ? <PhoneOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
-            </Button>
-          </>
-        )}
-      </div>
-      <Button variant="text" size="md" className={styles.voiceBack} onClick={onBack}>
-        Revenir à la conversation écrite
-      </Button>
-    </section>
-  )
-}
 
 // ─── Logique d'une conversation Sarah ──────────────────────────────────────────
 
@@ -1107,7 +869,6 @@ function useDrawerLogic({
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState(initialText ?? '')
   const [loading,  setLoading]  = useState(false)
-  const [voiceMode, setVoiceMode] = useState(false)
   const [errorCode, setErrorCode] = useState<SarahErrorCode | null>(null)
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null)
   const historyRef = useRef<{ role: 'user' | 'sarah'; content: string }[]>([])
@@ -1390,11 +1151,10 @@ function useDrawerLogic({
     }
     bottomRef.current?.scrollIntoView({ behavior })
   }, [messages, loading, highlightedActionId])
-  useEffect(() => { if (!voiceMode) setTimeout(() => inputRef.current?.focus(), 120) }, [voiceMode])
+  useEffect(() => { setTimeout(() => inputRef.current?.focus(), 120) }, [])
 
   return {
-    messages, input, setInput: updateInput, loading, voiceMode, setVoiceMode,
-    errorCode, bottomRef, inputRef,
+    messages, input, setInput: updateInput, loading, errorCode, bottomRef, inputRef,
     send, authorizeResendAfterCheck, onKey, confirmAction, rejectAction,
     attachment, setAttachment: updateAttachment,
     hasFailedSubmission: Boolean(failedSubmission),
@@ -1406,21 +1166,18 @@ function useDrawerLogic({
 // ─── Contenu du panel ─────────────────────────────────────────────────────────
 
 function PanelContent({
-  pageCtx, pathname, userName, permissionKeys, presentation, onClose, onVoiceModeChange, loading, errorCode, messages, voiceMode,
-  input, setInput, onKey, send, authorizeResendAfterCheck, hasFailedSubmission, hasUncertainSubmission, resendAuthorizedAfterCheck, setVoiceMode, inputRef, bottomRef,
+  pageCtx, userName, permissionKeys, presentation, onClose, loading, errorCode, messages,
+  input, setInput, onKey, send, authorizeResendAfterCheck, hasFailedSubmission, hasUncertainSubmission, resendAuthorizedAfterCheck, inputRef, bottomRef,
   confirmAction, rejectAction, attachment, setAttachment,
 }: {
   pageCtx: PageContext
-  pathname: string
   userName: string | null
   permissionKeys: readonly string[]
   presentation: 'app' | 'legacy'
   onClose: () => void
-  onVoiceModeChange: (value: boolean) => void
   loading: boolean
   errorCode: SarahErrorCode | null
   messages: Message[]
-  voiceMode: boolean
   input: string
   setInput: (v: string) => void
   onKey: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void
@@ -1429,7 +1186,6 @@ function PanelContent({
   hasFailedSubmission: boolean
   hasUncertainSubmission: boolean
   resendAuthorizedAfterCheck: boolean
-  setVoiceMode: (v: boolean) => void
   inputRef: React.RefObject<HTMLTextAreaElement | null>
   bottomRef: React.RefObject<HTMLDivElement | null>
   confirmAction: (id: string) => void
@@ -1440,26 +1196,6 @@ function PanelContent({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
   const [composerFocused, setComposerFocused] = useState(false)
-  const changeVoiceMode = useCallback((value: boolean) => {
-    setVoiceMode(value)
-    onVoiceModeChange(value)
-  }, [onVoiceModeChange, setVoiceMode])
-
-  // Incitation au mode vocal : visible tant que l'utilisateur ne l'a ni essayé
-  // ni masquée explicitement.
-  const [showVoiceHint, setShowVoiceHint] = useState(() => isClient() && localStorage.getItem(VOICE_HINT_KEY) !== 'true')
-  const dismissVoiceHint = useCallback((openVoice: boolean) => {
-    localStorage.setItem(VOICE_HINT_KEY, 'true')
-    setShowVoiceHint(false)
-    if (openVoice) changeVoiceMode(true)
-  }, [changeVoiceMode])
-  useEffect(() => {
-    if (voiceMode && showVoiceHint) {
-      localStorage.setItem(VOICE_HINT_KEY, 'true')
-      setShowVoiceHint(false)
-    }
-  }, [voiceMode, showVoiceHint])
-
   const onPickFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -1498,6 +1234,7 @@ function PanelContent({
     error: dictationError,
     start: startDictation,
     stop: stopDictation,
+    levelRef,
   } = useDictation(handleDictationText)
 
   // La hauteur suit le contenu, dans la limite CSS, sans perdre le brouillon.
@@ -1511,7 +1248,6 @@ function PanelContent({
   useEffect(resizeInput, [input, resizeInput])
 
   useEffect(() => {
-    if (voiceMode) return
     const el = inputRef.current
     if (!el) return
     if (!el.style.height) resizeInput()
@@ -1529,7 +1265,7 @@ function PanelContent({
       observer?.disconnect()
       if (!observer) window.removeEventListener('resize', resizeForWidth)
     }
-  }, [inputRef, resizeInput, voiceMode])
+  }, [inputRef, resizeInput])
 
   const suggestions = getSarahSuggestions(pageCtx, permissionKeys)
   const sendingBlockedForReview = hasUncertainSubmission && !resendAuthorizedAfterCheck
@@ -1549,10 +1285,7 @@ function PanelContent({
     const canSend = (Boolean(input.trim()) || Boolean(attachment)) && !loading && !sendingBlockedForReview
     return (
       <div className={styles.appConversation} data-empty={welcomeOnly || undefined}>
-        {voiceMode ? (
-          <VoiceScreen onBack={() => changeVoiceMode(false)} pageCtx={pageCtx} pathname={pathname} userName={userName} send={send} presentation="app" />
-        ) : (
-          <>
+            <SarahPresence state={isRecordingDictation ? 'listening' : loading || isTranscribingDictation ? 'thinking' : 'idle'} level={levelRef} />
             <div className={styles.messages} role="log" aria-label="Conversation avec Sarah" aria-live="polite">
               {greeting ? (
                 <SarahHero
@@ -1665,7 +1398,7 @@ function PanelContent({
                     </button>
                     <button
                       type="button"
-                      className={styles.chip}
+                      className={styles.mic}
                       data-active={isRecordingDictation || undefined}
                       onClick={isRecordingDictation ? stopDictation : startDictation}
                       disabled={loading || isTranscribingDictation || sendingBlockedForReview}
@@ -1673,20 +1406,10 @@ function PanelContent({
                       title={isRecordingDictation ? 'Arrêter la dictée' : 'Dicter un message'}
                     >
                       {isTranscribingDictation
-                        ? <Loader2 size={14} className={styles.spin} aria-hidden="true" />
-                        : <AudioLines size={14} aria-hidden="true" />}
-                      <span>{isRecordingDictation ? 'Arrêter' : 'Dicter'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.chip}
-                      onClick={() => changeVoiceMode(true)}
-                      disabled={loading || sendingBlockedForReview}
-                      aria-label="Ouvrir la conversation vocale avec Sarah"
-                      title="Parler en direct avec Sarah"
-                    >
-                      <Mic size={14} aria-hidden="true" />
-                      <span>Parler</span>
+                        ? <Loader2 size={22} className={styles.spin} aria-hidden="true" />
+                        : isRecordingDictation
+                          ? <Square size={18} fill="currentColor" aria-hidden="true" />
+                          : <Mic size={22} aria-hidden="true" />}
                     </button>
                     <button
                       type="button"
@@ -1707,8 +1430,6 @@ function PanelContent({
               </div>
               <p className={styles.footnote}>Sarah prépare, tu valides. Rien ne part sans ton accord.</p>
             </div>
-          </>
-        )}
       </div>
     )
 
@@ -1728,33 +1449,12 @@ function PanelContent({
           </p>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
-          <button
-            onClick={() => changeVoiceMode(true)}
-            className="min-h-11 px-2 rounded-xl flex items-center gap-1.5 transition-opacity hover:opacity-100"
-            style={{ opacity: 0.7 }}
-            aria-label="Ouvrir la conversation vocale avec Sarah"
-            title="Ouvrir le mode vocal"
-          >
-            <Mic size={15} aria-hidden="true" />
-            <span className="text-xs">Mode vocal</span>
-          </button>
           <button onClick={onClose} className="min-h-11 min-w-11 rounded-xl opacity-60 hover:opacity-90 transition-opacity" aria-label="Fermer Sarah">
             <X size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      {voiceMode ? (
-        <VoiceScreen
-          onBack={() => changeVoiceMode(false)}
-          pageCtx={pageCtx}
-          pathname={pathname}
-          userName={userName}
-          send={send}
-          presentation="legacy"
-        />
-      ) : (
-        <>
           <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-4 px-4" role="log" aria-label="Conversation avec Sarah" aria-live="polite">
             {messages.map(message => (
               <Bubble
@@ -1779,21 +1479,6 @@ function PanelContent({
             <div ref={bottomRef} />
           </div>
 
-          {showVoiceHint && (
-            <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2 flex-shrink-0"
-              style={{ background: 'rgba(255,159,28,0.07)', border: '1px solid rgba(255,159,28,0.22)' }}>
-              <Mic size={13} className="text-accent flex-shrink-0" aria-hidden="true" />
-              <button onClick={() => dismissVoiceHint(true)}
-                className="min-h-11 flex-1 text-left text-[11px] leading-snug opacity-75 hover:opacity-100 transition-opacity">
-                Tu peux aussi parler à Sarah : ouvrir le mode vocal.
-              </button>
-              <button onClick={() => dismissVoiceHint(false)}
-                className="min-h-11 min-w-11 rounded-lg opacity-50 hover:opacity-80 transition-opacity"
-                title="Masquer" aria-label="Masquer le conseil vocal">
-                <X size={11} aria-hidden="true" />
-              </button>
-            </div>
-          )}
 
           {!input.trim() && !attachment && suggestions.length > 0 && (
             <div className="flex gap-1.5 px-3 pb-1 overflow-x-auto flex-shrink-0 scrollbar-none" role="group" aria-label="Questions fréquentes sur cette page">
@@ -1864,11 +1549,6 @@ function PanelContent({
                   >
                     {isTranscribingDictation ? <Loader2 size={16} aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" />}
                   </button>
-                  <button onClick={() => changeVoiceMode(true)} disabled={loading || sendingBlockedForReview}
-                    className="min-h-11 min-w-11 rounded-lg opacity-60 hover:opacity-100 transition-opacity disabled:opacity-30"
-                    aria-label="Ouvrir la conversation vocale avec Sarah" title="Mode vocal">
-                    <Mic size={16} aria-hidden="true" />
-                  </button>
                 </div>
                 <button onClick={() => send()} disabled={(!input.trim() && !attachment) || loading || sendingBlockedForReview}
                   className="min-h-11 min-w-11 px-3 rounded-xl text-accent hover:bg-accent/10 active:scale-95 transition-transform disabled:opacity-30"
@@ -1879,8 +1559,6 @@ function PanelContent({
             </div>
             <p className="text-[10px] text-center mt-1.5 opacity-35 hidden sm:block select-none">Entrée pour envoyer - Maj+Entrée pour saut de ligne</p>
           </div>
-        </>
-      )}
     </>
   )
 }
@@ -1899,7 +1577,6 @@ type SarahConversationProps = {
   initialTextRequest: number
   presentation: 'app' | 'legacy'
   onClose: () => void
-  onVoiceModeChange: (value: boolean) => void
 }
 
 function SarahConversation({
@@ -1915,7 +1592,6 @@ function SarahConversation({
   initialTextRequest,
   presentation,
   onClose,
-  onVoiceModeChange,
 }: SarahConversationProps) {
   const logic = useDrawerLogic({
     pageCtx,
@@ -1933,12 +1609,10 @@ function SarahConversation({
   return (
     <PanelContent
       pageCtx={pageCtx}
-      pathname={pathname}
       userName={userName}
       permissionKeys={permissionKeys}
       presentation={presentation}
       onClose={onClose}
-      onVoiceModeChange={onVoiceModeChange}
       {...logic}
     />
   )
@@ -1962,7 +1636,6 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
   const [pageCtx, setPageCtx] = useState<PageContext>({ label: 'Atelier', context: null })
   const [autoBrief, setAutoBrief] = useState(false)
   const [viewedAlertSignature, setViewedAlertSignature] = useState<string | null>(null)
-  const [legacyVoiceMode, setLegacyVoiceMode] = useState(false)
   const [openRequest, setOpenRequest] = useState<{ id: number; initialText?: string }>({ id: 0 })
   const openRequestIdRef = useRef(0)
 
@@ -1994,7 +1667,6 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
   const close = useCallback(() => {
     setIsOpen(false)
     setAutoBrief(false)
-    setLegacyVoiceMode(false)
   }, [])
 
   const ctxValue: SarahCtxValue = { open: openNormal, close, isOpen }
@@ -2051,7 +1723,6 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
           onClose={close}
           alertCount={alertCount}
           showBadge={showBadge}
-          voiceMode={legacyVoiceMode}
           highlightedActionId={highlightedActionId}
         >
           {isOpen ? (
@@ -2068,7 +1739,6 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
               initialTextRequest={openRequest.id}
               presentation="legacy"
               onClose={close}
-              onVoiceModeChange={setLegacyVoiceMode}
             />
           ) : null}
         </SarahLegacyChrome>
@@ -2088,7 +1758,6 @@ export function SarahWidget({ userName, permissionKeys, alertCount = 0, alerts =
               initialTextRequest={openRequest.id}
               presentation="app"
               onClose={close}
-              onVoiceModeChange={setLegacyVoiceMode}
             />
           ) : null}
         </SarahSheet>
@@ -2129,7 +1798,6 @@ export function SarahPanelPreview({ scenario, userName = 'Karim Benali' }: { sce
   const [messages, setMessages] = useState<Message[]>(initial)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [voiceMode, setVoiceMode] = useState(false)
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -2162,16 +1830,13 @@ export function SarahPanelPreview({ scenario, userName = 'Karim Benali' }: { sce
   return (
     <PanelContent
       pageCtx={pageCtx}
-      pathname="/dashboard"
       userName={userName}
       permissionKeys={PREVIEW_PERMISSIONS}
       presentation="app"
       onClose={() => {}}
-      onVoiceModeChange={() => {}}
       loading={loading}
       errorCode={null}
       messages={messages}
-      voiceMode={voiceMode}
       input={input}
       setInput={setInput}
       onKey={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send() } }}
@@ -2180,7 +1845,6 @@ export function SarahPanelPreview({ scenario, userName = 'Karim Benali' }: { sce
       hasFailedSubmission={false}
       hasUncertainSubmission={false}
       resendAuthorizedAfterCheck={false}
-      setVoiceMode={setVoiceMode}
       inputRef={inputRef}
       bottomRef={bottomRef}
       confirmAction={id => settle(id, true)}

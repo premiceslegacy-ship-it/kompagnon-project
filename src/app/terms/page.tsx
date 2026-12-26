@@ -35,8 +35,7 @@ export default function TermsPage() {
         <p className="text-sous-titre leading-[23px] text-encre-2">
           Pour cette offre, le client utilise son propre compte OpenRouter et paie sa consommation IA
           directement à ce fournisseur. Sans clé ou crédit utilisable, l&apos;IA reste indisponible sans
-          prélèvement sur le compte IA partagé d&apos;Orsayn. Le vocal live centralisé n&apos;est pas inclus.
-          Une infrastructure dédiée par client ne fait pas partie de l&apos;offre standard.
+          prélèvement sur le compte IA partagé d&apos;Orsayn. Une infrastructure dédiée par client ne fait pas partie de l&apos;offre standard.
         </p>
         <p className="text-sous-titre leading-[23px] text-encre-2">
           L&apos;offre « Je démarre maintenant » donne accès à la plateforme partagée sans frais de départ,

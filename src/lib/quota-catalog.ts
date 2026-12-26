@@ -24,7 +24,6 @@ export const PRODUCT_MODULE_KEYS = [
   'labor_estimate_ai',
   'receipt_ocr',
   'voice_input',
-  'voice_live',          // Mode vocal streaming live Sarah (Pro+ et Expert)
 ] as const
 
 export type ProductModuleKey = typeof PRODUCT_MODULE_KEYS[number]
@@ -45,7 +44,6 @@ export type TechnicalQuotaFeature =
   | 'catalog_extract'
   | 'receipt_ocr'
   | 'voice_transcription'
-  | 'voice_live'
 
 export type QuotaFeature =
   | 'relances_ai'
@@ -61,7 +59,6 @@ export type QuotaFeature =
   | 'labor_estimate_ai'
   | 'receipt_ocr'
   | 'voice_input'
-  | 'voice_live_minutes'
 
 export type QuotaDefinition = {
   label: string
@@ -84,7 +81,6 @@ export const QUOTA_DEFINITIONS: Record<QuotaFeature, QuotaDefinition> = {
   labor_estimate_ai: { label: 'Estimation main d oeuvre', unit: 'call', moduleKey: 'labor_estimate_ai', section: 'ia_base' },
   receipt_ocr: { label: 'OCR tickets', unit: 'document', moduleKey: 'receipt_ocr', section: 'ia_base' },
   voice_input: { label: 'Saisie vocale (transcription)', unit: 'minute', moduleKey: 'voice_input', section: 'ia_base' },
-  voice_live_minutes: { label: 'Vocal live Sarah', unit: 'minute', moduleKey: 'voice_live', section: 'ia_base' },
 }
 
 export const QUOTA_FEATURES = Object.keys(QUOTA_DEFINITIONS) as QuotaFeature[]
@@ -105,7 +101,6 @@ export const TECHNICAL_FEATURE_TO_QUOTA: Record<TechnicalQuotaFeature, QuotaFeat
   catalog_extract: 'catalog_ai',
   receipt_ocr: 'receipt_ocr',
   voice_transcription: 'voice_input',
-  voice_live: 'voice_live_minutes',
 }
 
 export const MODULES_BY_TIER: Record<SubscriptionTier, Record<ProductModuleKey, boolean>> = {
@@ -124,7 +119,6 @@ export const MODULES_BY_TIER: Record<SubscriptionTier, Record<ProductModuleKey, 
     labor_estimate_ai: true,
     receipt_ocr: true,
     voice_input: true,
-    voice_live: true,           // Vocal live inclus en Pro
   },
   expert: Object.fromEntries(
     PRODUCT_MODULE_KEYS.map((key) => [key, true])
@@ -149,7 +143,6 @@ export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, numbe
     labor_estimate_ai: UNLIMITED,
     receipt_ocr: UNLIMITED,
     voice_input: 120,
-    voice_live_minutes: 60,     // ~2 min/jour ouvré - marge ElevenLabs préservée (~$6-7/mois)
   },
   expert: {
     relances_ai: UNLIMITED,
@@ -165,7 +158,6 @@ export const QUOTAS_BY_TIER: Record<SubscriptionTier, Record<QuotaFeature, numbe
     labor_estimate_ai: UNLIMITED,
     receipt_ocr: UNLIMITED,
     voice_input: UNLIMITED,
-    voice_live_minutes: 300,    // ~10 min/jour ouvré - ElevenLabs ~$30-36/mois (couvert par hausse Expert 119→139€)
   },
 }
 

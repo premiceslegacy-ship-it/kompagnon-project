@@ -90,8 +90,6 @@ export async function POST(req: NextRequest) {
   if (payload.entitlement?.billing_model === 'setup' && (
     aiBillingMode !== 'client_owned'
     || payload.entitlement.effective_tier !== 'setup_only'
-    || normalizedModules.voice_live
-    || quotaConfig.voice_live_minutes !== 0
     || overflowMode !== 'block'
     || !['active', 'locked'].includes(payload.entitlement.access_status)
     || payload.entitlement.trial_started_at !== null
@@ -106,8 +104,9 @@ export async function POST(req: NextRequest) {
     : 'apply_operator_config'
   const { data, error } = await createAdminClient().rpc(rpc, {
     p_organization_id: payload.organization_id,
-    p_modules: normalizedModules,
-    p_quota_config: quotaConfig,
+    // La fonction SQL exige encore les clés du vocal en direct (retiré) pour la formule clé en main.
+    p_modules: { ...normalizedModules, voice_live: false },
+    p_quota_config: { ...quotaConfig, voice_live_minutes: 0 },
     p_overflow_mode: overflowMode,
     p_ai_billing_mode: aiBillingMode,
     p_einvoicing_config: einvoicingConfig ? {

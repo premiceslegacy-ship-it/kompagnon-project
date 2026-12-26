@@ -200,10 +200,6 @@ describe('alerte d’usage : approche de la limite mensuelle', () => {
     expect(cta.path).toBe('/settings?tab=abonnement')
   })
 
-  it('cite la vraie limite Expert quand elle n’est pas illimitée (vocal en direct)', () => {
-    const { bodyLines } = buildQuotaAlertContent({ featureLabel: 'Vocal live Sarah', feature: 'voice_live_minutes', pct: 0.9, tier: 'pro' })
-    expect(bodyLines.join(' ')).toContain('porte cette limite à 300 minutes par mois')
-  })
 
   it('ne contient ni emoji ni tiret cadratin', () => {
     const { subject, bodyLines } = buildQuotaAlertContent({ featureLabel: 'Relances IA', feature: 'relances_ai', pct: 0.85, tier: 'pro' })

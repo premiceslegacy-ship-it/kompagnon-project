@@ -97,6 +97,8 @@ export function ArriveePreviewClient({ scenario }: { scenario: string }) {
         generate={exampleQuote}
         keep={([quote]) => { setKept(quote); q.setStep(1); return null }}
         transcribe={async () => ({ text: 'Repeindre un salon de 25 m².' })}
+        examples={['Salle de bain : douche à l’italienne, 6 m²', 'Repeindre un salon de 25 m²', 'Remplacer un tableau électrique']}
+        writeAfterDictation
         startOpen={scenario !== 'jour'}
         manualHref="/design/ecrans?s=editeur"
       />

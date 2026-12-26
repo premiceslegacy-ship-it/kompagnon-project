@@ -11,7 +11,6 @@ type SarahLegacyChromeProps = {
   onClose: () => void
   alertCount: number
   showBadge: boolean
-  voiceMode: boolean
   highlightedActionId?: string | null
   children?: ReactNode
 }
@@ -34,7 +33,6 @@ export function SarahLegacyChrome({
   onClose,
   alertCount,
   showBadge,
-  voiceMode,
   highlightedActionId,
   children,
 }: SarahLegacyChromeProps) {
@@ -169,9 +167,9 @@ export function SarahLegacyChrome({
       : { bottom: 20, ...(snap === 'right' ? { right: btnOffset } : { left: btnOffset }) }),
   }
 
-  const panelWidth = voiceMode ? 460 : 400
+  const panelWidth = 400
   const viewportHeight = typeof window === 'undefined' ? 0 : window.innerHeight
-  const panelHeight = voiceMode ? Math.min(700, viewportHeight - 80) : Math.min(620, viewportHeight - 80)
+  const panelHeight = Math.min(620, viewportHeight - 80)
   const isRightHalf = pos && typeof window !== 'undefined'
     ? pos.x + BTN / 2 > window.innerWidth / 2
     : snap === 'right'

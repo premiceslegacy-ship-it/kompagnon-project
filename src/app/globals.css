@@ -367,6 +367,17 @@
     --at-aura-3: #bf5af2;
     --at-aura-4: #5e9bff;
     --at-aura-5: #ffb340;
+    /* Espace Sarah : une surface de nuit chaude, identique en thème clair et sombre. */
+    --at-nuit-rgb: 16 11 7;
+    --at-nuit-fond-rgb: 21 16 11;
+    --at-nuit-carte-rgb: 34 26 19;
+    --at-craie-rgb: 248 242 234;
+    --at-craie-2-rgb: 203 192 179;
+    --at-craie-3-rgb: 154 143 131;
+    --at-feuille-rgb: 255 253 250;
+    --at-graphite-rgb: 21 19 17;
+    --at-graphite-2-rgb: 95 87 78;
+    --at-ambre-clair-rgb: 255 199 125;
 
     --at-espace-2: 2px;
     --at-espace-4: 4px;

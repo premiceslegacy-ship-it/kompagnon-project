@@ -23,16 +23,16 @@ export const TIER_INFO: TierInfo[] = [
     stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_PRO', highlight: 'Conseillé',
     features: [
       'Tous les outils de gestion, sans limites',
-      'Sarah, secrétaire métier IA (120 appels/mois)',
-      'Sarah vocale (60 min/mois)',
+      'Sarah, secrétaire métier IA (120 échanges/mois)',
+      'Dictée vocale et pièces jointes dans Sarah',
       'Planning IA illimité',
       'Catalogue IA et import de documents (50 par mois chacun)',
     ],
   },
   {
-    tier: 'expert', label: 'Expert', price: '169', description: 'L’IA sans compteur, voix en direct comprise jusqu’à 300 min par mois.',
+    tier: 'expert', label: 'Expert', price: '169', description: 'L’IA sans compteur, Sarah disponible par texte, dictée et fichiers.',
     stripeEnvKey: 'NEXT_PUBLIC_STRIPE_LINK_EXPERT',
-    features: ['Tout Pro, sans plafond sur l’IA écrite', 'Sarah illimitée à l’écrit', 'Sarah vocale (300 min/mois)', 'Devis, relances, catalogue et imports illimités', 'Support prioritaire'],
+    features: ['Tout Pro, sans plafond sur l’IA écrite', 'Sarah illimitée : texte, dictée et fichiers', 'Devis, relances, catalogue et imports illimités', 'Support prioritaire'],
   },
 ]
 
@@ -40,13 +40,12 @@ export const CURRENT_TIER_BENEFITS: Record<SubscriptionTier, string[]> = {
   setup_only: [],
   pro: [
     'Sarah répond à tes questions métier à tout moment',
-    'Sarah vocale gère tes urgences les mains dans le cambouis',
+    'Dicte ta demande à Sarah ou joins un fichier au message',
     'Tous les outils du quotidien sans compteur qui stresse',
-    '120 appels Sarah/mois, de quoi couvrir une semaine chargée chaque semaine',
+    '120 échanges avec Sarah par mois',
   ],
   expert: [
     'Aucune limite sur Sarah à l’écrit, ni sur les autres outils IA',
-    'Sarah vocale 300 min/mois, soit 10 minutes par jour ouvré',
     'Tous les outils de la plateforme ouverts',
     'Le support prioritaire quand ça coince',
   ],
@@ -65,9 +64,9 @@ export const CANCEL_CONFIRM_WORD = 'RÉSILIER'
 const RANK: Record<SubscriptionTier, number> = { setup_only: 0, pro: 1, expert: 2 }
 export const tierRank = (tier: SubscriptionTier) => RANK[tier]
 
-/** Sans offre explicite : « Pro » dès que Sarah et le vocal en direct sont actifs, sinon « setup ». */
+/** Sans offre explicite : « Pro » dès que Sarah est active, sinon « setup ». */
 export function detectCurrentTier(modules: OrganizationModules): SubscriptionTier {
-  return modules.sarah_assistant && modules.voice_live ? 'pro' : 'setup_only'
+  return modules.sarah_assistant ? 'pro' : 'setup_only'
 }
 
 export const tierLabel = (tier: SubscriptionTier) =>

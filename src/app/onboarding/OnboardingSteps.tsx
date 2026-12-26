@@ -13,6 +13,12 @@ import ActivityPicker from './ActivityPicker'
 import { CompanyFields } from './OnboardingFields'
 import type { OnboardingState } from './useOnboarding'
 
+const EXAMPLE_JOBS = [
+  'Salle de bain : douche à l’italienne et faïence, 6 m²',
+  'Repeindre un salon de 25 m², murs et plafond',
+  'Remplacer un tableau électrique, 3 rangées',
+] as const
+
 async function generatePreview(input: { text: string; file?: File }, signal: AbortSignal) {
   try {
     const body = input.file ? new FormData() : JSON.stringify({ text: input.text })
@@ -67,6 +73,8 @@ export function FirstQuoteStep({
         transcribe={transcribePreview}
         startOpen
         hideHeading
+        examples={EXAMPLE_JOBS}
+        writeAfterDictation
         onTitleChange={setTitle}
         onManual={onManual}
       />

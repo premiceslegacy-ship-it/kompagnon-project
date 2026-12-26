@@ -57,7 +57,7 @@ La règle retenue diffère par offre, **sans fallback entre les deux** :
 - UI cliente : section dans `/settings` → onglet Abonnement (`src/components/settings/OpenRouterKeyTab.tsx`), visible uniquement si `ai_billing_mode = 'client_owned'`. Write-only : la clé n'est jamais renvoyée au navigateur une fois enregistrée, seule sa présence est affichée.
 - Dix routes IA (`analyze-quote`, `chantier-assistant`, `email-draft`, `estimate-labor`, `parse-document-pdf`, `measure-plan`, `scan-receipt`, `suggest-tasks`, `suggest-jalons`, `transcribe-audio`) avaient une garde précoce `if (!process.env.OPENROUTER_API_KEY)` qui aurait bloqué tout client `client_owned` sans clé Atelier configurée sur le Worker mutualisé — retirée, la garde vit maintenant uniquement dans `callAI()` qui connaît le mode de facturation.
 
-Le cockpit dispose d’une activation setup explicite, distincte du choix du tier et du mode IA. Voir le parcours ci-dessous. Le vocal live central ElevenLabs n’est pas inclus dans `client_owned` et reste désactivé ; une clé OpenRouter ne le finance pas.
+Le cockpit dispose d’une activation setup explicite, distincte du choix du tier et du mode IA. Voir le parcours ci-dessous.
 
 **Suivi de consommation cockpit.** Les appels journalisés par `callAI.ts` remontent via `usage_logs` et `operator_usage_events`, avec leur organisation et leur payeur. Ce suivi n’est pas une facture exhaustive de tous les usages fournisseur : notamment, le helper d’embeddings n’enregistre pas lui-même ces coûts. Le compte OpenRouter du client reste la référence pour ses dépenses réelles.
 
@@ -278,7 +278,6 @@ demande confirmation avant de lancer T1-T7 / C1-C9.
 > - `OPERATOR_SOURCE_INSTANCE` — **déduit automatiquement du worker-name** fourni dans le protocole (ex: `atelier-weber`)
 > - `VAPID_PRIVATE_KEY` + `NEXT_PUBLIC_VAPID_PUBLIC_KEY` — paire partagée notifications push
 > - `OPENROUTER_API_KEY` — clé IA Atelier partagée pour le Worker (sauf si Client fournit la sienne). Couvre aussi la transcription vocale (Voxtral via OpenRouter depuis le 2026-08-22)
-> - `ELEVENLABS_API_KEY` + `ELEVENLABS_AGENT_ID` — compte ElevenLabs Orsayn centralisé (1 agent partagé, contexte injecté par org). Toujours lu depuis `.env.local`, jamais fourni par le client.
 > - `RESEND_API_KEY` Atelier partagée (sauf si client a son propre compte Resend)
 > - `CRON_SECRET`, `MEMBER_SESSION_SECRET` et `RATE_LIMIT_SECRET` sont générés séparément, puis enregistrés dans le fichier privé de la cible. Le bloc de session ne contient pas leurs valeurs.
 > Pour toute configuration client, garder les valeurs dans les fichiers privés de la cible, chargés par les outils prévus. Ne jamais exécuter un fichier d’environnement avec `source` ou `eval`, ni recopier un secret ou son préfixe dans un journal.
@@ -301,31 +300,11 @@ Clé OpenRouter : Atelier (défaut) / Client (fournir sk-or-xxx)
   → setup_only avec clé client : possible — injecter la clé via OPENROUTER_API_KEY dans le template setup-only,
     noter ai_billing_mode = client_owned dans le cockpit. Comportement réel (voir ci-dessous) :
     tous les modules IA texte s'activent automatiquement (niveau Expert, Sarah widget comprise),
-    SAUF voice_live qui reste toujours à false par défaut — vocal live jamais offert gratuitement.
 Mode facturation IA cockpit : orsayn_shared / client_owned
   → orsayn_shared : coût IA soustrait de la marge dans le cockpit
   → client_owned : conso visible pour pricing, mais coût non porté par Orsayn
   → client_owned bascule automatiquement modules + quotas sur le niveau Expert (`syncClientQuotaConfig`,
-    src/lib/operator/trial-lifecycle.ts) — logique volontaire : les seules offres vendues sont
-    setup_only / pro / expert, donc un setup_only qui fournit sa propre clé doit avoir Sarah texte
-    comme un client payant. Le vocal live est explicitement exclu de cette bascule (voir ci-dessous)
-    car il coûte à Orsayn même en client_owned.
-Sarah vocale ElevenLabs : toujours compte Orsayn centralisé, 1 agent partagé pour tous les clients
-  → Le vocal live tourne TOUJOURS sur l'agent + la clé ElevenLabs d'Orsayn, jamais sur une clé du client
-    (l'agent Conversational AI est un objet lié au compte qui l'a créé — pas de "bring your own key").
-    Coût réel ~0,10-0,12€/min quel que soit ai_billing_mode : voice_live et voice_live_minutes restent
-    donc à false/0 par défaut pour tout client sans MRR couvrant ce poste, y compris en client_owned.
-  → Pro/Expert standard : quota voice_live_minutes inclus dans le MRR, clés depuis .env.local
-  → Client setup_only qui veut quand même le vocal (add-on) : même agent Orsayn, module voice_live
-    et quota voice_live_minutes activés manuellement dans le cockpit et re-facturés avec marge —
-    pas de clés séparées à fournir, mais jamais automatique
-  → setup_only sans add-on vocal : widget Sarah texte présent si client_owned (voir ci-dessus),
-    mais aucun appel ElevenLabs possible tant que voice_live n'est pas activé à la main
-  → Starter n'est plus une offre commerciale active (seules setup_only / pro / expert sont vendues,
-    voir src/lib/quota-catalog.ts) — le tier historique reste géré dans le code mais ne doit
-    plus être proposé à un nouveau client
-  → Ne pas oublier au déploiement Pro/Expert (ou setup_only + add-on vocal) : ajouter le domaine
-    client dans ElevenLabs > Agent > Sécurité > Liste d'autorisation
+    `src/lib/operator/trial-lifecycle.ts`) : un setup_only qui fournit sa propre clé dispose des modules IA du client payant.
 Offre souscrite : [setup_only | pro | expert]
   → Starter n'est plus une offre commerciale active (retiré de la vente le 22 août 2026) —
     ne jamais le proposer à un nouveau client. Le tier reste géré techniquement en interne
@@ -334,11 +313,10 @@ Offre souscrite : [setup_only | pro | expert]
   → Détermine modules + quota_config dans organization_modules au déploiement (étape C7)
   → setup_only : app complète sans IA par défaut — tous les modules IA à false, tous quotas à 0,
     OPENROUTER_API_KEY optionnel (si client veut sa propre clé pour usage futur). Si le client
-    fournit sa clé (ai_billing_mode = client_owned), Sarah texte et le reste des modules IA
-    s'activent automatiquement au niveau Expert — sauf voice_live, toujours à false par défaut
-    (voir section "Sarah vocale ElevenLabs" plus haut)
-  → pro : Sarah widget texte (120 appels/mois) + Sarah vocale ElevenLabs (60 min/mois)
-  → expert : IA illimitée + Sarah widget texte illimitée + Sarah vocale (300 min/mois)
+    fournit sa clé (ai_billing_mode = client_owned), Sarah et le reste des modules IA
+    s'activent automatiquement au niveau Expert.
+  → pro : Sarah (120 échanges/mois), dictée vocale, 60 analyses de devis/mois
+  → expert : IA et analyses illimitées, dictée vocale et imports de catalogue illimités
   → facturation électronique gérée séparément par le cockpit
   → les modules `whatsapp_*` hérités restent à false sur tous les tiers (WhatsApp abandonné le 2026-09-16)
 Overflow mode : block (défaut) | upgrade_prompt | charge
@@ -441,9 +419,9 @@ Après avoir peuplé `company_memory`, je configure `organization_modules.module
 | Offre | Modules / quotas |
 |-------|----------------|
 | `setup_only` (orsayn_shared) | Tous modules à `false`, tous quotas à `0`. |
-| `setup_only` (client_owned) | Modules/quotas niveau Expert appliqués automatiquement (Sarah widget texte comprise, illimité), SAUF `voice_live: false` / `voice_live_minutes: 0` — jamais de vocal gratuit (`syncClientQuotaConfig`, src/lib/operator/trial-lifecycle.ts) |
-| `pro` | `sarah_assistant: true` (Sarah widget texte + vocal ElevenLabs, 120 appels texte + 60 min vocal/mois) — WhatsApp à `false` |
-| `expert` | Tous modules IA à `true`, quotas illimités sauf vocal live (300 min/mois) — WhatsApp à `false` jusqu'à réouverture Meta |
+| `setup_only` (client_owned) | Modules et quotas Expert appliqués automatiquement, Sarah comprise (`syncClientQuotaConfig`). |
+| `pro` | `sarah_assistant: true` (120 échanges/mois), dictée vocale et pièces jointes dans Sarah — WhatsApp à `false` |
+| `expert` | Tous modules IA actifs, quotas illimités, dont Sarah et dictée vocale — WhatsApp à `false` |
 
 > Starter (`quota-catalog.ts`) n'est conservé que pour ne pas casser un éventuel client déjà dessus — plus proposé à la vente, à ne plus utiliser en déploiement.
 

@@ -87,7 +87,7 @@ export async function middleware(request: NextRequest) {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     `img-src 'self' data: blob: ${supabaseOrigin} https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org`,
-    `connect-src 'self' ${supabaseOrigin} ${supabaseWebSocketOrigin} https://api.resend.com https://openrouter.ai https://api.elevenlabs.io wss://api.elevenlabs.io https://api-adresse.data.gouv.fr https://*.sentry.io https://*.ingest.us.sentry.io https://*.posthog.com https://*.i.posthog.com`,
+    `connect-src 'self' ${supabaseOrigin} ${supabaseWebSocketOrigin} https://api.resend.com https://openrouter.ai https://api-adresse.data.gouv.fr https://*.sentry.io https://*.ingest.us.sentry.io https://*.posthog.com https://*.i.posthog.com`,
     "object-src 'none'",
     isEmbeddableQuoteForm ? 'frame-ancestors *' : "frame-ancestors 'none'",
     "form-action 'self'",
