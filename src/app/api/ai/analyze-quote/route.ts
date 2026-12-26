@@ -898,9 +898,9 @@ export async function POST(req: NextRequest) {
     if (!access.allowed) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
-    const previewLimit = await consumeOnboardingPreviewLimit(userId, req.headers)
+    const previewLimit = await consumeOnboardingPreviewLimit('quote', userId, req.headers)
     if (!previewLimit.allowed) {
-      return NextResponse.json({ error: getOnboardingPreviewLimitMessage(previewLimit.reason) }, { status: 429 })
+      return NextResponse.json({ error: getOnboardingPreviewLimitMessage('quote', previewLimit.reason) }, { status: 429 })
     }
     const parsedInput = await parseBoundedQuotePreviewRequest(req)
     if (!parsedInput.ok) {

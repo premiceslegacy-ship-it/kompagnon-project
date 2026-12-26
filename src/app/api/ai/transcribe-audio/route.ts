@@ -32,9 +32,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Aperçu indisponible.', code: access.reason }, { status: 403 })
     }
     organizationId = access.organizationId
-    const previewLimit = await consumeOnboardingPreviewLimit(user.id, req.headers)
+    const previewLimit = await consumeOnboardingPreviewLimit('dictation', user.id, req.headers)
     if (!previewLimit.allowed) {
-      return NextResponse.json({ error: getOnboardingPreviewLimitMessage(previewLimit.reason) }, { status: 429 })
+      return NextResponse.json({ error: getOnboardingPreviewLimitMessage('dictation', previewLimit.reason) }, { status: 429 })
     }
     const parsed = await parseBoundedAudioRequest(req)
     if (!parsed.ok) {

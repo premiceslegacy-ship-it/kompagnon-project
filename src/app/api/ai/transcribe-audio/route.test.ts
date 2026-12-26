@@ -1,19 +1,23 @@
 import { NextRequest } from 'next/server'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { POST } from './route'
 
-const { standard, preview } = vi.hoisted(() => ({ standard: vi.fn(), preview: vi.fn() }))
+const { standard, preview, checkRateLimit } = vi.hoisted(() => ({ standard: vi.fn(), preview: vi.fn(), checkRateLimit: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => ({ auth: { getUser: () => ({ data: { user: { id: 'membre' } } }) } }) }))
 vi.mock('@/lib/data/queries/membership', () => ({
   hasPermission: (key: string) => key === 'ai.sarah',
   getCurrentMembershipContext: () => ({ organizationId: 'entreprise' }),
 }))
 vi.mock('@/lib/ai/callAI', () => ({ callAI: standard, callAIForOnboardingPreview: preview, AIRateLimitError: class extends Error {} }))
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit, getClientIp: () => '203.0.113.8' }))
 vi.mock('@/lib/ai/onboarding-preview', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/ai/onboarding-preview')>(),
-  consumeOnboardingPreviewLimit: () => ({ allowed: true }),
   resolveOnboardingPreviewAccess: () => ({ allowed: true, organizationId: 'entreprise' }),
 }))
+beforeEach(() => {
+  vi.clearAllMocks()
+  checkRateLimit.mockResolvedValue({ allowed: true })
+})
 
 const longText = 'Pose de carrelage. '.repeat(250)
 function request(onboarding: boolean, audio: Blob) {
@@ -64,4 +68,17 @@ it('refuse une transcription de plus de 4 000 caractères sur le seul aperçu', 
   preview.mockResolvedValue({ data: { text: longText } })
   const audio = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' })
   expect((await POST(request(true, audio))).status).toBe(422)
+})
+
+it('garde la dictée ouverte quand les aperçus de devis sont épuisés, et propose d’écrire sinon', async () => {
+  preview.mockResolvedValue({ data: { text: 'Pose de carrelage.' } })
+  const audio = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: 'audio/webm' })
+  checkRateLimit.mockImplementation(async ({ scope }: { scope: string }) => ({ allowed: !scope.startsWith('ai:quote_preview') }))
+  expect((await POST(request(true, audio))).status).toBe(200)
+
+  checkRateLimit.mockResolvedValue({ allowed: false })
+  const refused = await POST(request(true, audio))
+  expect(refused.status).toBe(429)
+  expect((await refused.json()).error).toContain('Écris ta demande')
+  expect(preview).toHaveBeenCalledTimes(1)
 })
