@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 398 165">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2=".8" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ba6b18"/><stop offset=".24" stop-color="#ffcf70"/><stop offset=".37" stop-color="#ffecb4"/><stop offset=".55" stop-color="#e39738"/><stop offset=".78" stop-color="#fecb68"/><stop offset="1" stop-color="#dc8726"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff5c3"/><stop offset=".48" stop-color="#ffc764"/><stop offset="1" stop-color="#aa5513"/>
+    </linearGradient>
+    <path id="key" d="M80 27Q65 27 60 41L49 66Q45 77 49 88L60 112Q66 126 80 126H145Q159 126 166 119L181 101H211L220 94L228 101H249L259 91L270 101L281 93L290 101H311L338 77L315 54H181L166 35Q158 27 145 27ZM81 55a22 22 0 1 0 0 44 22 22 0 1 0 0-44Z"/>
+  </defs>
+  <g transform="rotate(-10 194 82)">
+    <use href="#key" y="7" fill="#8b4b17" fill-rule="evenodd"/>
+    <use href="#key" fill="url(#brass)" stroke="url(#edge)" stroke-width="2" fill-rule="evenodd"/>
+    <g transform="translate(113 66) scale(.31)" fill="#79410f" opacity=".8">
+      <path d="M12 39L70.5 51L129 39" stroke="#79410f" stroke-width="8" fill="none"/>
+      <path d="M0 84L63 0H78L141 84H126L70.5 10L15 84Z"/>
+    </g>
+    <path d="M184 67H314L323 74H184Z" fill="#925017" opacity=".7"/>
+    <path d="M185 75H322L314 82H185Z" fill="#ffe19e"/>
+  </g>
+</svg>

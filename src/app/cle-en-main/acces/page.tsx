@@ -6,11 +6,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
 import { SetupClaimForm } from './SetupClaimForm'
 import { signOutForSetupPurchase } from './actions'
+import { stripeSessionId } from '@/lib/stripe-elements'
 
 const ACCESS_STATES: Record<string, { title: string; message: string; tone: 'neutral' | 'warning' | 'error'; retry: boolean }> = {
   pending: { title: 'Paiement en attente', message: 'Vous pouvez fermer cette page. Votre espace s’ouvrira dès confirmation.', tone: 'neutral', retry: true },
-  activating: { title: 'Paiement reçu', message: 'Votre espace se prépare.', tone: 'neutral', retry: true },
-  expired: { title: 'Lien expiré', message: 'Reprenez votre commande pour ouvrir un nouveau lien.', tone: 'warning', retry: false },
+  activating: { title: 'Activation en cours', message: 'Nous vérifions l’accès à votre espace. N’effectuez pas un autre paiement.', tone: 'neutral', retry: true },
+  expired: { title: 'Session expirée', message: 'Reprenez votre commande pour ouvrir un nouveau paiement.', tone: 'warning', retry: false },
+  incomplete: { title: 'Paiement interrompu', message: 'La confirmation du paiement n’a pas abouti. Vous pouvez reprendre la commande.', tone: 'warning', retry: false },
   'payment-failed': { title: 'Paiement non abouti', message: 'Réessayez avec un autre moyen de paiement.', tone: 'warning', retry: false },
   'not-found': { title: 'Aucun achat trouvé', message: 'Connectez-vous avec l’email utilisé pour la commande.', tone: 'warning', retry: false },
   'temporary-error': { title: 'Vérification indisponible', message: 'Réessayez dans un instant.', tone: 'warning', retry: true },
@@ -21,7 +23,7 @@ const ACCESS_STATES: Record<string, { title: string; message: string; tone: 'neu
 export default async function SetupAccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; checkout?: string; attempt?: string }>
+  searchParams: Promise<{ state?: string; attempt?: string; session_id?: string }>
 }) {
   const params = await searchParams
   const supabase = await createClient()
@@ -71,7 +73,9 @@ export default async function SetupAccessPage({
     redirect('/cle-en-main/demarrer')
   }
 
-  const stateKey = params.state ?? ''
+  const id = stripeSessionId.safeParse(params.session_id)
+  const stateKey = params.session_id !== undefined && !id.success ? 'review' : params.state ?? ''
+  const sessionId = id.success ? id.data : undefined
   const state = Object.hasOwn(ACCESS_STATES, stateKey) ? ACCESS_STATES[stateKey] : undefined
   const parsedAttempt = params.attempt && /^[0-2]$/.test(params.attempt) ? Number(params.attempt) : 0
   const attempt = stateKey === 'activating' && params.attempt !== undefined && !/^[0-2]$/.test(params.attempt) ? 2 : parsedAttempt
@@ -83,7 +87,7 @@ export default async function SetupAccessPage({
     <AuthLayout title={entitlementError ? 'Accès à vérifier' : state?.title ?? 'Vérification du paiement'}>
       {(state || entitlementError) && <AuthNotice tone={entitlementError ? 'warning' : state?.tone ?? 'neutral'}>{retryMessage}</AuthNotice>}
       {state?.retry || entitlementError ? (
-        <SetupClaimForm autoSubmit={autoSubmit} attempt={attempt} />
+        <SetupClaimForm autoSubmit={autoSubmit} attempt={attempt} sessionId={sessionId} />
       ) : stateKey === 'not-found' ? (
         <>
           <form action={signOutForSetupPurchase}>
@@ -92,12 +96,12 @@ export default async function SetupAccessPage({
           </form>
           <AuthLink href="/cle-en-main/commande">Commander Atelier clé en main</AuthLink>
         </>
-      ) : stateKey === 'expired' || stateKey === 'payment-failed' ? (
+      ) : stateKey === 'expired' || stateKey === 'payment-failed' || stateKey === 'incomplete' ? (
         <AuthLink href="/cle-en-main/commande">Reprendre la commande</AuthLink>
       ) : state || entitlementError ? (
         <AuthLink href="/">Revenir à l’accueil</AuthLink>
       ) : (
-        <SetupClaimForm autoSubmit attempt={attempt} />
+        <SetupClaimForm autoSubmit attempt={attempt} sessionId={sessionId} />
       )}
     </AuthLayout>
   )

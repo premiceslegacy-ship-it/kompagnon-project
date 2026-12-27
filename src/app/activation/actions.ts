@@ -8,6 +8,7 @@ import {
 import { createOrganizationExport } from '@/lib/data/mutations/organization-exports'
 import { createStripePortalSession } from '@/lib/data/mutations/stripe-portal'
 import { isSellableTier } from '@/lib/subscription-access'
+import type { CheckoutStart } from '@/lib/stripe-elements'
 
 export async function startTrialAction() {
   const result = await activateTrialForCurrentOrganization()
@@ -20,13 +21,9 @@ export async function startTrialAction() {
   redirect('/dashboard?welcome=trial')
 }
 
-export async function checkoutAction(formData: FormData) {
-  const tier = formData.get('tier')
-  if (!isSellableTier(tier)) redirect('/activation?error=invalid_tier')
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-  const result = await createSelfServiceCheckout(tier, `${appUrl}/activation?checkout=success`)
-  if ('error' in result) redirect('/activation?error=checkout_failed')
-  redirect(result.url)
+export async function checkoutAction(tier: string, terms: string): Promise<CheckoutStart> {
+  if (!isSellableTier(tier)) return { error: 'Cette formule n’est plus proposée. Choisissez une autre formule.' }
+  return createSelfServiceCheckout(tier, terms)
 }
 
 export async function portalAction() {

@@ -13,6 +13,7 @@ import { isSellableTier, type AccessStatus, type EntitlementSyncPayload } from '
 import { sendAuthEmail } from '@/lib/email'
 import { buildAtelierNotificationEmail, buildAtelierSubscriptionEmail, type AtelierSubscriptionEmailKind } from '@/lib/email/commercial'
 import { ATELIER_PRICING } from '@/lib/pricing'
+import { ATELIER_TERMS_VERSION } from '@/lib/stripe-elements'
 import { getSetupStripeCredentials, retrieveSetupStripeSession, sha256Hex, STRIPE_SETUP_OFFER_KEY, validateSetupStripePayment, type StripeSetupOrder } from '@/lib/stripe-setup'
 import { syncActiveStripeSetupToApp } from '@/lib/operator/setup-stripe'
 
@@ -202,8 +203,11 @@ async function applySubscriptionState(input: {
 
   const metadata = metadataOf(input.subscription)
   const priceId = input.subscription.items?.data?.[0]?.price?.id as string | undefined
-  const tier = tierFromPriceId(priceId)
-    || (isSubscriptionTier(metadata.tier) ? metadata.tier : null)
+  const knownTier = tierFromPriceId(priceId)
+  if (metadata.atelier_terms && (metadata.atelier_terms !== ATELIER_TERMS_VERSION || !knownTier
+    || metadata.source_instance !== sourceInstance || metadata.organization_id !== organizationId
+    || !UUID_PATTERN.test(metadata.account_id || ''))) throw new Error('Stripe subscription binding or price is invalid')
+  const tier = knownTier || (isSubscriptionTier(metadata.tier) ? metadata.tier : null)
     || (isSubscriptionTier(previous?.tier) ? previous.tier : null)
   if (!tier) throw new Error(`Price ID non reconnu: ${priceId || 'absent'}`)
 
@@ -638,6 +642,11 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Setup payment verification unavailable' }, { status: 500 })
   }
+  // Le compte est partagé. Seul un abonnement ou une commande clé en main
+  // vérifiée ci-dessus doit entrer dans le journal opérateur.
+  if (STRIPE_SETUP_EVENTS.has(event.type) && event.data.object.mode === 'payment') {
+    return NextResponse.json({ received: true })
+  }
   const webhookClaim = await claimWebhookEvent(event.id, event.type)
   if (webhookClaim === 'busy') return NextResponse.json({ error: 'Event processing' }, { status: 503 })
   if (webhookClaim === 'duplicate') {
@@ -681,6 +690,18 @@ export async function POST(req: NextRequest) {
           ? await subscriptionForCheckout(object)
           : await subscriptionForObject(object)
         if (!subscription) throw new Error(`Abonnement Stripe introuvable pour ${event.type}`)
+        if (event.type === 'checkout.session.completed' && metadataOf(subscription).atelier_terms === ATELIER_TERMS_VERSION) {
+          const checkoutMetadata = metadataOf(object)
+          const billingMetadata = metadataOf(subscription)
+          const tier = checkoutMetadata.tier
+          if (!isSellableTier(tier) || object.mode !== 'subscription' || object.client_reference_id !== tenant.organizationId
+            || object.currency !== 'eur' || object.amount_total !== ATELIER_PRICING[tier].amountEur * 100
+            || checkoutMetadata.atelier_terms !== ATELIER_TERMS_VERSION || checkoutMetadata.account_id !== billingMetadata.account_id
+            || billingMetadata.source_instance !== tenant.sourceInstance || billingMetadata.organization_id !== tenant.organizationId) {
+            throw new Error('Stripe Checkout session does not match the recorded subscription')
+          }
+          if (object.payment_status !== 'paid') return
+        }
 
         const eventCreatedAt = event.created
         if (typeof eventCreatedAt !== 'number' || !Number.isSafeInteger(eventCreatedAt) || eventCreatedAt < 0) {

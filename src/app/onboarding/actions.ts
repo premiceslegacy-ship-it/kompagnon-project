@@ -26,6 +26,7 @@ import {
 import { LEGAL_VAT_RATES } from '@/lib/utils'
 import { getOrganizationEntitlementAdmin, isSelfServiceMode } from '@/lib/data/queries/subscription-access'
 import { hasActiveAccess, isSellableTier } from '@/lib/subscription-access'
+import { subscriptionCheckoutPath } from '@/lib/pricing'
 import { trackServerEvent } from '@/lib/analytics-server'
 import {
   activateTrialForCurrentOrganization,
@@ -190,7 +191,7 @@ async function finalizeSelfServiceAccess(user: { user_metadata?: Record<string, 
     return { destination: hasActiveAccess(entitlement) ? '/dashboard' : '/activation' }
   }
   if (user.user_metadata?.pending_trial_intent !== 'trial') {
-    return { destination: '/activation' }
+    return { destination: preferredTier === 'expert' ? subscriptionCheckoutPath('expert') : '/activation' }
   }
   const trial = await activateTrialForCurrentOrganization()
   if ('error' in trial) {

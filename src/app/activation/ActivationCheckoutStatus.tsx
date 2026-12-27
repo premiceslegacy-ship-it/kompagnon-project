@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { AuthLinkButton, AuthNotice } from '@/components/auth/AuthParts'
+import { AuthLink, AuthLinkButton, AuthNotice } from '@/components/auth/AuthParts'
 
 export function ActivationCheckoutStatus({ active }: { active: boolean }) {
   const router = useRouter()
@@ -21,14 +21,18 @@ export function ActivationCheckoutStatus({ active }: { active: boolean }) {
   if (active) return null
 
   return (
-    <AuthNotice tone="warning">
-      On vérifie ton abonnement. Ton atelier s’ouvre dès que c’est confirmé. Rien ne bouge ? Écris à contact@orsayn.fr.
-      {attempts >= 8 && (
-        <>
-          {' '}
-          <AuthLinkButton onClick={() => router.refresh()}>Vérifier à nouveau</AuthLinkButton>
-        </>
-      )}
-    </AuthNotice>
+    <>
+      <AuthNotice tone="neutral">
+        Nous vérifions votre abonnement. Votre espace s’ouvrira dès confirmation.
+        {attempts >= 8 && (
+          <>
+            {' '}
+            <AuthLinkButton onClick={() => router.refresh()}>Vérifier à nouveau</AuthLinkButton>
+          </>
+        )}
+      </AuthNotice>
+      <AuthLink href="mailto:contact@orsayn.fr">Besoin d’aide ?</AuthLink>
+      {attempts >= 8 && <AuthLink href="/activation" quiet>Retour aux formules</AuthLink>}
+    </>
   )
 }

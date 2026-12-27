@@ -79,15 +79,20 @@ export async function middleware(request: NextRequest) {
   const supabaseWebSocketOrigin = supabaseOrigin.replace(/^http/, 'ws')
   // Le widget annoncé dans les réglages intègre seulement ce formulaire public.
   const isEmbeddableQuoteForm = /^\/demande\/[^/]+\/?$/.test(request.nextUrl.pathname)
+  const isCheckout = ['/activation', '/cle-en-main/commande'].includes(request.nextUrl.pathname)
+  const isBilling = isCheckout || request.nextUrl.pathname === '/cle-en-main/acces'
+  const stripeScripts = isCheckout ? ' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com' : ''
+  const stripeNetwork = isCheckout ? ' https://api.stripe.com https://checkout.stripe.com https://r.stripe.com https://m.stripe.network' : ''
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-eval'" : ''} blob: https://*.i.posthog.com`,
+    `script-src 'self' 'nonce-${nonce}'${isDevelopment ? " 'unsafe-eval'" : ''} blob: https://*.i.posthog.com${stripeScripts}`,
     // Styles inline nécessaires à Motion, Leaflet et aux graphiques ; distincts
     // des scripts inline, qui sont interdits sans nonce.
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    `img-src 'self' data: blob: ${supabaseOrigin} https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org`,
-    `connect-src 'self' ${supabaseOrigin} ${supabaseWebSocketOrigin} https://api.resend.com https://openrouter.ai https://api-adresse.data.gouv.fr https://*.sentry.io https://*.ingest.us.sentry.io https://*.posthog.com https://*.i.posthog.com`,
+    `img-src 'self' data: blob: ${supabaseOrigin} https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org https://c.tile.openstreetmap.org${isCheckout ? ' https://*.stripe.com' : ''}`,
+    `connect-src 'self' ${supabaseOrigin} ${supabaseWebSocketOrigin} https://api.resend.com https://openrouter.ai https://api-adresse.data.gouv.fr https://*.sentry.io https://*.ingest.us.sentry.io https://*.posthog.com https://*.i.posthog.com${stripeNetwork}`,
+    ...(isCheckout ? ["frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com https://hooks.stripe.com https://m.stripe.network"] : []),
     "object-src 'none'",
     isEmbeddableQuoteForm ? 'frame-ancestors *' : "frame-ancestors 'none'",
     "form-action 'self'",
@@ -96,9 +101,15 @@ export async function middleware(request: NextRequest) {
   ].join('; ')
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
+  requestHeaders.delete('x-atelier-billing')
+  if (isBilling) requestHeaders.set('x-atelier-billing', isCheckout ? 'checkout' : 'return')
   requestHeaders.set('Content-Security-Policy', policy)
   const response = await updateSession(request, requestHeaders)
   response.headers.set('Content-Security-Policy', policy)
+  if (isCheckout) {
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(self "https://js.stripe.com" "https://*.js.stripe.com" "https://checkout.stripe.com")')
+  }
+  if (isBilling) response.headers.set('Referrer-Policy', 'same-origin')
   return response
 }
 

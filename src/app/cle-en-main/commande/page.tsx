@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation'
-import { CheckoutForm } from './CheckoutForm'
+import { CheckoutForm } from '@/components/checkout/CheckoutForm'
+import { CheckoutSummary } from '@/components/checkout/CheckoutSummary'
 import { AuthLayout } from '@/components/auth/AuthLayout'
-import { ChevronDown } from 'lucide-react'
 import { AuthLink, AuthNotice, AuthSubmit } from '@/components/auth/AuthParts'
-import styles from './Checkout.module.css'
 import { createClient } from '@/lib/supabase/server'
 import { ATELIER_PRICING } from '@/lib/pricing'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
 import { hasSetupOperatorRelay } from '@/lib/operator-setup-relay'
+import { SETUP_COPY } from '@/app/activation/activationModel'
 import { signOutForSetupPurchase } from '../acces/actions'
 
 const COMMAND_STATES: Record<string, string> = {
@@ -36,7 +36,8 @@ export default async function SetupOrderPage({
   const next = '/cle-en-main/commande'
   if (!user.email || !user.email_confirmed_at) {
     return (
-      <AuthLayout title="Confirmez votre email" subtitle="Ouvrez le lien reçu pour continuer.">
+      <AuthLayout title="Confirmez votre email" subtitle="Ouvrez le lien reçu pour continuer."
+        backHref="https://www.atelier-btp.fr/#tarifs" backLabel="Retour aux tarifs">
         <AuthLink href={`/verify-email?email=${encodeURIComponent(user.email ?? '')}&next=${encodeURIComponent(next)}`}>
           Renvoyer l’email de vérification
         </AuthLink>
@@ -62,7 +63,7 @@ export default async function SetupOrderPage({
           <input type="hidden" name="next" value={next} />
           <AuthSubmit variant="secondary">Se connecter avec un autre compte</AuthSubmit>
         </form>
-        <AuthLink href="/">Revenir à l’accueil</AuthLink>
+        <AuthLink href="https://www.atelier-btp.fr/#tarifs">Retour aux tarifs</AuthLink>
       </AuthLayout>
     )
   }
@@ -76,33 +77,32 @@ export default async function SetupOrderPage({
     && entitlement.access_status === 'active' && entitlement.effective_tier === 'setup_only') {
     redirect('/cle-en-main/demarrer')
   }
-  if (entitlementError || !hasSetupOperatorRelay()) {
-    return (
-      <AuthLayout title="Paiement indisponible" subtitle="Réessayez un peu plus tard.">
-        <AuthLink href="/">Revenir à l’accueil</AuthLink>
-      </AuthLayout>
-    )
-  }
-
-  const stateKey = params.checkout === 'cancelled' ? 'cancelled' : params.state ?? ''
+  const unavailable = Boolean(entitlementError || !hasSetupOperatorRelay())
+  const stateKey = unavailable ? 'unavailable' : params.checkout === 'cancelled' ? 'cancelled' : params.state ?? ''
   const message = Object.hasOwn(COMMAND_STATES, stateKey) ? COMMAND_STATES[stateKey] : null
-  const price = ATELIER_PRICING.setup.amountEur.toLocaleString('fr-FR') + ' €'
   return (
-    <AuthLayout title={<span className={styles.title}>Atelier clé en main</span>}>
-      <section className={styles.order} aria-label="Votre commande">
-        {message && <div className={styles.feedback}><AuthNotice tone="warning">{message}</AuthNotice></div>}
-        <p className={styles.amount}>{price}</p>
-        <p className={styles.once}>Une seule fois, sans abonnement</p>
-        <details className={styles.details}>
-          <summary>Reprise de vos données incluse <ChevronDown size={18} aria-hidden="true" /></summary>
-          <p>Importez vos clients, devis et tarifs après le paiement. Vous vérifiez tout avant l’ajout.</p>
-          <p>On vous accompagne 30 jours, dont 14 en priorité.</p>
-        </details>
-        <p className={styles.account}><span>Compte</span> <b>{user.email}</b></p>
-        <CheckoutForm price={price} />
-        <p className={styles.note}>IA facturée séparément selon votre utilisation<br />TVA non applicable, art. 293 B du CGI</p>
-      </section>
-      <div className={styles.home}><AuthLink quiet href="/">Retour à l’accueil</AuthLink></div>
-    </AuthLayout>
+    <CheckoutSummary
+      title={SETUP_COPY.name}
+      description={SETUP_COPY.headline}
+      amount={ATELIER_PRICING.setup.amountEur}
+      cadence="HT, en une fois"
+      kind="setup"
+      items={SETUP_COPY.benefits}
+      account={user.email}
+      back={{ href: 'https://www.atelier-btp.fr/#tarifs', label: 'Retour aux tarifs' }}
+      terms={`TVA non applicable (art. 293 B du CGI). ${SETUP_COPY.footnote}`}
+      notice={message}
+    >
+      {stateKey === 'account-mismatch' ? (
+        <form action={signOutForSetupPurchase}>
+          <input type="hidden" name="next" value={next} />
+          <AuthSubmit variant="secondary">Se connecter avec un autre compte</AuthSubmit>
+        </form>
+      ) : unavailable ? (
+        <AuthLink href="/cle-en-main/commande">Réessayer</AuthLink>
+      ) : stateKey !== 'incompatible' && stateKey !== 'review' && (
+        <CheckoutForm kind="setup" amount={ATELIER_PRICING.setup.amountEur} />
+      )}
+    </CheckoutSummary>
   )
 }

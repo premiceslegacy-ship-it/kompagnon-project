@@ -145,7 +145,7 @@ for (const key of requiredForTarget) {
 }
 
 if (env.OPERATOR_MODE === 'true') {
-  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_PRICE_PRO', 'STRIPE_PRICE_EXPERT']) {
+  for (const key of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_PRICE_PRO', 'STRIPE_PRICE_EXPERT']) {
     check(Boolean(env[key]), `${key} disponible pour le Stripe cockpit`, `${key} absent: flux Stripe incomplet dans le cockpit`, failures, warnings, !strictEnv)
   }
 }
