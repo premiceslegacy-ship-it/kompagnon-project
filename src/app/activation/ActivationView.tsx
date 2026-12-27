@@ -2,8 +2,6 @@
 // Activation : essai, formules et mise en place (voir page.tsx pour les droits d'accès).
 
 import { CheckCircle2 } from 'lucide-react'
-import Link from 'next/link'
-import { LinkPending } from '@/components/ui/Pending'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { AtelierReadyCard } from '@/components/auth/AtelierReady'
 import { AuthCenter, AuthLink, AuthNotice, AuthSubmit, AuthTextSubmit } from '@/components/auth/AuthParts'
@@ -14,6 +12,7 @@ import {
 import { ActivationCheckoutStatus } from './ActivationCheckoutStatus'
 import { activationHeading } from './activationModel'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { subscriptionCheckoutPath } from '@/lib/pricing'
 import styles from './Activation.module.css'
 
 type ServerAction = (formData: FormData) => void | Promise<void>
@@ -34,13 +33,14 @@ export type ActivationViewProps = {
   setupAmount: number
   setupWhatsappUrl: string | null
   startTrialAction: ServerAction
-  checkoutAction: ServerAction
   portalAction: ServerAction
   exportDataAction: ServerAction
 }
 
 export default function ActivationView(props: ActivationViewProps) {
-  const heading = activationHeading(props.mood)
+  const heading = props.checkoutPending
+    ? { title: 'Vérification du paiement', description: undefined }
+    : activationHeading(props.mood)
   return (
     <AuthLayout size="wide" title={heading.title} subtitle={heading.description}>
       <div className={styles.hero}>
@@ -49,7 +49,7 @@ export default function ActivationView(props: ActivationViewProps) {
         {props.checkoutCancelled && <AuthNotice>{props.cancelledMessage}</AuthNotice>}
         {props.checkoutPending && <ActivationCheckoutStatus active={false} />}
 
-        {props.canStartTrial && (
+        {props.canStartTrial && !props.checkoutPending && (
           <form action={props.startTrialAction}>
             {props.companyName && <AtelierReadyCard companyName={props.companyName} />}
             <AuthSubmit pendingLabel="Ouverture en cours">Ouvrir mes 7 jours gratuits</AuthSubmit>
@@ -62,7 +62,7 @@ export default function ActivationView(props: ActivationViewProps) {
           </form>
         )}
         {!props.isOwner && <p className={styles.heroNote}>Seul le dirigeant du compte choisit la formule de l’équipe.</p>}
-        {props.mood === 'ended' && props.isOwner && (
+        {props.mood === 'ended' && props.isOwner && !props.checkoutPending && (
           <p className={styles.status}>
             <CheckCircle2 size={20} aria-hidden="true" />
             Essai terminé, aucun débit
@@ -70,7 +70,7 @@ export default function ActivationView(props: ActivationViewProps) {
         )}
       </div>
 
-      {props.showPlans && (
+      {props.showPlans && !props.checkoutPending && (
         <>
           <h2 className={styles.sectionTitle} id="activation-plans-title">
             Les formules
@@ -125,12 +125,15 @@ function PlanCard({ tier, props }: { tier: Tier; props: ActivationViewProps }) {
         ))}
       </ul>
       <div className={styles.planAction}>
-        <form action={isTrial ? props.startTrialAction : props.checkoutAction}>
-          {!isTrial && <input type="hidden" name="tier" value={tier} />}
-          <AuthSubmit variant="secondary" pendingLabel={isTrial ? 'Activation en cours' : 'Ouverture du paiement'}>
-            {planCtaLabel(tier, trial)}
-          </AuthSubmit>
-        </form>
+        {isTrial ? (
+          <form action={props.startTrialAction}>
+            <AuthSubmit variant="secondary" pendingLabel="Activation en cours">
+              {planCtaLabel(tier, trial)}
+            </AuthSubmit>
+          </form>
+        ) : (
+          <a className={styles.checkout} href={subscriptionCheckoutPath(tier)}>{planCtaLabel(tier, trial)}</a>
+        )}
         <p className={styles.planFoot}>{planFootnote(tier, trial)}</p>
       </div>
     </section>
@@ -166,7 +169,7 @@ function SetupCard({ amount, whatsappUrl }: { amount: number; whatsappUrl: strin
           </div>
         </div>
         <p className={styles.savingsNote}>
-          Face à Expert ({PLAN_COPY.expert.price} € par mois). Amorti en {comparison.breakEvenMonths} mois.
+          Face à Expert ({PLAN_COPY.expert.price} € par mois), hors consommation d’IA.
         </p>
       </div>
 
@@ -177,10 +180,7 @@ function SetupCard({ amount, whatsappUrl }: { amount: number; whatsappUrl: strin
           </li>
         ))}
       </ul>
-      <Link className={styles.checkout} href="/cle-en-main/commande">
-        {SETUP_COPY.cta}
-        <LinkPending />
-      </Link>
+      <a className={styles.checkout} href="/cle-en-main/commande">{SETUP_COPY.cta}</a>
       <AuthCenter>
         <AuthLink href={whatsappUrl ?? 'mailto:contact@orsayn.fr'} quiet>
           {whatsappUrl ? 'Une question ? Écrire sur WhatsApp' : 'Une question ? Écrire par e-mail'}

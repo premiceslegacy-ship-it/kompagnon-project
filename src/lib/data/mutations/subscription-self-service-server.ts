@@ -11,6 +11,10 @@ import {
   type SellableTier,
 } from '@/lib/subscription-access'
 import { isSelfServiceMode } from '@/lib/data/queries/subscription-access'
+import { z } from 'zod'
+import { ATELIER_TERMS_VERSION, checkoutReturnPath, elementsSession, stripeSessionId, type CheckoutStart } from '@/lib/stripe-elements'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+import { headers } from 'next/headers'
 
 type OperatorError = { error: string; reason?: string }
 
@@ -193,23 +197,51 @@ export async function activateTrialForCurrentOrganization(): Promise<{ ok: true 
   return { ok: true }
 }
 
-export async function createSelfServiceCheckout(
-  tier: SellableTier,
-  returnUrl: string,
-): Promise<{ url: string } | OperatorError> {
-  if (!isSelfServiceMode() || !isSellableTier(tier)) return { error: 'Formule invalide' }
-  const registration = await registerSelfServiceOrganization()
-  if ('error' in registration) return registration
+export async function createSelfServiceCheckout(tier: SellableTier, terms: string): Promise<CheckoutStart> {
+  if (!isSelfServiceMode() || !isSellableTier(tier) || terms !== ATELIER_TERMS_VERSION) {
+    return { error: 'Cette formule est indisponible ou les conditions n’ont pas été acceptées.' }
+  }
   const context = await requireOwnerContext()
   if (!context.ok) return { error: context.error }
-  const appOrigin = new URL(process.env.NEXT_PUBLIC_APP_URL || returnUrl).origin
-  const safeReturnUrl = new URL(returnUrl, appOrigin)
-  if (safeReturnUrl.origin !== appOrigin) return { error: 'URL de retour invalide' }
-  return postOperator<{ url: string }>('/api/stripe/checkout-session', {
-    organization_id: context.organizationId,
-    tier,
-    return_url: safeReturnUrl.toString(),
+  if (!context.user.email_confirmed_at) return { error: 'Confirmez votre adresse email avant de régler.' }
+  const clientIp = getClientIp(await headers())
+  const [byAccount, byIp] = await Promise.all([
+    checkRateLimit({ scope: 'auth:subscription-checkout-account', identifier: context.user.id, limit: 12, windowSeconds: 900 }),
+    checkRateLimit({ scope: 'auth:subscription-checkout-ip', identifier: clientIp, limit: 36, windowSeconds: 3600 }),
+  ])
+  if (!byAccount.allowed || !byIp.allowed) return { error: 'Patientez quelques minutes avant de réessayer.' }
+  const registration = await registerSelfServiceOrganization()
+  if ('error' in registration) return registration
+  const response = await postOperator<{ checkout?: unknown; next?: unknown }>('/api/stripe/checkout-session', {
+    organization_id: context.organizationId, account_id: context.user.id, tier, terms,
   })
+  if ('error' in response) return { error: 'Impossible d’ouvrir le paiement. Réessayez sans effectuer un second règlement.' }
+  const checkout = elementsSession.safeParse(response.checkout)
+  if (checkout.success) return { checkout: checkout.data }
+  if (typeof response.next === 'string') {
+    const id = stripeSessionId.safeParse(response.next.split('session_id=')[1])
+    if (id.success && response.next === checkoutReturnPath('subscription', id.data)) return { next: response.next }
+  }
+  return { error: 'Le paiement sécurisé n’est pas disponible pour le moment.' }
+}
+
+const checkoutState = z.object({
+  state: z.enum(['paid', 'pending', 'expired', 'incomplete', 'unknown']),
+  tier: z.enum(['pro', 'expert']).optional(),
+})
+
+export async function readSelfServiceCheckout(sessionId: unknown) {
+  const id = stripeSessionId.safeParse(sessionId)
+  if (!isSelfServiceMode() || !id.success) return { state: 'unknown' } as const
+  const context = await requireOwnerContext()
+  if (!context.ok || !context.user.email_confirmed_at) return { state: 'unknown' } as const
+  const rate = await checkRateLimit({ scope: 'auth:subscription-checkout-status', identifier: context.user.id, limit: 24, windowSeconds: 300 })
+  if (!rate.allowed) return { state: 'unavailable' } as const
+  const response = await postOperator<unknown>('/api/stripe/checkout-session', {
+    organization_id: context.organizationId, account_id: context.user.id, session_id: id.data,
+  })
+  const parsed = checkoutState.safeParse(response)
+  return parsed.success ? parsed.data : { state: 'unavailable' as const }
 }
 
 export async function requestSelfServiceCancellationForOwner(reason: string): Promise<{ ok: true; cancel_at: string } | OperatorError> {

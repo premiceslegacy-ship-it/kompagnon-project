@@ -83,7 +83,7 @@ export function ArriveePreviewClient({ scenario }: { scenario: string }) {
         mood="trial" companyName="Dupont Rénovation" isOwner canStartTrial showPortal={false} showPlans
         checkoutPending={false} checkoutCancelled={false} errorMessage={null} exportMessage={null} cancelledMessage=""
         preferredTier="pro" setupAmount={3000} setupWhatsappUrl={null}
-        startTrialAction={noop} checkoutAction={noop} portalAction={noop} exportDataAction={noop}
+        startTrialAction={noop} portalAction={noop} exportDataAction={noop}
       />
     )
   }

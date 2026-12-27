@@ -72,6 +72,7 @@ export default async function RootLayout({
 }) {
     const requestHeaders = await headers();
     const nonce = requestHeaders.get('x-nonce') ?? undefined;
+    const billing = requestHeaders.get('x-atelier-billing');
     const runtimeConfig = getPublicRuntimeConfig();
     const operatorMode = process.env.OPERATOR_MODE === 'true';
 
@@ -80,6 +81,7 @@ export default async function RootLayout({
             lang="fr"
             className={operatorMode ? cockpitFontVariables : appFontVariables}
             data-atelier-surface={operatorMode ? 'cockpit' : 'app'}
+            data-atelier-billing={billing || undefined}
             data-supabase-url={runtimeConfig.supabaseUrl}
             data-supabase-anon-key={runtimeConfig.supabaseAnonKey}
             data-sentry-dsn={process.env.NEXT_PUBLIC_SENTRY_DSN || undefined}
@@ -89,11 +91,9 @@ export default async function RootLayout({
         >
             <body className={`font-body bg-base min-h-screen transition-colors ${operatorMode ? 'duration-300 ease-out' : 'duration-couleur ease-couleur'}`}>
                 <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: ESBUILD_NAME_SHIM }} />
-                <SentryInit />
+                {!billing && <SentryInit />}
                 <ThemeProvider operatorMode={operatorMode} nonce={nonce}>
-                    <PostHogProvider>
-                        {children}
-                    </PostHogProvider>
+                    {billing ? children : <PostHogProvider>{children}</PostHogProvider>}
                 </ThemeProvider>
             </body>
         </html>

@@ -1609,16 +1609,18 @@ Règle produit retenue :
 - **cockpit = droits produit** (modules, quotas, statut de service, essais, gratuités)
 - **Stripe = argent** (paiement abonnement, renouvellement, résiliation)
 
-#### Intégration Stripe cockpit (juin 2026)
+#### Paiement dans Atelier
 
-Stripe est intégré au cockpit via Payment Links + webhook. Flux :
+L’instance self-service ouvre Stripe Elements dans `/activation?offre=pro`, `/activation?offre=expert` et `/cle-en-main/commande`. Le cockpit crée la session après vérification du propriétaire, du montant et de l’offre. Le navigateur n’envoie pas de montant et ne reçoit ni la clé secrète Stripe ni le secret webhook. Une authentification bancaire peut s’ouvrir ; seule une confirmation serveur permet d’activer l’accès.
 
-1. Le client choisit un tier sur un Payment Link Stripe
-2. Il saisit **"Identifiant de votre application"** dans le champ personnalisé du paiement (c'est son `source_instance`, ex : `atelier-dupont`)
-3. Stripe envoie `checkout.session.completed` → le webhook cockpit (`/api/webhooks/stripe`) lit le champ, identifie le tier via le Price ID, puis met à jour `operator_client_subscriptions` et synchonise les modules/quotas vers l'instance cliente via `config-sync`
+Avant le code, appliquer `026_checkout_elements.sql` sur le Supabase opérateur, après les migrations `024` et `025`. Déployer le même contrat sur l’instance self-service et sur le cockpit. Vérifier les réglages Stripe dans un environnement de test séparé, puis activer le mode réel séparément. Inscrire le domaine de la caisse dans les domaines de moyens de paiement Stripe pour les wallets ; ils ne s’affichent que si le navigateur, l’appareil et le compte Stripe sont éligibles.
+
+Les anciennes instances dédiées conservent leurs liens de mise à niveau et leur portail Stripe. Une session hébergée encore ouverte est expirée lors d’une reprise dans la nouvelle caisse ; un paiement déjà terminé n’est jamais remplacé.
 
 Events Stripe configurés sur le webhook cockpit :
 - `checkout.session.completed` — nouvel abonnement ou upgrade
+- `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` pour l’offre clé en main
+- `invoice.paid`, `invoice.payment_failed` pour les paiements d’abonnement
 - `customer.subscription.updated` — changement de plan
 - `customer.subscription.deleted` — résiliation → tier passe à `setup_only`
 
@@ -1626,10 +1628,13 @@ Variables cockpit requises (dans `.env.local` + Cloudflare secrets via `--apply-
 ```
 STRIPE_SECRET_KEY=sk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_PUBLISHABLE_KEY=pk_live_...  # pk_test_... avec la clé serveur et les prix du même compte de test
 STRIPE_PRICE_PRO=price_1ThrAWJwMU6o9YwIboiFGndn
 STRIPE_PRICE_EXPERT=price_1ThrCtJwMU6o9YwIFQrahtnv
 STRIPE_PORTAL_CONFIGURATION_ID=bpc_...  ← ID config portail Stripe dédiée Atelier (Stripe Dashboard → Customer portal → Configurations)
 ```
+
+Pour vendre l’offre clé en main, renseigner `STRIPE_PRICE_SETUP` (2 500 € HT, unique, EUR, hors taxe), `STRIPE_SETUP_CHECKOUT_ENABLED=true` et, en mode réel uniquement, `STRIPE_SETUP_LIVE_CHECKOUT_ENABLED=true`. Les prix des abonnements doivent correspondre à un prix mensuel fixe de 69 € HT (Pro) et 169 € HT (Expert), en EUR. Les modalités de synchronisation opérateur, l’origine `NEXT_PUBLIC_APP_URL` publique et la configuration du portail d’abonnement restent nécessaires.
 
 > `STRIPE_PRICE_STARTER` reste géré côté webhook (`tierFromPriceId`) pour ne pas casser un abonné historique déjà sur cette Price ID, mais n'est plus à provisionner pour un nouveau client — Starter n'est plus vendu.
 
@@ -1652,7 +1657,7 @@ NEXT_PUBLIC_STRIPE_LINK_EXPERT=https://buy.stripe.com/...
 - [ ] Colonne pricing IA présente : `operator_client_subscriptions.ai_billing_mode`
 - [ ] Colonnes Stripe présentes : `operator_client_subscriptions.stripe_customer_id` + `stripe_subscription_id` (migration `supabase/operator-migrations/006_stripe_subscription_columns.sql`)
 - [ ] `SUPER_PDP_ENV` est explicitement `sandbox` ou `production`, cohérent avec l’environnement du compte Super PDP; `scripts/run-production-deploy.sh` exécute obligatoirement `node scripts/operator-schema-check.mjs` avant le build cockpit et bloque si l’une des assertions read-only 020/021 échoue
-- [ ] Variables Stripe cockpit injectées : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_EXPERT`, `STRIPE_PORTAL_CONFIGURATION_ID`
+- [ ] Variables de paiement cockpit présentes : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_EXPERT`, `STRIPE_PORTAL_CONFIGURATION_ID` et, pour une offre clé en main activée, `STRIPE_PRICE_SETUP` et ses options d’activation.
 - [ ] Page `/orsayn` accessible (renvoie 404 sinon → `OPERATOR_MODE` non reconnu)
 - [ ] Envoyer un appel IA de test depuis une instance cliente → vérifier que l'event apparaît dans le cockpit
 - [ ] Renseigner un `monthly_fee_ht` dans le cockpit → vérifier le calcul de marge

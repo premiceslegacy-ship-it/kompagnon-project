@@ -52,6 +52,7 @@ jobs:
       - name: Load target build and preflight configuration
         env:
           TARGET_ENV: ${{ secrets.COCKPIT_ENV }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
         run: |
           if [[ -z "$TARGET_ENV" ]]; then
             echo "Missing Atelier CDF environment secret COCKPIT_ENV (target dotenv configuration)." >&2
@@ -59,6 +60,11 @@ jobs:
           fi
           umask 077
           printf '%s\n' "$TARGET_ENV" > .env.cockpit
+          if [[ ! "$STRIPE_PUBLISHABLE_KEY" =~ ^pk_live_[[:alnum:]]+$ ]]; then
+            echo 'Missing live Stripe publishable key for cockpit.' >&2
+            exit 1
+          fi
+          printf 'STRIPE_PUBLISHABLE_KEY=%s\n' "$STRIPE_PUBLISHABLE_KEY" >> .env.cockpit
 
       - name: Build & Deploy
         env:

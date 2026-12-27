@@ -5,7 +5,7 @@ import { createOperatorAdminClient, isOperatorModeEnabled } from '@/lib/supabase
 import {
   createSetupStripeCheckoutSession,
   getSetupCheckoutConfig,
-  hasSetupCheckoutTotal,
+  matchesOpenSetupElements,
   retrieveSetupStripePrice,
   retrieveSetupStripeSession,
   sha256Hex,
@@ -13,6 +13,8 @@ import {
   type StripeSetupOrder,
 } from '@/lib/stripe-setup'
 import { hasOperatorMasterSecret } from '@/lib/operator'
+import { elementsPayload, elementsPublishableKey, expireCheckoutSession } from '@/lib/stripe-elements-server'
+import type { ElementsSession } from '@/lib/stripe-elements'
 
 export const runtime = 'nodejs'
 
@@ -20,8 +22,8 @@ function reply(outcome: string, status = 200) {
   return NextResponse.json({ outcome }, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
-function checkoutReply(url: string) {
-  return NextResponse.json({ outcome: 'checkout', url }, { headers: { 'Cache-Control': 'no-store' } })
+function checkoutReply(checkout: ElementsSession) {
+  return NextResponse.json({ outcome: 'checkout', checkout }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 async function syncReply(organizationId: string) {
@@ -35,7 +37,8 @@ export async function POST(request: NextRequest) {
   if (!parsed.ok) return reply('unavailable', parsed.status)
   const payload = parsed.value
   const config = getSetupCheckoutConfig(payload.app_url)
-  if (!config) return reply('unavailable')
+  const publishableKey = config && elementsPublishableKey(config.secretKey)
+  if (!config || !publishableKey) return reply('unavailable')
   if (!await retrieveSetupStripePrice(config)) return reply('temporary-error', 503)
 
   const operator = createOperatorAdminClient()
@@ -94,7 +97,12 @@ export async function POST(request: NextRequest) {
       if (applyError || !['activated', 'duplicate'].includes(String(applied))) return reply('review')
       return syncReply(payload.organization_id)
     }
-    if (session.status === 'expired') {
+    // Close still-open hosted sessions before allowing a new Elements session.
+    // If payment won the race, Stripe refuses expiry and recovery re-reads it.
+    if (session.status === 'expired' || (session.status === 'open' && session.ui_mode !== 'elements')) {
+      if (session.status === 'open' && !await expireCheckoutSession(config.secretKey, order.checkout_session_id)) {
+        return reply('temporary-error', 503)
+      }
       const { error } = await operator.rpc('expire_stripe_setup_checkout', {
         p_order_id: order.id,
         p_checkout_session_id: order.checkout_session_id,
@@ -103,19 +111,19 @@ export async function POST(request: NextRequest) {
       return error ? reply('temporary-error', 503) : reply('expired')
     }
     if (session.status === 'complete') return reply('pending', 202)
-    if (session.status === 'open' && !hasSetupCheckoutTotal(session)) return reply('review')
-    if (session.status === 'open' && typeof session.url === 'string'
-      && session.url.startsWith('https://checkout.stripe.com/')) return checkoutReply(session.url)
-    return reply('pending', 202)
+    if (!matchesOpenSetupElements(session, order)) return reply('review')
+    const checkout = elementsPayload(session, publishableKey)
+    return checkout ? checkoutReply(checkout) : reply('temporary-error', 503)
   }
 
   if (order.status !== 'creating') return reply('pending', 202)
-  const checkout = await createSetupStripeCheckoutSession(config, order)
+  const session = await createSetupStripeCheckoutSession(config, order, payload.account_email)
+  const checkout = session && matchesOpenSetupElements(session, order) && elementsPayload(session, publishableKey)
   if (!checkout) return reply('temporary-error', 503)
   const { data: attached, error: attachError } = await operator.rpc('attach_stripe_setup_checkout', {
     p_order_id: order.id,
-    p_checkout_session_id: checkout.id,
+    p_checkout_session_id: checkout.sessionId,
   })
   if (attachError || attached !== true) return reply('temporary-error', 503)
-  return checkoutReply(checkout.url)
+  return checkoutReply(checkout)
 }

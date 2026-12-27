@@ -55,8 +55,12 @@ BEGIN
   IF public.attach_subscription_checkout('test-a', org, first_id, 'cs_test_late', 'https://checkout.stripe.com/c/pay/cs_test_late') THEN
     RAISE EXCEPTION 'Late completion replaced the current checkout';
   END IF;
-  IF NOT public.attach_subscription_checkout('test-a', org, second_id, 'cs_test_new', 'https://checkout.stripe.com/c/pay/cs_test_new') THEN
+  IF NOT public.attach_subscription_checkout('test-a', org, second_id, 'cs_test_new', NULL) THEN
     RAISE EXCEPTION 'Current checkout was not attachable after stale completion';
+  END IF;
+  reservation := public.claim_subscription_checkout('test-a', org, 'expert');
+  IF reservation->>'checkout_session_id' IS DISTINCT FROM 'cs_test_new' OR reservation->>'checkout_url' IS NOT NULL THEN
+    RAISE EXCEPTION 'Elements checkout must resume by ID without a hosted URL';
   END IF;
 END;
 $$;

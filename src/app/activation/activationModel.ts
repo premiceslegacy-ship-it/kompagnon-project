@@ -96,12 +96,13 @@ export const PLAN_COPY: Record<Tier, {
 
 export const SETUP_COPY = {
   name: 'Atelier clé en main',
-  headline: 'Un seul paiement, sans abonnement.',
+  headline: 'Sans abonnement, pour toute la durée de vie d’Atelier.',
   benefits: [
-    'Reprise de vos clients, devis et tarifs',
+    'Vos tarifs prêts à l’emploi',
+    'Votre premier devis préparé ensemble',
     '30 jours d’aide, dont 14 en priorité',
   ],
-  footnote: 'Vous payez l’IA à part, selon votre utilisation.',
+  footnote: 'Vous payez l’IA à part, à l’usage, auprès d’OpenRouter.',
   cta: 'Voir ma commande',
 } as const
 

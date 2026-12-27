@@ -5,6 +5,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { lookupSingleVerifiedSetupOwner } from '@/lib/setup-purchase'
 import { getSetupAppOrigin } from '@/lib/stripe-setup'
 import { hasSetupOperatorRelay, postSetupOperator } from '@/lib/operator-setup-relay'
+import { stripeSessionId } from '@/lib/stripe-elements'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,9 +53,9 @@ function retryAttempt(request: NextRequest): number {
   return /^[0-2]$/.test(raw) ? Number(raw) : 2
 }
 
-function activatingRedirect(attempt: number, appOrigin: string) {
+function activatingRedirect(attempt: number, appOrigin: string, sessionSuffix: string) {
   const nextAttempt = Math.min(attempt + 1, 2)
-  return redirectTo(`/cle-en-main/acces?state=activating&attempt=${nextAttempt}`, appOrigin)
+  return redirectTo(`/cle-en-main/acces?state=activating&attempt=${nextAttempt}${sessionSuffix}`, appOrigin)
 }
 
 export async function POST(request: NextRequest) {
@@ -63,6 +64,10 @@ export async function POST(request: NextRequest) {
   if (request.headers.get('origin') !== appOrigin) return jsonError(403)
   if ((request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded'
     || !await hasEmptyBody(request)) return jsonError(400)
+  const ids = request.nextUrl.searchParams.getAll('session_id')
+  const sessionId = stripeSessionId.safeParse(ids[0])
+  if (ids.length > 1 || (ids.length === 1 && !sessionId.success)) return jsonError(400)
+  const sessionSuffix = sessionId.success ? `&session_id=${sessionId.data}` : ''
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -93,18 +98,21 @@ export async function POST(request: NextRequest) {
       organization_id: owner.organizationId,
       account_id: user.id,
       app_url: appOrigin,
+      ...(sessionId.success ? { session_id: sessionId.data } : {}),
     },
   )
-  if (!relay.ok) return redirectTo('/cle-en-main/acces?state=temporary-error', appOrigin)
+  if (!relay.ok) return redirectTo(`/cle-en-main/acces?state=temporary-error${sessionSuffix}`, appOrigin)
   switch (relay.value.outcome) {
     case 'active':
       return await hasLocalSetupEntitlement(owner.organizationId)
         ? redirectTo('/cle-en-main/demarrer', appOrigin)
-        : activatingRedirect(attempt, appOrigin)
+        : activatingRedirect(attempt, appOrigin, sessionSuffix)
     case 'activating':
-      return activatingRedirect(attempt, appOrigin)
+      return activatingRedirect(attempt, appOrigin, sessionSuffix)
     case 'pending':
-      return redirectTo('/cle-en-main/acces?state=pending', appOrigin)
+      return redirectTo(`/cle-en-main/acces?state=pending${sessionSuffix}`, appOrigin)
+    case 'incomplete':
+      return redirectTo('/cle-en-main/acces?state=incomplete', appOrigin)
     case 'not-found':
       return redirectTo('/cle-en-main/acces?state=not-found', appOrigin)
     case 'expired':
@@ -114,6 +122,6 @@ export async function POST(request: NextRequest) {
     case 'review':
       return redirectTo('/cle-en-main/acces?state=review', appOrigin)
     default:
-      return redirectTo('/cle-en-main/acces?state=temporary-error', appOrigin)
+      return redirectTo(`/cle-en-main/acces?state=temporary-error${sessionSuffix}`, appOrigin)
   }
 }

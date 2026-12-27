@@ -36,14 +36,13 @@ export async function POST(request: NextRequest) {
   if (!parsed.ok) return reply('unavailable', parsed.status)
   const payload = parsed.value
   const operator = createOperatorAdminClient()
-  const { data: rawOrder, error } = await operator.from('operator_setup_orders')
+  let query = operator.from('operator_setup_orders')
     .select('id,source_instance,organization_id,account_id,offer_key,price_id,consent_version,status,checkout_session_id,idempotency_key,app_url')
     .eq('source_instance', 'atelier-app')
     .eq('organization_id', payload.organization_id)
     .eq('account_id', payload.account_id)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  if (payload.session_id) query = query.eq('checkout_session_id', payload.session_id)
+  const { data: rawOrder, error } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle()
   if (error) return reply('temporary-error', 503)
   if (!rawOrder) return reply('not-found')
   if (rawOrder.app_url !== payload.app_url) return reply('review')
@@ -87,6 +86,5 @@ export async function POST(request: NextRequest) {
     if (applyError || !['activated', 'duplicate'].includes(String(applied))) return reply('review')
     return syncReply(payload.organization_id)
   }
-  if (session.status === 'complete') return reply('pending', 202)
-  return reply('pending', 202)
+  return session.status === 'open' ? reply('incomplete') : reply('pending', 202)
 }

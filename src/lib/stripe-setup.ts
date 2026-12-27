@@ -1,6 +1,13 @@
+import { ATELIER_PRICING } from './pricing'
+import { ATELIER_TERMS_VERSION, checkoutReturnPath } from './stripe-elements'
+import {
+  baseElementsParams, checkoutHasLineItem, checkoutHasTotal, retrieveCheckoutSession,
+  stripeElementsRequest, type StripeCheckoutSession,
+} from './stripe-elements-server'
+
 export const STRIPE_SETUP_OFFER_KEY = 'setup_2500'
 export const STRIPE_SETUP_CONSENT_VERSION = 'setup_2500_v1'
-export const STRIPE_SETUP_AMOUNT_HT = 250_000
+export const STRIPE_SETUP_AMOUNT_HT = ATELIER_PRICING.setup.amountEur * 100
 
 export type StripeSetupCredentials = {
   secretKey: string
@@ -28,26 +35,9 @@ export type StripeSetupOrder = {
 }
 
 
-export type StripeSetupSession = {
-  id?: unknown
-  url?: unknown
-  livemode?: unknown
-  status?: unknown
-  payment_status?: unknown
-  mode?: unknown
-  currency?: unknown
-  amount_subtotal?: unknown
-  amount_total?: unknown
-  client_reference_id?: unknown
+export type StripeSetupSession = StripeCheckoutSession & {
   customer?: unknown
   payment_intent?: unknown
-  metadata?: Record<string, unknown> | null
-  line_items?: {
-    has_more?: unknown
-    data?: Array<{ quantity?: unknown; price?: string | { id?: unknown } | null }>
-  } | null
-  automatic_tax?: { enabled?: unknown; status?: unknown } | null
-  total_details?: { amount_tax?: unknown; amount_discount?: unknown; amount_shipping?: unknown } | null
   consent?: { terms_of_service?: unknown } | null
 }
 
@@ -79,7 +69,8 @@ export function getSetupCheckoutConfig(appUrl?: string): StripeSetupCheckoutConf
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
   if (!credentials || !priceId || !/^price_[A-Za-z0-9_]{3,100}$/.test(priceId)
     || !webhookSecret || !/^whsec_[A-Za-z0-9_]+$/.test(webhookSecret)
-    || (credentials.livemode && process.env.STRIPE_SETUP_LIVE_CHECKOUT_ENABLED !== 'true')) return null
+    || (credentials.livemode && (process.env.STRIPE_SETUP_LIVE_CHECKOUT_ENABLED !== 'true'
+      || !credentials.appOrigin.startsWith('https://')))) return null
   return { ...credentials, priceId, webhookSecret }
 }
 
@@ -129,62 +120,45 @@ export async function retrieveSetupStripePrice(config: StripeSetupCheckoutConfig
 export async function createSetupStripeCheckoutSession(
   config: StripeSetupCheckoutConfig,
   order: StripeSetupOrder,
-): Promise<{ id: string; url: string } | null> {
-  const params = new URLSearchParams({
+  email: string,
+) {
+  const params = baseElementsParams(`${config.appOrigin}${checkoutReturnPath('setup', '{CHECKOUT_SESSION_ID}')}`)
+  const metadata = {
+    setup_order_id: order.id,
+    source_instance: order.source_instance,
+    organization_id: order.organization_id,
+    account_id: order.account_id,
+    offer_key: order.offer_key,
+    consent_version: order.consent_version,
+    atelier_terms: ATELIER_TERMS_VERSION,
+  }
+  for (const [field, value] of Object.entries({
     mode: 'payment',
-    'adaptive_pricing[enabled]': 'false',
     'line_items[0][price]': order.price_id,
     'line_items[0][quantity]': '1',
     billing_address_collection: 'required',
-    'automatic_tax[enabled]': 'false',
     'tax_id_collection[enabled]': 'true',
-    'consent_collection[terms_of_service]': 'required',
-    'custom_text[terms_of_service_acceptance][message]': 'J’accepte les [conditions de vente d’Atelier](https://www.atelier-btp.fr/cgv).',
     customer_creation: 'always',
+    customer_email: email,
     'invoice_creation[enabled]': 'true',
     'invoice_creation[invoice_data][footer]': 'TVA non applicable, article 293 B du CGI.',
     'invoice_creation[invoice_data][metadata][setup_order_id]': order.id,
     'invoice_creation[invoice_data][metadata][offer_key]': order.offer_key,
     client_reference_id: order.id,
-    success_url: `${config.appOrigin}/cle-en-main/acces?checkout=success`,
-    cancel_url: `${config.appOrigin}/cle-en-main/commande?checkout=cancelled`,
-    'metadata[setup_order_id]': order.id,
-    'metadata[source_instance]': order.source_instance,
-    'metadata[organization_id]': order.organization_id,
-    'metadata[account_id]': order.account_id,
-    'metadata[offer_key]': order.offer_key,
-    'metadata[consent_version]': order.consent_version,
-    'payment_intent_data[metadata][setup_order_id]': order.id,
-    'payment_intent_data[metadata][source_instance]': order.source_instance,
-    'payment_intent_data[metadata][organization_id]': order.organization_id,
-    'payment_intent_data[metadata][account_id]': order.account_id,
-    'payment_intent_data[metadata][offer_key]': order.offer_key,
-    'payment_intent_data[metadata][consent_version]': order.consent_version,
-  })
-  const response = await stripeFetch('checkout/sessions', config, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Idempotency-Key': order.idempotency_key,
-    },
-    body: params,
-  })
-  const session = await stripeJson<StripeSetupSession>(response)
-  if (!session || !hasSetupCheckoutTotal(session) || typeof session.id !== 'string' || typeof session.url !== 'string'
-    || !session.url.startsWith('https://checkout.stripe.com/') || session.livemode !== config.livemode) return null
-  return { id: session.id, url: session.url }
+  })) params.set(field, value)
+  for (const [field, value] of Object.entries(metadata)) {
+    params.set(`metadata[${field}]`, value)
+    params.set(`payment_intent_data[metadata][${field}]`, value)
+  }
+  const session = await stripeElementsRequest<StripeSetupSession>(config.secretKey, 'checkout/sessions', params, order.idempotency_key)
+  return session && session.livemode === config.livemode && matchesSetupCheckout(session, order) ? session : null
 }
 
 export async function retrieveSetupStripeSession(
   config: StripeSetupCredentials,
   sessionId: string,
 ): Promise<StripeSetupSession | null> {
-  if (!/^cs_(?:test|live)_[A-Za-z0-9_]+$/.test(sessionId)) return null
-  const params = new URLSearchParams({ 'expand[]': 'line_items' })
-  const response = await stripeFetch(`checkout/sessions/${encodeURIComponent(sessionId)}?${params}`, config)
-  const session = await stripeJson<StripeSetupSession>(response)
-  if (!session || session.id !== sessionId || session.livemode !== config.livemode) return null
-  return session
+  return retrieveCheckoutSession<StripeSetupSession>(config.secretKey, sessionId)
 }
 
 function objectId(value: unknown, prefix: string): string | null {
@@ -200,13 +174,18 @@ export function setupPaymentIntentId(session: StripeSetupSession): string | null
   return objectId(session.payment_intent, 'pi')
 }
 
-// Orsayn est en franchise de TVA. Vérifier le total avant de présenter la caisse
-// et lors de la confirmation, y compris si une ancienne session est réutilisée.
-export function hasSetupCheckoutTotal(session: StripeSetupSession) {
-  return session.currency === 'eur' && session.amount_subtotal === STRIPE_SETUP_AMOUNT_HT
-    && session.amount_total === STRIPE_SETUP_AMOUNT_HT && session.total_details?.amount_tax === 0
-    && session.total_details.amount_discount === 0 && session.total_details.amount_shipping === 0
-    && session.automatic_tax?.enabled === false && session.automatic_tax.status === null
+function matchesSetupCheckout(session: StripeSetupSession, order: StripeSetupOrder) {
+  const metadata = session.metadata
+  return session.mode === 'payment' && session.client_reference_id === order.id
+    && checkoutHasTotal(session, STRIPE_SETUP_AMOUNT_HT) && checkoutHasLineItem(session, order.price_id)
+    && metadata?.setup_order_id === order.id && metadata.source_instance === order.source_instance
+    && metadata.organization_id === order.organization_id && metadata.account_id === order.account_id
+    && metadata.offer_key === order.offer_key && metadata.consent_version === order.consent_version
+}
+
+export function matchesOpenSetupElements(session: StripeSetupSession, order: StripeSetupOrder) {
+  return session.ui_mode === 'elements' && session.status === 'open'
+    && session.metadata?.atelier_terms === ATELIER_TERMS_VERSION && matchesSetupCheckout(session, order)
 }
 
 export function validateSetupStripePayment(
@@ -214,29 +193,16 @@ export function validateSetupStripePayment(
   order: StripeSetupOrder,
   livemode: boolean,
 ) {
-  const metadata = session.metadata ?? {}
-  const lineItems = session.line_items?.data
-  const lineItem = lineItems?.length === 1 ? lineItems[0] : null
-  const priceId = typeof lineItem?.price === 'string'
-    ? lineItem.price
-    : lineItem?.price && typeof lineItem.price === 'object' && typeof lineItem.price.id === 'string'
-      ? lineItem.price.id
-      : null
+  const termsAccepted = session.ui_mode === 'elements'
+    ? session.metadata?.atelier_terms === ATELIER_TERMS_VERSION
+    : session.consent?.terms_of_service === 'accepted'
   const paymentIntentId = setupPaymentIntentId(session)
 
   if (order.source_instance !== 'atelier-app' || order.offer_key !== STRIPE_SETUP_OFFER_KEY
     || order.consent_version !== STRIPE_SETUP_CONSENT_VERSION || order.status !== 'checkout_pending'
     || !order.checkout_session_id || session.id !== order.checkout_session_id
-    || session.livemode !== livemode || session.mode !== 'payment'
-    || session.status !== 'complete' || session.payment_status !== 'paid'
-    || !hasSetupCheckoutTotal(session)
-    || session.consent?.terms_of_service !== 'accepted'
-    || session.line_items?.has_more !== false || !lineItem || lineItem.quantity !== 1
-    || priceId !== order.price_id || metadata.setup_order_id !== order.id
-    || metadata.source_instance !== order.source_instance || metadata.organization_id !== order.organization_id
-    || metadata.account_id !== order.account_id || metadata.offer_key !== order.offer_key
-    || metadata.consent_version !== order.consent_version || session.client_reference_id !== order.id
-    || !paymentIntentId) {
+    || session.livemode !== livemode || session.status !== 'complete' || session.payment_status !== 'paid'
+    || !matchesSetupCheckout(session, order) || !termsAccepted || !paymentIntentId) {
     return { ok: false, reason: 'setup_payment_evidence_mismatch' } as const
   }
   return {

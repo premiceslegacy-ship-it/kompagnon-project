@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { hasOperatorMasterSecret, readOperatorRequest } from '@/lib/operator'
+import { ATELIER_TERMS_VERSION, stripeSessionId } from '@/lib/stripe-elements'
 
 const MAX_SETUP_OPERATOR_BODY_BYTES = 16_384
 
@@ -25,9 +26,10 @@ const setupIdentity = {
 export const setupCheckoutRelaySchema = z.object({
   ...setupIdentity,
   account_email: z.string().email().max(320),
+  terms: z.literal(ATELIER_TERMS_VERSION),
 }).strict()
 
-export const setupClaimRelaySchema = z.object(setupIdentity).strict()
+export const setupClaimRelaySchema = z.object({ ...setupIdentity, session_id: stripeSessionId.optional() }).strict()
 
 export type SetupCheckoutRelayPayload = z.infer<typeof setupCheckoutRelaySchema>
 export type SetupClaimRelayPayload = z.infer<typeof setupClaimRelaySchema>

@@ -215,6 +215,16 @@ describe('webhook Stripe : sécurité', () => {
     expect(subscriptionRow().access_status).toBe('trialing')
   })
 
+  it('ne rattache pas un achat BUILD au compte Atelier et ne le journalise pas comme orphelin', async () => {
+    const response = await send('checkout.session.completed', {
+      object: 'checkout.session', mode: 'payment', payment_status: 'paid', metadata: { build_source: 'build_elements' },
+    })
+    expect(response.status).toBe(200)
+    expect(table('webhook_events')).toHaveLength(0)
+    expect(subscriptionRow().access_status).toBe('trialing')
+    expect(emails()).toHaveLength(0)
+  })
+
   it('traite un événement une seule fois (rejeu Stripe)', async () => {
     await send('invoice.paid', invoice('subscription_create'), 'evt_same')
     const second = await send('invoice.paid', invoice('subscription_create'), 'evt_same')
