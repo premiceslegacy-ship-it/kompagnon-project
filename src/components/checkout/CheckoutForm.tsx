@@ -238,7 +238,7 @@ function StripeFields({ session, kind, amount, restart }: { session: ElementsSes
         try {
           const walletElement = checkout.createExpressCheckoutElement({
             buttonHeight: 52, buttonType: { applePay: kind === 'subscription' ? 'subscribe' : 'plain', googlePay: kind === 'subscription' ? 'subscribe' : 'plain' },
-            layout: { maxColumns: 1, maxRows: 2, overflow: 'never' },
+            layout: { maxColumns: 1, maxRows: 2, overflow: 'auto' },
             buttonTheme: { applePay: 'black', googlePay: 'black' },
             paymentMethodOrder: ['applePay', 'googlePay'],
             paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', paypal: 'never', klarna: 'never', amazonPay: 'never' },
