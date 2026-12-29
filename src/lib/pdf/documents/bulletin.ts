@@ -1,4 +1,5 @@
 import { rubriques, type Bulletin, type Line } from '@/lib/gestion/bulletin'
+import { payrollItems } from '@/lib/gestion/evenements-paie'
 import { decimal, money } from '@/lib/gestion/dossier'
 import { pdfText } from '../pdf-design-system'
 import { PdfDoc } from '../engine/doc'
@@ -135,7 +136,9 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
       }
       return height + (index === rows.length - 1 ? tail : 0)
     }
-    if (doc.y - SPACE.xs - head.height - (intro?.height ?? 0) - reserve(0) < doc.bottomLimit) doc.addPage()
+    // Keep the entire tax table with both net amounts, even on a long payslip.
+    const firstBlock = intro ? intro.height + layout.reduce((sum,row)=>sum+row.height,tail) : reserve(0)
+    if (doc.y - SPACE.xs - head.height - firstBlock < doc.bottomLimit) doc.addPage()
     else doc.moveDown(SPACE.xs)
     intro?.draw()
     head.draw()
@@ -154,12 +157,15 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
     return line(label, decimal(n), pdfText(rateText), price(Math.round(n * rate / 10000)))
   }
   const earnings = [hours('Salaire de base', p.base, 0)]
+  const items = payrollItems(d)
   const label = d.profile.time === 'partiel' ? 'Heures complémentaires' : 'Heures supplémentaires'
   if (p.overtime) earnings.push(hours(`${label} + ${p.premium} %`, p.overtime, p.premium))
   if (p.extra) earnings.push(hours(`${label} + ${p.extraPremium} %`, p.extra, p.extraPremium))
   if (p.bonus) earnings.push(line(d.bonusLabel, '', '', price(p.bonus)))
-  for (const item of d.earnings ?? []) earnings.push(line(item.label, '', '', price(item.cents)))
-  if (p.absence || p.deduction) earnings.push(line(d.deductionLabel || 'Absence', p.absence ? decimal(p.absence) : '', '', price(-p.deduction)))
+  for (const item of items.earnings) earnings.push(line(item.label, '', '', price(item.cents)))
+  const absence = d.events?.interruption
+  const deduction = absence ? `Absence du ${date(absence.start)} au ${date(absence.end)}` : d.deductionLabel || 'Absence'
+  if (p.absence || p.deduction) earnings.push(line(deduction, p.absence ? decimal(p.absence) : '', '', price(-p.deduction)))
   if (p.leave) earnings.push(line(`${d.profile.fund === 'cibtp' ? 'Congés payés par la caisse BTP' : 'Dont congés payés'} · ${decimal(p.leave * 50)} j · ${d.leaveDates}`, '', '', d.profile.fund === 'cibtp' ? 'Hors brut' : price(d.leaveIncluded)))
   earnings.push(total('Montant brut', '', '', price(t.gross)))
   table(['Rémunération en euros', 'Heures', 'Taux / h', 'Montant'], earnings)
@@ -188,7 +194,7 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
   const adjustments: Row[] = []
   if (p.expenses) adjustments.push(line(d.expenseLabel, price(p.expenses)))
   if (p.advance) adjustments.push(line('Acompte versé', price(-p.advance)))
-  for (const item of d.adjustments ?? []) {
+  for (const item of items.adjustments) {
     adjustments.push(line(item.label, item.kind === 'minus' ? price(-item.cents) : `+${price(item.cents)}`))
   }
   if (adjustments.length) table(['Remboursements et déductions diverses', 'Montant'], adjustments)

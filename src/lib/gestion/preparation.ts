@@ -1,7 +1,13 @@
 import { type Pay, type PaySettings, type Person } from './dossier'
 import { shiftMonth } from './periode'
 
-export function paymentDay(month:string, options?:PaySettings) {
+export function paymentDay(month:string, options?:Pick<PaySettings,'day'|'nextMonth'>, prior?:{month:string;details:{paymentDate:string}}) {
+  if (!options && prior) {
+    const date = prior.details.paymentDate
+    const last = new Date(Date.parse(shiftMonth(date.slice(0,7),1)+'-01') - 86400000).getUTCDate()
+    const day = Number(date.slice(-2))
+    options = {day:day===last ? 31 : day,nextMonth:prior.month!==date.slice(0,7)}
+  }
   if (!options) return ''
   const target = options.nextMonth ? shiftMonth(month,1) : month
   const end = new Date(Date.parse(shiftMonth(target,1)+'-01') - 86400000).getUTCDate()

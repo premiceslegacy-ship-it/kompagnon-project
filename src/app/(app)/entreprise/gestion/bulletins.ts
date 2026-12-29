@@ -111,7 +111,7 @@ export async function listPayBases(input: unknown): Promise<{ok:true;items:Prior
   const items: PriorBase[] = []
   for (const {bulletin} of activeBulletins(result.items)) {
     const {person,base,rate} = bulletin.pay
-    if (person) items.push({person,base,rate})
+    if (person && !bulletin.details.events?.ending) items.push({person,base,rate})
   }
   return {ok:true,items}
 }

@@ -1,0 +1,19 @@
+.picker:has(.month) {
+  --gestion-form-gutter: clamp(8px, 2.5vw, 20px);
+  --gestion-field-border: 1px solid color-mix(in srgb, var(--at-encre-2) 70%, var(--at-trait));
+  --gestion-field-fill: var(--at-carte);
+}
+
+.picker .month input[aria-invalid='true'] {
+  border-color: var(--at-danger-texte);
+}
+
+.picker .results {
+  margin-block-start: 0;
+}
+
+.error {
+  display: grid;
+  justify-items: start;
+  gap: var(--at-espace-8);
+}

@@ -6,7 +6,7 @@ import screen from '@/components/layout/Screen.module.css'
 import { Button } from '@/components/ui/Button'
 import { ListGroup, ListRow } from '@/components/ui/ListGroup'
 import { type Draft, type Tab, type PayrollInputs, money, gross, decimal, payrollCsv, expensesCsv, reminders } from '@/lib/gestion/dossier'
-import { gestionPath, shiftMonth } from '@/lib/gestion/periode'
+import { gestionPath, monthLabel, shiftMonth } from '@/lib/gestion/periode'
 import { genererCsvLivre, type Livre } from '@/lib/gestion/livre-model'
 import { saveMonth } from './actions'
 import { Editor, type Edit } from './Editor'
@@ -14,11 +14,13 @@ import { Bulletins } from './BulletinList'
 import { Cloture } from './Cloture'
 import { ReglagesPaie } from './ReglagesPaie'
 import { SarahPaie } from './SarahPaie'
+import { ReprisePaie } from './ReprisePaie'
+import { copiedPay } from '@/lib/gestion/reprise-paie'
+import type { Issued } from './bulletins'
 import type { PaySettings } from '@/lib/gestion/dossier'
 import s from './Gestion.module.css'
 
 const tabs = { bilan: 'Bilan', paie: 'Paie', frais: 'Frais', echeances: 'Échéances' }
-const french = new Intl.DateTimeFormat('fr-FR', { month:'long', year:'numeric', timeZone:'UTC' })
 const date = (d: string) => d.slice(0,10).split('-').reverse().join('/')
 function amount(value: number | null, currency = 'EUR') {
   if (value === null) return 'À vérifier'
@@ -73,13 +75,15 @@ type Props = { month: string; organisationId: string; company: string; address: 
   work: {revision: number; draft: Draft} | null; initialTab: Tab; prepared: boolean }
 export function Gestion({ month, organisationId, company, address, siret, ledger, work, payroll, initialTab, prepared, priorSettings }: Props) {
   const [settings, configure] = useState(false)
+  const [picking,pick] = useState(prepared && initialTab==='paie' && month!=='2000-01' && !work?.draft.pay.length && !payroll?.people.some(p=>p.hours))
+  const [resume,setResume] = useState<{person:Draft['pay'][number];source?:Issued}>()
   const [tab, select] = useState(initialTab)
   const [saved, update] = useState(work)
   const [edit, open] = useState<Edit | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
   const [notice, notify] = useState('')
-  const title = french.format(new Date(month + '-01T12:00:00Z'))
+  const title = monthLabel(month)
   const monthHref = (n: number) => gestionPath + '?mois=' + shiftMonth(month,n) + '&vue=' + tab
   function editor(next: Edit | null) { if (!busy) { fail(''); notify(''); open(next) } }
   async function save(draft: Draft) {
@@ -89,6 +93,10 @@ export function Gestion({ month, organisationId, company, address, siret, ledger
       const answer = await saveMonth({organisationId, month, revision:saved.revision, draft})
       if (!answer.revision) { fail(answer.error ?? 'Enregistrement indisponible.'); return }
       update({draft, revision:answer.revision})
+      if (edit?.type==='pay' && (edit.copy || edit.proposal)) {
+        const person = draft.pay.find(p=>edit.copy ? p.id===edit.copy.person.id : p.person===edit.person)
+        if (person) setResume({person,source:edit.copy?.source})
+      }
       open(null); configure(false); notify('Dossier enregistré.')
     } catch { fail('Enregistrement non confirmé. Vérifie ta connexion et réessaie.') }
     finally { setBusy(false) }
@@ -100,7 +108,7 @@ export function Gestion({ month, organisationId, company, address, siret, ledger
   const candidates = payroll?.people.filter(p => p.hours && !d?.pay.some(r => r.person === p.id ||
     (!r.person && r.name.trim().toLowerCase() === p.name.trim().toLowerCase()))) ?? []
   const missing = ledger.justificatifsManquants?.length
-  const guidance = tab === 'paie' ? (!payroll ? 'Je n’ai pas pu lire les pointages. Tu peux saisir les heures à la main.' : 'Vérifie les heures et les primes. Tu pourras ensuite établir chaque bulletin.')
+  const guidance = tab === 'paie' ? (!payroll ? 'Pointages indisponibles. Reprends un bulletin ou saisis le salaire à la main.' : d?.pay.length ? 'Pour terminer une fiche, choisis le salarié. Pour corriger une fiche émise, ouvre-la et crée un rectificatif.' : 'Reprends une fiche ou ajoute un salarié. Je prépare la paie à partir de tes données.')
     : tab === 'frais' ? (expenses.some(e => !e.receipt) ? 'Il reste des justificatifs à récupérer avant de rembourser les frais.' : 'Ajoute les dépenses avancées puis marque les remboursements effectués.')
     : tab === 'echeances' ? (tasks.find(t => !t.done) ? 'Prochaine échéance : ' + tasks.find(t => !t.done)!.label + '.' : 'Note ici les échéances indiquées sur tes espaces Urssaf et impôts.')
     : missing ? (missing === 1 ? 'Une pièce à vérifier avant de transmettre ton livre.' : missing + ' pièces à vérifier avant de transmettre ton livre.') : ledger.alertes.length ? 'Certaines opérations restent à vérifier avant l’export.' : 'J’ai rapproché les achats et les dépenses de chantier. Le livre est prêt à relire.'
@@ -120,12 +128,16 @@ export function Gestion({ month, organisationId, company, address, siret, ledger
       {tab === 'paie' && <>
         {d && <div className={s.intro}>
           <div><h2>Fiches de paie</h2>{d.paySettings && <p>{d.paySettings.agreement} · APE {d.paySettings.ape}</p>}</div>
-          <Button onClick={() => editor({type:'pay'})}><Plus size={17}/>Ajouter un salarié</Button>
+          <div className={s.actions}>
+            {month!=='2000-01' && <Button onClick={()=>pick(true)}>Reprendre un bulletin</Button>}
+            <Button variant="secondary" onClick={() => editor({type:'pay'})}><Plus size={17}/>Ajouter un salarié</Button>
+          </div>
           <Button variant="text" onClick={()=>{fail('');configure(true)}}>Réglages de paie</Button>
         </div>}
         {d && candidates.length>0 && <SarahPaie month={month} organisationId={organisationId} candidates={candidates} prepared={prepared && initialTab==='paie'}
           review={(person,proposal)=>editor({type:'pay',person,proposal})}/>}
         <Bulletins month={month} organisationId={organisationId} company={company} address={address} siret={siret}
+          resume={resume} clearResume={()=>setResume(undefined)}
           pay={d?.pay ?? []} settings={d?.paySettings} revision={saved?.revision ?? 0} />
         {d && <>
         {!!d.pay.length && <ListGroup title="Heures et salaires" description={'Brut préparatoire, hors compléments des bulletins · ' + money(d.pay.reduce((sum,p) => sum + gross(p),0))}>
@@ -151,6 +163,11 @@ export function Gestion({ month, organisationId, company, address, siret, ledger
         <ListGroup title="Dates à renseigner">{['Déclaration de TVA','Cotisations Urssaf','Paie et DSN','Caisse de congés BTP','Cotisation foncière des entreprises'].filter(label => !tasks.some(t => t.label === label)).map(label => <ListRow key={label} title={label} onClick={() => editor({type:'task',label})} trailing={<Plus size={17}/>} />)}</ListGroup>
       </>}
     </div>
+    {picking && d && <ReprisePaie month={month} organisationId={organisationId} pay={d.pay} close={()=>pick(false)}
+      add={()=>{pick(false);editor({type:'pay'})}} onPick={source=>{
+      pick(false)
+      editor({type:'pay',copy:{person:copiedPay(source.bulletin.pay,crypto.randomUUID()),source}})
+    }}/>}
     {settings && d && <ReglagesPaie company={company} current={d.paySettings} previous={priorSettings} error={error} busy={busy}
       close={()=>configure(false)} save={paySettings=>save({...d,paySettings})}/>}
     {edit && d && <Editor edit={edit} draft={d} payroll={payroll} ledger={ledger} month={month} title={title} company={company} save={save} close={() => editor(null)} error={error} busy={busy} />}

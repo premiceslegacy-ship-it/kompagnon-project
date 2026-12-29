@@ -9,7 +9,7 @@ export const profilSchema = z.strictObject({
   fund: z.enum(['entreprise','cibtp']), health: z.enum(['mutuelle','dispense']),
   regime: z.enum(['general','local']), overtimeRule: z.enum(['legal','accord']),
   retirement: z.enum(['t1','t2']),
-  minimum: z.int().positive().max(100_000_000), ordinaryMonth: z.literal(true),
+  minimum: z.int().positive().max(100_000_000), ordinaryMonth: z.boolean(),
 })
 export type ProfilPaie = z.infer<typeof profilSchema>
 

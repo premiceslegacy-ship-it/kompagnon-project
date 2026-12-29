@@ -15,6 +15,8 @@ describe('Dossier mensuel', () => {
     expect(saveSchema.parse(input).draft.paySettings).toEqual(settings)
     expect(paymentDay('2028-01',settings)).toEqual('2028-02-29')
     expect(paymentDay('2026-12',settings)).toEqual('2027-01-31')
+    expect(paymentDay('2028-03',undefined,{month:'2028-02',details:{paymentDate:'2028-02-29'}})).toEqual('2028-03-31')
+    expect(paymentDay('2026-12',undefined,{month:'2026-11',details:{paymentDate:'2026-12-05'}})).toEqual('2027-01-05')
     for (const patch of [{accidentRate:0},{day:32},{nir:'privé'},{ape:'xx'}]) {
       expect(saveSchema.safeParse({...input,draft:{...input.draft,paySettings:{...settings,...patch}}}).success).toBe(false)
     }
@@ -71,6 +73,14 @@ describe('Dossier mensuel', () => {
     expect(gestionRequest('Prépare la paie de Camille à 18 € le mois dernier','2027-01')).toBe('/entreprise/gestion?mois=2026-12&vue=paie&sarah=1')
     expect(gestionRequest('Sarah, prépare les bulletins de salaire de mars 2027')).toBe('/entreprise/gestion?mois=2027-03&vue=paie&sarah=1')
     expect(gestionRequest('Prépare mes bulletins')).toContain('vue=paie')
+    expect(gestionRequest('Sarah, fais-moi les fiches du mois')).toContain('vue=paie')
+    expect(gestionRequest('Reprends la fiche de paie de décembre 2026 pour janvier 2027','2026-12')).toContain('mois=2027-01&vue=paie')
+    expect(gestionRequest('Prépare les bulletins du mois prochain à partir du mois dernier','2026-12')).toContain('mois=2027-01&vue=paie')
+    expect(gestionRequest('Reprends les fiches du mois dernier pour ce mois','2027-01')).toContain('mois=2027-01&vue=paie')
+    expect(gestionRequest('Prépare les fiches de chantier')).toBeNull()
+    for (const request of ['Prépare l’arrêt de travail de Lou', 'Refais le bulletin de Lou', 'Fin de CDD de Lou', 'Solde de tout compte pour Lou']) {
+      expect(gestionRequest(request,'2026-08')).toBe('/entreprise/gestion?mois=2026-08&vue=paie&sarah=1')
+    }
     expect(gestionRequest('Fais la clôture du mois')).toContain('vue=bilan')
     expect(gestionRequest('Mes notes de frais de février 2026')).toContain('mois=2026-02&vue=frais')
     expect(gestionRequest('Prépare ma TVA collectée')).toContain('vue=bilan')

@@ -5,9 +5,11 @@ import { decimal, money, hundredths, paySchema, taskSchema, expenseSchema, gross
   type Draft, type Expense, type Pay, type Task, type PayrollInputs } from '@/lib/gestion/dossier'
 import type { Livre } from '@/lib/gestion/livre-model'
 import { weeklyOvertime, type prepareHours } from '@/lib/gestion/preparation'
+import type { Issued } from './bulletins'
+import { monthLabel } from '@/lib/gestion/periode'
 import s from './Gestion.module.css'
 
-export type Edit = {type:'pay'; row?:Pay; person?:string; proposal?:ReturnType<typeof prepareHours>} | {type:'expense'; row?:Expense} | {type:'task'; row?:Task; label?:string}
+export type Edit = {type:'pay'; row?:Pay; person?:string; proposal?:ReturnType<typeof prepareHours>; copy?:{person:Pay;source:Issued}} | {type:'expense'; row?:Expense} | {type:'task'; row?:Task; label?:string}
 type Props = { edit: Edit; draft: Draft; payroll: PayrollInputs | null; ledger: Livre; title: string; company: string; month:string;
   save: (doc: Draft) => Promise<void>; close: () => void; busy: boolean; error: string }
 const fields = { base:'Heures de base', rate:'Taux brut (€ / h)', overtime:'Heures majorées 1', premium:'Majoration 1 (%)',
@@ -43,10 +45,11 @@ function printPay(company:string,title:string,p:Pay) {
 }
 
 export function Editor({ edit, draft, payroll, ledger, month, title, company, save, close, busy, error }: Props) {
-  const [id] = useState(() => edit.row?.id ?? crypto.randomUUID())
+  const copy = edit.type==='pay' ? edit.copy : undefined
+  const [id] = useState(() => edit.row?.id ?? copy?.person.id ?? crypto.randomUUID())
   const [remove, confirm] = useState(false)
   const [problem, alert] = useState('')
-  const p = edit.type === 'pay' ? edit.row : undefined
+  const p = edit.type === 'pay' ? edit.row ?? copy?.person : undefined
   const [person, setPerson] = useState(p?.person ?? (edit.type === 'pay' ? edit.person : '') ?? '')
   const selected = payroll?.people.find(item => item.id === person)
   const [name, rename] = useState(p?.name ?? selected?.name ?? '')
@@ -98,15 +101,16 @@ export function Editor({ edit, draft, payroll, ledger, month, title, company, sa
     <form className={s.form} autoComplete="off" onSubmit={submit} onChange={() => {alert('');confirm(false)}}>
       <p className={s.month}>{title}</p>
       {edit.type === 'pay' && <>
+        {copy && <p className={s.note}><b>Sarah</b> · J’ai repris les heures de base et le taux du bulletin de {copy.source.bulletin.pay.name} ({monthLabel(copy.source.bulletin.month)}). Les primes, absences et frais repartent à zéro.</p>}
         {!!payroll?.people.length && <label>Pointages<select value={person} onChange={e => {
           const ref = e.target.value
           setPerson(ref); rename(payroll.people.find(item => item.id === ref)?.name ?? '')
-        }} disabled={Boolean(p?.person || proposal)}>
+        }} disabled={Boolean(p?.person || proposal || copy)}>
           <option value="">Saisie manuelle</option>
           {person && !selected && <option value={person}>Ancien intervenant</option>}
           {payroll.people.map(item => <option key={item.id} value={item.id}>{item.name} · {decimal(item.hours)} h</option>)}
         </select></label>}
-        <label>Nom du salarié<input required maxLength={120} value={name} onChange={e => rename(e.target.value)} /></label>
+        <label>Nom du salarié<input required maxLength={120} readOnly={!!copy} value={name} onChange={e => rename(e.target.value)} /></label>
         {selected && selected.hours > 0 && <div className={s.note}>
           <details><summary>{decimal(selected.hours)} h pointées · {selected.days} j</summary>
             {selected.weeks.map(w => <p key={w.monday}>Semaine du {w.monday.split('-').reverse().join('/')} · {decimal(w.hours)} h</p>)}
@@ -124,12 +128,15 @@ export function Editor({ edit, draft, payroll, ledger, month, title, company, sa
         <div className={s.pair}>{numeric('base')}{numeric('rate')}</div>
         <p>Utilise les heures du contrat et le taux de salaire, pas le prix facturé au client.</p>
         <details className={s.more} open={!!(proposal || p?.overtime || p?.extra)}><summary>Heures majorées</summary><div className={s.pair}>{keys.slice(2,6).map(numeric)}</div><p>Saisis uniquement les heures hors base et la majoration convenue.</p></details>
-        <details className={s.more} open={!!(p?.bonus || p?.absence || p?.leave || p?.deduction)}><summary>Primes, absences et congés</summary><div className={s.pair}>{keys.slice(6,10).map(numeric)}</div><p>Les absences ne diminuent pas automatiquement le brut. Indique la retenue calculée selon le contrat.</p></details>
+        <details className={s.more} open={!!(p?.bonus || p?.absence || p?.leave || p?.deduction)}><summary>Primes, arrêts et congés</summary>
+          <div className={s.pair}>{keys.slice(6,10).map(numeric)}</div>
+          <p>Pour un arrêt, saisis les heures d’absence et la retenue brute vérifiée. Le maintien de salaire et les indemnités se renseignent ensuite sur le bulletin.</p>
+        </details>
         <details className={s.more} open={!!(p?.expenses || p?.advance || p?.notes)}><summary>Paniers, frais et acomptes</summary><div className={s.pair}>{keys.slice(10).map(numeric)}</div>
           <label>Trajets, repas, précisions<textarea maxLength={350} value={notes} onChange={e => annotate(e.target.value)} /></label><p>Hors calcul du brut. Vérifie la part soumise à cotisations. N’indique ni données médicales, ni numéro de Sécurité sociale.</p>
         </details>
         <div className={s.total}><span>Brut préparatoire</span><strong>{valid ? money(gross(prepared.data)) : 'À compléter'}</strong></div>
-        <p>Enregistre ces montants, puis ouvre « Établir le bulletin » pour les cotisations et le net.</p>
+        <p>{copy || proposal ? 'Étape suivante : vérifier le contrat et les dates.' : 'Enregistre ces montants, puis ouvre « Établir le bulletin » pour les cotisations et le net.'}</p>
       </>}
       {edit.type === 'expense' && <>
         <label>Qui a avancé les frais ?<input name="payer" required maxLength={120} defaultValue={edit.row?.payer}/></label>
@@ -145,7 +152,7 @@ export function Editor({ edit, draft, payroll, ledger, month, title, company, sa
         <label className={s.checkbox}><input type="checkbox" name="done" defaultChecked={edit.row?.done}/>C’est fait</label>
       </>}
       {(error || problem) && <p role="alert">{problem || error}</p>}
-      <Button type="submit" size="lg" loading={busy}>Enregistrer</Button>
+      <Button type="submit" size="lg" loading={busy}>{copy || proposal ? 'Enregistrer et continuer' : 'Enregistrer'}</Button>
       {edit.type === 'pay' && valid && <Button variant="secondary" type="button" onClick={() => printPay(company,title,prepared.data)}>Imprimer les variables</Button>}
       {edit.row && <Button type="button" variant="text" disabled={busy} onClick={erase}>{remove ? 'Confirmer la suppression' : 'Supprimer'}</Button>}
     </form>

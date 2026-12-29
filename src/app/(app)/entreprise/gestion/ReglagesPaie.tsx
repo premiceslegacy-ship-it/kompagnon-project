@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
 import { paySettingsSchema, type PaySettings } from '@/lib/gestion/dossier'
+import { monthLabel } from '@/lib/gestion/periode'
 import s from './Gestion.module.css'
 import b from './Bulletin.module.css'
 
@@ -27,7 +28,7 @@ export function ReglagesPaie({company,current,previous,save,close,busy,error}:Pr
   return <Sheet title="Réglages de paie" open onOpenChange={v=>{if (!v) close()}} dismissible={!busy} cancelLabel="Fermer">
     <form className={s.form} autoComplete="off" onSubmit={submit} onChange={()=>setMessage('')}>
       <h3 className={b.step}>{company}</h3>
-      <p>{!current && previous ? `Réglages de ${previous.month} à vérifier. Le taux AT/MP reste à renseigner.` : 'Ces valeurs préremplissent les nouveaux bulletins du mois. Tu peux les adapter à chaque contrat.'}</p>
+      <p>{!current && previous ? `Réglages repris du mois précédent (${monthLabel(previous.month)}). Renseigne le taux AT/MP en vigueur.` : 'Ces valeurs préremplissent les nouveaux bulletins du mois. Tu peux les adapter à chaque contrat.'}</p>
       <label>Convention ou référence légale<input name="agreement" required maxLength={120} defaultValue={seed?.agreement}/></label>
       <div className={b.pair}>
         <label>Code APE<input name="ape" required maxLength={6} defaultValue={seed?.ape}/></label>

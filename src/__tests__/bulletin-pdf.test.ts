@@ -39,6 +39,21 @@ async function laidOut(input: Bulletin, version: number) {
 }
 
 describe('PDF : bulletin de paie', () => {
+  it('imprime une seule fois les indemnités et une absence neutre sans motif médical', async () => {
+    const output = await laidOut({...bulletin,pay:{...bulletin.pay,absence:700,deduction:12300},details:{
+      ...bulletin.details, profile:{...bulletin.details.profile,ordinaryMonth:false,contract:'CDD'},
+      events:{
+        interruption:{start:'2028-02-01',end:'2028-02-02',payment:'subrogation',benefits:3512,supplement:8000,checked:true},
+        ending:{premium:{mode:'standard',base:500000},notice:0,unusedLeave:35000,severance:0,outsideGross:0,checked:true},
+      },
+    }},2)
+    const values = output.map(entry=>entry.text)
+    expect(values).toContain('Absence du 01/02/2028 au 02/02/2028')
+    expect(values.filter(text=>text==='Indemnité de fin de CDD')).toHaveLength(1)
+    expect(values[values.indexOf('Indemnité de fin de CDD')+1]).toBe('500,00')
+    expect(values[values.indexOf('IJSS subrogées nettes avant impôt')+1]).toBe('+35,12')
+    expect(values.join(' ')).not.toMatch(/arrêt maladie|diagnostic/i)
+  })
   it('imprime les primes avant le brut et les régularisations signées avant le net archivé', async () => {
     const output = await laidOut({
       ...bulletin,
@@ -85,6 +100,11 @@ describe('PDF : bulletin de paie', () => {
       totals: { ...bulletin.totals, gross, net: gross - 17469 },
     }, 2)
     expect(new Set(output.map(entry => entry.page)).size).toBeGreaterThan(1)
+    const net = output.find(entry=>entry.text==='Montant net à payer au salarié')
+    expect(net).toBeDefined()
+    for (const label of ['Net à payer avant impôt sur le revenu','Montant net imposable','Impôt sur le revenu prélevé à la source','Total versé par l’employeur']) {
+      expect(output.find(entry=>entry.text===label)?.page).toBe(net?.page)
+    }
     expect(output.some(entry => entry.text === 'Rectificatif · Version 2')).toBe(true)
     for (let i = 0; i < earnings.length; i++) {
       const start = output.findIndex(entry => entry.text === `Prime ${i + 1}`)

@@ -11,11 +11,12 @@ import type { PaySettings } from '@/lib/gestion/dossier'
 import { activeBulletins } from '@/lib/gestion/preparation'
 import s from './Gestion.module.css'
 
-type Props = { month:string; organisationId:string; pay:Pay[]; revision:number; company:string; address:string; siret:string; settings?:PaySettings }
+type Props = { month:string; organisationId:string; pay:Pay[]; revision:number; company:string; address:string; siret:string; settings?:PaySettings
+  resume?:{person:Pay;source?:Issued}; clearResume:()=>void }
 type Selection = { person:Pay; previous?:Issued } | { issued:Issued }
 const offline = 'Lecture des bulletins impossible. Vérifie ta connexion.'
 
-export function Bulletins({ pay, ...context }: Props) {
+export function Bulletins({ pay, resume, clearResume, ...context }: Props) {
   const { month, organisationId } = context
   const [items, setItems] = useState<Issued[]>()
   const [failure, setFailure] = useState('')
@@ -65,7 +66,7 @@ export function Bulletins({ pay, ...context }: Props) {
     ? pending.filter(p => !p.person && p.name === issued.bulletin.pay.name) : []
   function showIssued(item:Issued) { fail(''); choose({issued:item}) }
   return <>
-    {!!pending.length && <ListGroup title="Établir le bulletin" description="Paie horaire · propriétaire uniquement. Prévois les taux de l’entreprise et un calcul de paie vérifié.">
+    {!!pending.length && <ListGroup title="Établir le bulletin" description="Choisis un salarié. Garde ton calcul de paie vérifié à portée de main.">
       {pending.map(p => <ListRow key={p.id} title={p.name} leading={<FileText size={19}/>} trailing="Établir" onClick={() => choose({person:p})} />)}
     </ListGroup>}
     {!!active.length && <details className={s.detail}>
@@ -76,6 +77,8 @@ export function Bulletins({ pay, ...context }: Props) {
     {!!active.length && <ListGroup title="Bulletins émis">
       {active.map(i => <ListRow key={i.id} title={i.bulletin.pay.name} description={`${i.bulletin.details.employeeCode} · Version ${i.version}`} trailing={money(i.bulletin.totals.net)} onClick={() => showIssued(i)} />)}
     </ListGroup>}
+    {resume && <BulletinForm {...context} person={resume.person} copied={resume.source} close={clearResume}
+      onIssued={i=>{clearResume();setItems([i,...items]);showIssued(i)}}/>}
     {selection && 'person' in selection && <BulletinForm {...context} {...selection} close={() => choose(undefined)}
       onIssued={i => { setItems([i,...items]); showIssued(i) }} />}
     {issued && <Sheet open cancelLabel="Fermer" title="Bulletin émis" dismissible={!downloading} onOpenChange={v => { if (!v) choose(undefined) }}>
@@ -84,6 +87,13 @@ export function Bulletins({ pay, ...context }: Props) {
         <div className={s.total}><span>Net à payer</span><strong>{money(issued.bulletin.totals.net)}</strong></div>
         <Button onClick={() => download(issued)} disabled={!!downloading} loading={downloading===issued.id}><ArrowDownToLine size={17}/>Télécharger le PDF</Button>
         <p>Conserve un double pendant au moins 5 ans. Remets le bulletin au salarié et traite la DSN séparément.</p>
+        {issued.bulletin.details.events?.interruption && <p className={s.note}>Vérifie le signalement de l’arrêt, l’attestation de salaire et les indemnités reçues. Aucun envoi à la caisse depuis Atelier.</p>}
+        {issued.bulletin.details.events?.ending && <div className={s.note}>
+          <b>À remettre au départ</b>
+          <p>Certificat de travail, reçu pour solde de tout compte et document d’assurance chômage. Vérifie le signalement de fin de contrat et la transmission à France Travail.</p>
+          {issued.bulletin.details.profile.fund==='cibtp' && <p>Ajoute le certificat de congés CIBTP.</p>}
+          <a target="_blank" rel="noreferrer" href="https://www.service-public.gouv.fr/particuliers/vosdroits/F21789">Vérifier les documents</a>
+        </div>}
         {correction ? <Button variant="secondary" disabled={!!downloading} onClick={() => choose({person:correction,previous:issued})}>Établir un rectificatif</Button>
           : manual.length === 1 ? <Button variant="secondary" disabled={!!downloading} onClick={() => choose({person:manual[0],previous:issued})}>Corriger avec les heures de {manual[0].name}</Button>
           : <p>Pour corriger ce bulletin, rétablis d’abord les heures du salarié.</p>}

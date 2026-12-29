@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { gross, paySchema, period, type Pay } from './dossier'
 import { lignesDuProfil, profilSchema, tauxPatronal, verifierSituation } from './profil-paie'
+import { eventsSchema, payrollItems, verifyEvents } from './evenements-paie'
 
 export const rubriques = {
   maladie: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
@@ -39,6 +40,7 @@ const isoDate = z.iso.date()
 const lineSchema = z.strictObject({ code: z.enum(codes), base: cents, rate, employee: cents, employer: cents })
 const item = z.strictObject({ label: requiredLabel, cents: cents.positive().max(100_000_000) })
 const detailsSchema = z.strictObject({
+  events: eventsSchema.optional(),
   profile: profilSchema,
   employer: requiredLabel, address: longLabel.min(1),
   siret: z.string().trim().regex(/^\d{14}$/), ape: z.string().trim().toUpperCase().regex(/^\d{4}[A-Z]$/),
@@ -72,6 +74,7 @@ export type Bulletin = { pay: Pay; month: string; details: Details; totals: Tota
 
 const fieldLabels = {
   profile: 'le contrat, le régime et le minimum horaire applicable',
+  events: 'les dates, montants et confirmations de l’arrêt ou de la fin de contrat',
   employer: 'le nom de l’employeur', address: 'l’adresse de l’employeur', siret: 'le SIRET (14 chiffres)',
   ape: 'le code APE (4 chiffres et 1 lettre)', agreement: 'la convention collective ou la référence au Code du travail',
   job: 'l’emploi', classification: 'la classification', employeeCode: 'le matricule',
@@ -105,9 +108,10 @@ export function calculBulletin(pay: Pay, d: Details): Totals {
     }
   }
   let brut = gross(pay)
-  for (const earning of d.earnings ?? []) brut += earning.cents
+  const items = payrollItems(d)
+  for (const earning of items.earnings) brut += earning.cents
   let beforeTax = brut - (employee + optionalEmployee - d.reliefEmployee) + pay.expenses - pay.advance
-  for (const line of d.adjustments ?? []) beforeTax += line.kind === 'plus' ? line.cents : -line.cents
+  for (const line of items.adjustments) beforeTax += line.kind === 'plus' ? line.cents : -line.cents
   const withheld = cotisation(d.pasBase, d.pasRate)
   return {
     gross: brut, employee, employer, optionalEmployee, optionalEmployer, beforeTax, withheld,
@@ -131,6 +135,8 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
       ? `Vérifie ${fieldLabels[field as keyof Details]}.` : 'Vérifie les champs du bulletin.')
   }
   const d = parsed.data
+  const eventIssue = verifyEvents(d.events,d.profile,pay,d.start,d.end)
+  if (eventIssue) return invalid(eventIssue)
 
   if (d.start.slice(0, 7) !== month || d.end.slice(0, 7) !== month || d.end < d.start) {
     return invalid('La période de paie doit être dans le mois choisi, du début à la fin.')
@@ -150,8 +156,9 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
   }
   const grossLabels = new Set([d.bonusLabel, d.deductionLabel].filter(Boolean).map(s=>s.toLowerCase()))
   const netLabels = new Set([d.expenseLabel, ...(pay.advance ? ['acompte','acompte versé'] : [])].filter(Boolean).map(s=>s.toLowerCase()))
-  for (const [items, labels] of [[d.earnings,grossLabels],[d.adjustments,netLabels]] as const) {
-    for (const row of items ?? []) {
+  const items = payrollItems(d)
+  for (const [entries, labels] of [[items.earnings,grossLabels],[items.adjustments,netLabels]] as const) {
+    for (const row of entries) {
       const key = row.label.toLowerCase()
       if (labels.has(key)) return invalid('Ce libellé est déjà utilisé. Regroupe les montants pour éviter un doublon.')
       labels.add(key)

@@ -1,20 +1,124 @@
 .step { font: 600 21px/1.2 var(--font-geist); letter-spacing: -.025em; }
-.panel, .charge { border: 0; min-width: 0; padding: 0; margin: 0; }
-.panel:not([hidden]), .charge, .totals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.panel, .charge, .event { min-width: 0; margin: 0; }
+.panel { border: 0; padding: 0; }
+.panel:not([hidden]), .charge, .event, .totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
 .panel[hidden] { display: none; }
-.panel h4, .charge legend { font-weight: 600; }
-.charge { gap: 4px; padding: 12px 0; border-top: 1px solid var(--at-remplissage); }
-.charge legend { max-width: 100%; padding-right: 10px; }
-.pair, .values { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 12px; }
-.values { grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); }
+.panel > h4 {
+  border-block-start: 1px solid var(--at-trait);
+  padding-block-start: 14px;
+  font: 600 17px/1.3 var(--font-geist);
+}
+.panel > p, .event > p { max-width: 64ch; }
+.event > a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--at-accent-texte-fort);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.charge, .event {
+  gap: 12px;
+  border: 1px solid var(--at-trait);
+  border-radius: 16px;
+  padding: 10px clamp(12px, 2vw, 16px) 14px;
+  background: var(--at-carte-2);
+}
+.charge > legend, .event > legend {
+  float: inline-start;
+  width: 100%;
+  font: 600 16px/1.35 var(--font-inter);
+}
+.charge > legend + *, .event > legend + * { clear: both; }
+.pair, .values {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+}
+.pair:has(> label > input[type=date]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+}
+/* Même grille d’une cotisation à l’autre, y compris si une colonne reste vide. */
+.values {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, calc((100% - 24px) / 3))), 1fr));
+}
 .panel input[type=date] { appearance: none; }
-.tools, .totals > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tools { font-size: 15px; }
-.tools button { min-height: 44px; max-width: 100%; white-space: normal; }
-.tools output { font-weight: 550; }
-.totals { gap: 10px; }
-.totals dd { font-weight: 600; margin-left: auto; }
-@media (max-width: 385px) {
-  .tools button[type=submit] { flex: 1 1 155px; }
-  .values { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 15px;
+}
+.tools:empty { display: none; }
+.charge .tools > button {
+  border: 1px solid var(--at-trait);
+  padding-inline: 10px;
+  background: transparent;
+  font-size: inherit;
+}
+.tools output {
+  margin-inline-start: auto;
+  color: var(--at-encre-aide);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.tools output + output { margin-inline-start: 0; }
+.totals { gap: 0; border-block: 1px solid var(--at-trait); }
+.totals > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 7px;
+}
+.totals > div + div { border-block-start: 1px solid var(--at-trait); }
+.totals dd { margin: 0; font-weight: 600; text-align: end; white-space: nowrap; }
+.progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.progress > span {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--at-trait);
+}
+.progress > span[data-active='true'] { background: var(--at-accent-texte); }
+
+/* La feuille défile ; le footer reste dans le flux et se dégage au clavier. */
+:global([data-sheet-scrollable]):has(> form > .footer) {
+  --paie-footer-safe-area: env(safe-area-inset-bottom, 0px);
+  padding-block-end: 0;
+  scroll-padding-block: 8px calc(104px + var(--paie-footer-safe-area));
+}
+:global([data-sheet-scrollable]) > form:has(> .footer) { padding-block-end: 0; }
+.footer {
+  /* Étendre seulement le fond dans les marges de la feuille, pas sa zone de défilement. */
+  box-shadow: 0 0 0 16px var(--at-fond);
+  clip-path: inset(0 -16px);
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: calc(-1 * var(--gestion-form-gutter));
+  border-block-start: 1px solid var(--at-trait);
+  padding: 10px var(--gestion-form-gutter) calc(10px + var(--paie-footer-safe-area));
+  background: var(--at-fond);
+}
+.footer > button[type] { min-height: 48px; }
+.footer > button[type=submit] { margin-inline-start: auto; }
+@media (max-width: 360px) {
+  .footer { gap: 8px; }
+  .footer > button[type] { padding-inline: 12px; }
+}
+@media (max-height: 480px) {
+  :global([data-sheet-scrollable]):has(> form > .footer) { scroll-padding-block-end: 8px; }
+  .footer { position: static; }
 }
