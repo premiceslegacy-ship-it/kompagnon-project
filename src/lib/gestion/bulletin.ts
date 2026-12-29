@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { gross, paySchema, period, type Pay } from './dossier'
-import { lignesDuProfil, profilSchema, verifierSituation } from './profil-paie'
+import { lignesDuProfil, profilSchema, tauxPatronal, verifierSituation } from './profil-paie'
 
 export const rubriques = {
   maladie: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
@@ -37,6 +37,7 @@ const requiredLabel = label.min(1)
 const longLabel = z.string().trim().max(350)
 const isoDate = z.iso.date()
 const lineSchema = z.strictObject({ code: z.enum(codes), base: cents, rate, employee: cents, employer: cents })
+const item = z.strictObject({ label: requiredLabel, cents: cents.positive().max(100_000_000) })
 const detailsSchema = z.strictObject({
   profile: profilSchema,
   employer: requiredLabel, address: longLabel.min(1),
@@ -44,6 +45,8 @@ const detailsSchema = z.strictObject({
   agreement: requiredLabel, job: requiredLabel, classification: requiredLabel, employeeCode: requiredLabel,
   start: isoDate, end: isoDate, paymentDate: isoDate,
   bonusLabel: label, deductionLabel: label, leaveDates: longLabel, leaveIncluded: cents, expenseLabel: label,
+  earnings: z.array(item).max(12).optional(),
+  adjustments: z.array(item.extend({ kind:z.enum(['plus','minus']) })).max(12).optional(),
   lines: z.array(lineSchema).max(codes.length), reliefEmployee: cents, reliefEmployer: cents,
   netSocial: cents, taxable: cents, exempt: cents, pasBase: cents, pasRate: rate,
   priorTaxable: cents, priorExempt: cents, priorPas: cents, gain: z.int(),
@@ -74,6 +77,7 @@ const fieldLabels = {
   job: 'l’emploi', classification: 'la classification', employeeCode: 'le matricule',
   start: 'la date de début', end: 'la date de fin', paymentDate: 'la date de paiement',
   bonusLabel: 'le libellé de la prime', deductionLabel: 'le libellé de la retenue brute',
+  earnings: 'les primes complémentaires et leurs montants bruts', adjustments: 'les versements et retenues hors brut',
   leaveDates: 'les dates de congés', leaveIncluded: 'l’indemnité de congés comprise dans le brut',
   expenseLabel: 'le libellé du remboursement', lines: 'les bases, taux et montants des cotisations',
   reliefEmployee: 'les allègements salariaux', reliefEmployer: 'les allègements patronaux',
@@ -100,8 +104,10 @@ export function calculBulletin(pay: Pay, d: Details): Totals {
       employer += line.employer
     }
   }
-  const brut = gross(pay)
-  const beforeTax = brut - (employee + optionalEmployee - d.reliefEmployee) + pay.expenses - pay.advance
+  let brut = gross(pay)
+  for (const earning of d.earnings ?? []) brut += earning.cents
+  let beforeTax = brut - (employee + optionalEmployee - d.reliefEmployee) + pay.expenses - pay.advance
+  for (const line of d.adjustments ?? []) beforeTax += line.kind === 'plus' ? line.cents : -line.cents
   const withheld = cotisation(d.pasBase, d.pasRate)
   return {
     gross: brut, employee, employer, optionalEmployee, optionalEmployer, beforeTax, withheld,
@@ -142,6 +148,15 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
   if ((pay.bonus && !d.bonusLabel) || (pay.deduction && !d.deductionLabel) || (pay.expenses && !d.expenseLabel)) {
     return invalid('Précise le motif de chaque prime, retenue brute ou remboursement renseigné.')
   }
+  const grossLabels = new Set([d.bonusLabel, d.deductionLabel].filter(Boolean).map(s=>s.toLowerCase()))
+  const netLabels = new Set([d.expenseLabel, ...(pay.advance ? ['acompte','acompte versé'] : [])].filter(Boolean).map(s=>s.toLowerCase()))
+  for (const [items, labels] of [[d.earnings,grossLabels],[d.adjustments,netLabels]] as const) {
+    for (const row of items ?? []) {
+      const key = row.label.toLowerCase()
+      if (labels.has(key)) return invalid('Ce libellé est déjà utilisé. Regroupe les montants pour éviter un doublon.')
+      labels.add(key)
+    }
+  }
   if (pay.leave ? !d.leaveDates : d.leaveDates || d.leaveIncluded) {
     return invalid('Fais correspondre les dates et l’indemnité de congés aux jours de la préparation.')
   }
@@ -177,13 +192,15 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
   if (totals.employee + totals.optionalEmployee - d.reliefEmployee > totals.gross) {
     return invalid('Les cotisations salariales après allègements dépassent le brut.')
   }
-  if (totals.beforeTax < 0) return invalid('L’acompte dépasse le net disponible avant impôt.')
+  if (totals.beforeTax < 0) return invalid('L’acompte et les retenues dépassent le net disponible avant impôt.')
   if (totals.net < 0) return invalid('Le prélèvement à la source dépasse le net à payer avant impôt.')
   const issue = verifierSituation(month, pay, d, byCode)
   if (issue) return invalid(issue)
-  const apec = byCode.get('apec')
-  if (apec && /^(2026|2027)-/.test(month) && apec.employer !== cotisation(apec.base, 36)) {
-    return invalid('Vérifie la part patronale Apec : 0,036 % de l’assiette plafonnée.')
+  for (const {code,base,employer} of d.lines) {
+    const expected = tauxPatronal(month,code)
+    if (expected !== undefined && employer !== cotisation(base,expected)) {
+      return invalid(`Vérifie la part patronale de « ${rubriques[code]} » : ${String(expected/1000).replace('.',',')} % de l’assiette. En cas de taux dérogatoire, traite la paie à part.`)
+    }
   }
 
   // Le schéma a créé un nouveau tableau ; ordonner les lignes sans modifier la saisie.

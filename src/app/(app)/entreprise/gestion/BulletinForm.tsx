@@ -2,9 +2,11 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
 import { cotisation, obligatoires, rubriques, validerBulletin, type Bulletin, type Details, type Line } from '@/lib/gestion/bulletin'
-import { decimal, gross, hundredths, money, type Pay } from '@/lib/gestion/dossier'
+import { decimal, gross, hundredths, money, type Pay, type PaySettings } from '@/lib/gestion/dossier'
+import { activeBulletins, paymentDay } from '@/lib/gestion/preparation'
+import { Complements, initialRows, toDetails } from './Complements'
 import { shiftMonth } from '@/lib/gestion/periode'
-import { lignesDuProfil, profilSchema, smicHoraire, tauxSalarial, verifierContrat, type ProfilPaie } from '@/lib/gestion/profil-paie'
+import { lignesDuProfil, profilSchema, smicHoraire, tauxPatronal, tauxSalarial, verifierContrat, type ProfilPaie } from '@/lib/gestion/profil-paie'
 import { issueBulletin, listBulletins, type Issued } from './bulletins'
 import s from './Gestion.module.css'
 import b from './Bulletin.module.css'
@@ -27,7 +29,7 @@ function Amount({ name, label, initial, percent, signed }: { name: string; label
   </label>
 }
 
-function Situation({month, person, seed, correction}:{month:string;person:Pay;seed?:ProfilPaie;correction:boolean}) {
+function Situation({month, person, seed, correction}:{month:string;person:Pay;seed?:Partial<ProfilPaie>;correction:boolean}) {
   const [scope,setScope] = useState('')
   const minimum = smicHoraire(month)
   function choice(key:Exclude<keyof ProfilPaie,'minimum'|'ordinaryMonth'>, label:string, options:Record<string,string>) {
@@ -63,20 +65,25 @@ function Situation({month, person, seed, correction}:{month:string;person:Pay;se
   </>
 }
 
-function Charge({ code, initial, grossPay, remove, fixedRate }: { code: Code; initial?: Partial<Line>; grossPay: number; remove?: () => void; fixedRate?:number }) {
+function Charge({ code, initial, grossPay, remove, fixedRate, employerRate }: { code: Code; initial?: Partial<Line>; grossPay: number; remove?: () => void; fixedRate?:number; employerRate?:number }) {
+  const [employer,setEmployer] = useState(initial?.employer === undefined ? '' : decimal(initial.employer))
   const [base, setBase] = useState(initial?.base === undefined ? '' : decimal(initial.base))
   const [percent, setPercent] = useState(initial?.rate === undefined ? '' : pct(initial.rate))
   const salaried = !['autres','atmp','famille','maladie','chomage'].includes(code)
   const amount = cotisation(hundredths(base), rate(percent))
+  const automatic = employerRate !== undefined && code !== 'atmp'
+  const computed = employerRate !== undefined && hundredths(base)>0 ? decimal(cotisation(hundredths(base),employerRate)) : ''
   return <fieldset className={b.charge}>
     <legend>{rubriques[code]}</legend>
     <div className={b.values}>
       {code !== 'autres' && <label>Base (€)<input name={code + '.base'} required inputMode="decimal" pattern="[0-9]{1,7}([.,][0-9]{1,2})?" value={base} onChange={e => setBase(e.target.value)} /></label>}
       {salaried && <label>Taux salarié (%)<input name={code + '.rate'} required inputMode="decimal" pattern="[0-9]{1,3}([.,][0-9]{1,3})?" readOnly={fixedRate !== undefined} value={percent} onChange={e => setPercent(e.target.value)} /></label>}
-      {!code.startsWith('csg') && code !== 'alsaceMoselle' && <Amount label="Employeur" name={code + '.employer'} initial={initial?.employer} />}
+      {!code.startsWith('csg') && code !== 'alsaceMoselle' && <label>Employeur (€)<input name={code+'.employer'} required inputMode="decimal" pattern="[0-9]{1,7}([.,][0-9]{1,2})?" readOnly={automatic} value={automatic ? computed : employer} onChange={e=>setEmployer(e.target.value)}/></label>}
     </div>
     <div className={b.tools}>
       {code !== 'autres' && <Button variant="text" type="button" onClick={() => setBase(decimal(grossPay))}>Reprendre le brut</Button>}
+      {automatic ? <output>Employeur : {pct(employerRate)} %</output>
+        : employerRate && <Button variant="text" type="button" disabled={!computed} onClick={()=>setEmployer(computed)}>Employeur à {pct(employerRate)} %</Button>}
       {salaried && <output>Salarié : {base && percent && Number.isFinite(amount) ? money(amount) : '–'}</output>}
       {remove && <Button variant="text" type="button" onClick={remove}>Retirer</Button>}
     </div>
@@ -108,20 +115,22 @@ function Review({ bulletin }: { bulletin: Bulletin }) {
   const { pay:p, details:d, totals:t } = bulletin
   const figures: [string,number][] = [
     ['Salaire brut',t.gross],['Cotisations salariales',-t.employee-t.optionalEmployee+d.reliefEmployee],
+    ...(d.adjustments ?? []).map(({label,cents,kind}):[string,number]=>[label,kind==='plus'?cents:-cents]),
     ['Frais remboursés',p.expenses],['Acompte',-p.advance],['Net avant impôt',t.beforeTax],
     ['Impôt à la source · ' + pct(d.pasRate) + ' %',-t.withheld],['Net social',d.netSocial],['Net imposable',d.taxable],['Coût employeur',t.cost],
   ]
   return <>
     <div className={s.total}><span>Net à payer le {toDate(d.paymentDate)}</span><strong>{money(t.net)}</strong></div>
     <p>{d.employer} · SIRET {d.siret}<br/>{p.name} · {d.employeeCode} · {d.job}<br/>{d.profile.contract} à temps {d.profile.time} · du {toDate(d.start)} au {toDate(d.end)}</p>
+    {d.earnings?.map(row=><p key={row.label}>{row.label} · {money(row.cents)} inclus dans le brut</p>)}
     <dl className={b.totals}>{figures.map(([label,amount]) => <div key={label}><dt>{label}</dt><dd>{money(amount)}</dd></div>)}</dl>
     <details className={s.more}><summary>Vérifier les cotisations</summary>{d.lines.map(l => <p key={l.code}><b>{rubriques[l.code]}</b><br/>{money(l.base)} × {pct(l.rate)} % · Salarié {money(l.employee)} · Employeur {money(l.employer)}</p>)}</details>
   </>
 }
 
-type Props = { month:string; organisationId:string; revision:number; person:Pay; company:string; address:string; siret:string;
+type Props = { month:string; organisationId:string; revision:number; person:Pay; company:string; address:string; siret:string; settings?:PaySettings;
   previous?:Issued; onIssued:(item:Issued) => void; close:() => void }
-export function BulletinForm({ month, organisationId, revision, person:p, company, address, siret, previous, onIssued, close }: Props) {
+export function BulletinForm({ month, organisationId, revision, person:p, company, address, siret, settings, previous, onIssued, close }: Props) {
   const old = previous?.bulletin.details
   const [prior, setPrior] = useState<Issued>()
   const [profile, setProfile] = useState<ProfilPaie>()
@@ -133,12 +142,14 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
   const [preview, setPreview] = useState<Bulletin>()
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
-  const [payment, setPayment] = useState(old?.paymentDate ?? '')
+  const [rows,setRows] = useState(()=>initialRows(old))
+  const [payment, setPayment] = useState(()=>old?.paymentDate ?? paymentDay(month,settings))
   const [confirmed, setConfirmed] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const dirty = useRef(false)
   const seed = old ?? prior?.bulletin.details
-  const grossPay = gross(p)
+  const supplements = toDetails(rows)
+  const grossPay = gross(p) + supplements.earnings.reduce((sum,row)=>sum+(Number.isFinite(row.cents)?row.cents:0),0)
   const sameYear = payment.slice(0,4) === prior?.bulletin.details.paymentDate.slice(0,4)
   const priorFigures = old?.paymentDate.slice(0,4) === payment.slice(0,4) ? old : undefined
   const cumulative = sameYear ? prior?.bulletin.totals : undefined
@@ -153,10 +164,10 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
     try {
       const answer = await listBulletins({ organisationId, month:previousMonth })
       if (!answer.ok) return fail(answer.error)
-      const candidates = answer.items.filter(i => p.person ? i.bulletin.pay.person === p.person : !i.bulletin.pay.person && i.bulletin.pay.name === p.name)
-      if (!candidates.length || new Set(candidates.map(i => i.chainId)).size !== 1) return fail('Aucun bulletin identifié avec certitude le mois précédent. Saisis les informations du contrat.')
-      const last = candidates.reduce((a,i) => i.version > a.version ? i : a)
-      setPrior(last); setActive([]); setPayment(''); dirty.current = true
+      const candidates = activeBulletins(answer.items).filter(i => p.person && i.bulletin.pay.person === p.person)
+      if (candidates.length !== 1) return fail('Aucun bulletin identifié avec certitude le mois précédent. Saisis les informations du contrat.')
+      const last = candidates[0]
+      setPrior(last); setActive([]); setRows([]); setPayment(paymentDay(month,settings)); dirty.current = true
     } catch { fail('Impossible de lire le mois précédent. Tu peux continuer à la main.') }
     finally { setBusy(false) }
   }
@@ -186,7 +197,7 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
     if (step < 3) return go(step+1)
     if (!profile) return
     if (step === 3) {
-      const result = validerBulletin(month,p,fromForm(node,active,profile))
+      const result = validerBulletin(month,p,{...fromForm(node,active,profile),...supplements})
       if (!result.ok) return fail(result.error)
       const values = new FormData(node)
       const check = { net:hundredths(String(values.get('checkNet'))), cost:hundredths(String(values.get('checkCost'))) }
@@ -212,16 +223,16 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
     <form className={s.form} autoComplete="off" ref={form} onSubmit={submit} noValidate onChange={() => { dirty.current = true; fail('') }}>
       <h3 tabIndex={-1} className={b.step}>{step+1} sur {steps.length} · {steps[step]}</h3>
       <p><b>{p.name}</b> · {money(grossPay)} brut · {decimal(p.base+p.overtime+p.extra)} h</p>
-      {step === 0 && !previous && !prior && month !== '2000-01' && <Button type="button" variant="secondary" loading={busy} onClick={reuse}>Reprendre le mois passé</Button>}
+      {step === 0 && p.person && !previous && !prior && month !== '2000-01' && <Button type="button" variant="secondary" loading={busy} onClick={reuse}>Reprendre le contrat du mois précédent</Button>}
       {step === 0 && prior && <p className={s.note}>Contrat repris pour {prior.bulletin.pay.name} · {seed?.employeeCode}. Vérifie le matricule. Les bases et les montants restent à saisir.</p>}
       <fieldset key={'profile'+prior?.id} className={b.panel} hidden={step!==0} disabled={step!==0}>
-        <Situation month={month} person={p} seed={seed?.profile} correction={!!previous}/>
+        <Situation month={month} person={p} seed={seed?.profile ?? settings} correction={!!previous}/>
       </fieldset>
       <fieldset key={'identity'+prior?.id} className={b.panel} hidden={step!==1} disabled={step!==1 && step!==3}>
         {text('employer','Employeur',old?.employer ?? (company || seed?.employer))}
         {text('address','Adresse de l’employeur et établissement concerné',old?.address ?? (address || seed?.address),350)}
-        <div className={b.pair}>{text('siret','SIRET',old?.siret ?? (siret || seed?.siret),20)}{text('ape','Code APE',seed?.ape,6)}</div>
-        {text('agreement','Convention collective ou référence légale',seed?.agreement)}
+        <div className={b.pair}>{text('siret','SIRET',old?.siret ?? (siret || seed?.siret),20)}{text('ape','Code APE',old?.ape ?? settings?.ape ?? seed?.ape,6)}</div>
+        {text('agreement','Convention collective ou référence légale',old?.agreement ?? settings?.agreement ?? seed?.agreement)}
         {text('job','Emploi',seed?.job)}
         <div className={b.pair}>{text('classification','Niveau, coefficient',seed?.classification)}{text('employeeCode','Matricule interne',seed?.employeeCode)}</div>
         <div className={b.pair}>{(['start','end'] as const).map(k => <label key={k}>{k==='start'?'Du':'Au'}<input type="date" name={k} required min={month+'-01'} max={endOf(month)} defaultValue={old?.[k] ?? (k==='start'?month+'-01':endOf(month))} /></label>)}</div>
@@ -231,6 +242,7 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
         {!!p.expenses && text('expenseLabel','Remboursement · ' + money(p.expenses),old?.expenseLabel)}
         {!!p.leave && <>{text('leaveDates','Dates des congés · '+decimal(p.leave*50)+' j',old?.leaveDates,350)}
           {profile?.fund === 'cibtp' ? <p>La caisse verse l’indemnité. Vérifie qu’elle n’est pas incluse dans le brut.</p> : <Amount name="leaveIncluded" label="Indemnité déjà incluse dans le brut" initial={old?.leaveIncluded} />}</>}
+        <Complements rows={rows} change={v=>{dirty.current=true;fail('');setRows(v)}}/>
         <p>Pas de numéro de Sécurité sociale, motif médical, mention de grève ou de mandat représentatif.</p>
       </fieldset>
       <fieldset key={'lines'+prior?.id} className={b.panel} hidden={step!==2} disabled={step!==2 && step!==3}>
@@ -238,7 +250,8 @@ export function BulletinForm({ month, organisationId, revision, person:p, compan
         {codes.filter(c=>active.includes(c)).map(c => {
           const l = seed?.lines.find(l => l.code===c)
           const fixedRate = tauxSalarial(month,c)
-          return <Charge key={c} code={c} fixedRate={fixedRate} initial={{...(old ? l : undefined),rate:fixedRate ?? (old ? l?.rate : undefined)}} grossPay={grossPay} remove={required.includes(c) ? undefined : () => setActive(active.filter(a=>a!==c))} />
+          const employerRate = c==='atmp' ? settings?.accidentRate ?? undefined : tauxPatronal(month,c)
+          return <Charge key={c} code={c} fixedRate={fixedRate} employerRate={employerRate} initial={{...(old ? l : undefined),rate:fixedRate ?? (old ? l?.rate : undefined)}} grossPay={grossPay} remove={required.includes(c) ? undefined : () => setActive(active.filter(a=>a!==c))} />
         })}
         {!!optional.length && <label>Autres cotisations<select value="" onChange={e=>setActive([...active,e.target.value as Code])}><option value="" disabled>Ajouter une cotisation</option>{optional.map(c=><option key={c} value={c}>{rubriques[c]}</option>)}</select></label>}
         <div className={b.pair}><Amount name="reliefEmployee" label="Allègement salarié" initial={old?.reliefEmployee ?? 0}/><Amount name="reliefEmployer" label="Allègement employeur" initial={old?.reliefEmployer ?? 0}/></div>

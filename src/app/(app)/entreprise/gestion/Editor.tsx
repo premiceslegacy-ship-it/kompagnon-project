@@ -4,10 +4,11 @@ import { Sheet } from '@/components/ui/Sheet'
 import { decimal, money, hundredths, paySchema, taskSchema, expenseSchema, gross,
   type Draft, type Expense, type Pay, type Task, type PayrollInputs } from '@/lib/gestion/dossier'
 import type { Livre } from '@/lib/gestion/livre-model'
+import { weeklyOvertime, type prepareHours } from '@/lib/gestion/preparation'
 import s from './Gestion.module.css'
 
-export type Edit = {type:'pay'; row?:Pay; person?:string} | {type:'expense'; row?:Expense} | {type:'task'; row?:Task; label?:string}
-type Props = { edit: Edit; draft: Draft; payroll: PayrollInputs | null; ledger: Livre; title: string; company: string;
+export type Edit = {type:'pay'; row?:Pay; person?:string; proposal?:ReturnType<typeof prepareHours>} | {type:'expense'; row?:Expense} | {type:'task'; row?:Task; label?:string}
+type Props = { edit: Edit; draft: Draft; payroll: PayrollInputs | null; ledger: Livre; title: string; company: string; month:string;
   save: (doc: Draft) => Promise<void>; close: () => void; busy: boolean; error: string }
 const fields = { base:'Heures de base', rate:'Taux brut (€ / h)', overtime:'Heures majorées 1', premium:'Majoration 1 (%)',
   extra:'Heures majorées 2', extraPremium:'Majoration 2 (%)', bonus:'Primes brutes (€)', deduction:'Retenue brute (€)',
@@ -41,7 +42,7 @@ function printPay(company:string,title:string,p:Pay) {
   setTimeout(() => frame.remove(),60000)
 }
 
-export function Editor({ edit, draft, payroll, ledger, title, company, save, close, busy, error }: Props) {
+export function Editor({ edit, draft, payroll, ledger, month, title, company, save, close, busy, error }: Props) {
   const [id] = useState(() => edit.row?.id ?? crypto.randomUUID())
   const [remove, confirm] = useState(false)
   const [problem, alert] = useState('')
@@ -50,7 +51,16 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
   const selected = payroll?.people.find(item => item.id === person)
   const [name, rename] = useState(p?.name ?? selected?.name ?? '')
   const [notes, annotate] = useState(p?.notes ?? '')
-  const [values, change] = useState<Record<string,string>>(() => Object.fromEntries(keys.map(k => [k, p ? decimal(p[k]*units(k)) : ''])))
+  const proposal = edit.type==='pay' ? edit.proposal : undefined
+  const split = proposal && selected ? weeklyOvertime(selected,month) : null
+  const [values, change] = useState<Record<string,string>>(() => {
+    const raw = Object.fromEntries(keys.map(k => [k, p ? decimal(p[k]*units(k)) : '']))
+    if (proposal && !proposal.ambiguous) {
+      if (proposal.base !== undefined) raw.base = decimal(proposal.base)
+      if (proposal.rate !== undefined) raw.rate = decimal(proposal.rate)
+    }
+    return raw
+  })
   const numbers = Object.fromEntries(keys.map(k => [k,hundredths(values[k]) / units(k)])) as Record<Numeric,number>
   const prepared = paySchema.safeParse({ id, name, notes, person:person || null, ...numbers })
   const completeRates = (!numbers.overtime || !!values.premium) && (!numbers.extra || !!values.extraPremium)
@@ -91,7 +101,7 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
         {!!payroll?.people.length && <label>Pointages<select value={person} onChange={e => {
           const ref = e.target.value
           setPerson(ref); rename(payroll.people.find(item => item.id === ref)?.name ?? '')
-        }} disabled={Boolean(p?.person)}>
+        }} disabled={Boolean(p?.person || proposal)}>
           <option value="">Saisie manuelle</option>
           {person && !selected && <option value={person}>Ancien intervenant</option>}
           {payroll.people.map(item => <option key={item.id} value={item.id}>{item.name} · {decimal(item.hours)} h</option>)}
@@ -101,11 +111,19 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
           <details><summary>{decimal(selected.hours)} h pointées · {selected.days} j</summary>
             {selected.weeks.map(w => <p key={w.monday}>Semaine du {w.monday.split('-').reverse().join('/')} · {decimal(w.hours)} h</p>)}
             <p>Seulement les jours du mois. Vérifie les semaines à cheval.</p></details>
-          <Button type="button" variant="text" onClick={() => change({...values,base:decimal(selected.hours)})}>Reprendre en heures de base</Button>
+          {proposal ? <>
+            <p><b>Sarah</b> · {proposal.ambiguous || !proposal.rate ? 'Aucun contrat identifié avec certitude. Vérifie la base et saisis le taux.' : 'J’ai repris la base et le taux du dernier bulletin. Vérifie-les sur le contrat de ce mois.'}</p>
+            {split?.boundary && <p>Les semaines à cheval ne sont pas incluses dans les majorations proposées. Complète-les à la main.</p>}
+            {split && split.first>0 && <details><summary>Contrat 35 h · semaine du lundi au dimanche</summary>
+              <p>{decimal(split.first)} h à +25 % et {decimal(split.second)} h à +50 %. Uniquement si la règle légale s’applique, hors annualisation et accord particulier.</p>
+              <Button type="button" variant="text" disabled={!!(values.overtime || values.extra || values.premium || values.extraPremium)}
+                onClick={()=>change({...values,overtime:decimal(split.first),premium:'25',extra:decimal(split.second),extraPremium:'50'})}>Appliquer aux semaines entières</Button>
+            </details>}
+          </> : <Button type="button" variant="text" onClick={() => change({...values,base:decimal(selected.hours)})}>Reprendre en heures de base</Button>}
         </div>}
         <div className={s.pair}>{numeric('base')}{numeric('rate')}</div>
         <p>Utilise les heures du contrat et le taux de salaire, pas le prix facturé au client.</p>
-        <details className={s.more} open={!!(p?.overtime || p?.extra)}><summary>Heures majorées</summary><div className={s.pair}>{keys.slice(2,6).map(numeric)}</div><p>Saisis uniquement les heures hors base et la majoration convenue.</p></details>
+        <details className={s.more} open={!!(proposal || p?.overtime || p?.extra)}><summary>Heures majorées</summary><div className={s.pair}>{keys.slice(2,6).map(numeric)}</div><p>Saisis uniquement les heures hors base et la majoration convenue.</p></details>
         <details className={s.more} open={!!(p?.bonus || p?.absence || p?.leave || p?.deduction)}><summary>Primes, absences et congés</summary><div className={s.pair}>{keys.slice(6,10).map(numeric)}</div><p>Les absences ne diminuent pas automatiquement le brut. Indique la retenue calculée selon le contrat.</p></details>
         <details className={s.more} open={!!(p?.expenses || p?.advance || p?.notes)}><summary>Paniers, frais et acomptes</summary><div className={s.pair}>{keys.slice(10).map(numeric)}</div>
           <label>Trajets, repas, précisions<textarea maxLength={350} value={notes} onChange={e => annotate(e.target.value)} /></label><p>Hors calcul du brut. Vérifie la part soumise à cotisations. N’indique ni données médicales, ni numéro de Sécurité sociale.</p>

@@ -29,6 +29,14 @@ export function tauxSalarial(month:string, code:Line['code']) {
   return month.startsWith('2026-') ? salarie2026[code] : undefined
 }
 
+// Urssaf, secteur privé hors dérogations ; Apec, part patronale Agirc-Arrco.
+export function tauxPatronal(month:string, code:Line['code']) {
+  if (code === 'apec' && /^(2026|2027)-/.test(month)) return 36
+  if (!month.startsWith('2026-')) return undefined
+  if (code === 'vieillessePlaf') return 8550
+  if (code === 'vieillesse') return 2110
+}
+
 function siretValide(siret:string) {
   if (/^0+$/.test(siret)) return false
   let sum = 0
@@ -86,7 +94,8 @@ export function verifierSituation(month: string, pay: Pay, d: Details, byCode: M
     if (expected !== undefined && line.rate !== expected) return `Le taux salarial de ${String(expected/1000).replace('.',',')} % est requis pour ${line.code}. Si un autre barème s’applique, fais traiter cette paie à part.`
     if (['vieillessePlaf','vieillesse','retraiteT1','retraiteT2'].includes(line.code) && (!line.employee || !line.employer)) return 'Renseigne les deux parts des cotisations de retraite et de vieillesse.'
   }
-  const text = [pay.name,d.employer,d.address,d.agreement,d.job,d.classification,d.employeeCode,d.bonusLabel,d.expenseLabel,d.deductionLabel,d.leaveDates].join(' ')
+  const text = [pay.name,d.employer,d.address,d.agreement,d.job,d.classification,d.employeeCode,d.bonusLabel,d.expenseLabel,d.deductionLabel,d.leaveDates,
+    ...(d.earnings?.map(item=>item.label) ?? []), ...(d.adjustments?.map(item=>item.label) ?? [])].join(' ')
     .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   if (/\b(greve\w*|greviste\w*|mandat (syndical|representatif)|delegue\w* (syndic\w*|du personnel)|representant\w* du personnel|heures? de delegation|elu\w* (du )?cse)\b/.test(text)) return 'Utilise un libellé neutre, sans mention d’une grève ni d’un mandat de représentation.'
   if (p.fund === 'cibtp' && d.leaveIncluded !== 0) return 'Ne compte pas dans le brut une indemnité payée directement par la caisse de congés.'

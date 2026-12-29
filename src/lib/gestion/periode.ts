@@ -11,10 +11,10 @@ export function shiftMonth(month: string, delta: number) {
 }
 export function gestionRequest(text: string, current = parisMonth()) {
   const s = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  const tab = /\b((?:la |ma |de |une |les |des |mes )pa(?:ie|ye)s?|bulletins? de salaire|fiches? de salaire|tese)\b/.test(s) || /^(?:paie|paye)$/.test(s) ? 'paie'
+  const tab = /\b((?:la |ma |de |une |les |des |mes )pa(?:ie|ye)s?|(?:bulletins?|fiches?) (?:de |de la )?(?:salaire|paie|paye)|(?:prepare|preparer|etablis|fais) (?:les |des |mes )?bulletins?|bulletins? salar(?:iaux|ial)|variables? de salaires?|tese)\b/.test(s) || /^(?:paie|paye)$/.test(s) ? 'paie'
     : /\bnotes? de frais\b/.test(s) ? 'frais'
     : /\b(echeances? fiscales?|echeances? sociales?|calendrier fiscal)\b/.test(s) ? 'echeances'
-    : /\b(tva collectee|dossier comptable|bilan du mois|registre des achats|livre des recettes|justificatifs? manquants?|prepar[er]+ (?:la |ma )?tva)\b/.test(s) ? 'bilan' : null
+    : /\b(tva collectee|dossier comptable|cloture (?:du mois|mensuelle)|bilan du mois|registre des achats|livre des recettes|justificatifs? manquants?|prepar[er]+ (?:la |ma )?tva)\b/.test(s) ? 'bilan' : null
   if (!tab) return null
   const idx = months.findIndex(name => s.split(/[^a-z]+/).includes(name))
   const exact = s.match(/\b20\d{2}-(?:0[1-9]|1[0-2])\b/)

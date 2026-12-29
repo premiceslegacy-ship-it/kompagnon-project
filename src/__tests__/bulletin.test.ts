@@ -42,6 +42,16 @@ function expectRejected(input: unknown, error: RegExp, row = pay, key = month) {
 }
 
 describe('Bulletin horaire', () => {
+  it('distingue les accessoires bruts des remboursements et retenues nets', () => {
+    const extras = {...d,earnings:[{label:'Prime de rendement',cents:10000}],adjustments:[
+      {kind:'plus',label:'Transport',cents:3000},{kind:'minus',label:'Titres-restaurant',cents:2200},
+    ]}
+    expect(validerBulletin(month,pay,extras)).toMatchObject({ok:true,bulletin:{totals:{gross:221110,beforeTax:178769,net:171978,cost:276510}}})
+    expectRejected({...extras,earnings:[{label:'PRIME DE CHANTIER',cents:100}]},/doublon/)
+    expectRejected({...extras,adjustments:[{kind:'minus',label:'Grève',cents:500}]},/libellé neutre/)
+    expectRejected({...extras,adjustments:[{kind:'plus',label:'Trajet',cents:-10}]},/hors brut/)
+    expectRejected({...extras,adjustments:[{kind:'minus',label:'Retenue',cents:180000}]},/retenues/)
+  })
   it('arrondit par ligne, sépare les charges, et ne retranche pas deux fois les absences et congés', () => {
     const result = validerBulletin(month, pay, d)
     expect(result).toMatchObject({

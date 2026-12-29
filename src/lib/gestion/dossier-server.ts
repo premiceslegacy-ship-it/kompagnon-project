@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { groupHours, emptyDraft, saveSchema } from './dossier'
+import { groupHours, emptyDraft, paySettingsSchema, saveSchema } from './dossier'
 import { periodeLivre } from './livre-model'
 
 export async function workingMonth(organisationId: string, month: string) {
@@ -11,6 +11,17 @@ export async function workingMonth(organisationId: string, month: string) {
   if (!data) return { draft: emptyDraft(), revision: 0 }
   const parsed = saveSchema.safeParse({ organisationId, month, revision: data.revision, draft: data.draft })
   return parsed.success ? parsed.data : null
+}
+
+// Only non-personal defaults, never another month's pay, notes or banking details.
+export async function previousSettings(organisationId:string, month:string) {
+  const db = await createClient()
+  const { data, error } = await db.from('management_months').select('period,settings:draft->paySettings')
+    .eq('organization_id',organisationId).lt('period',month+'-01').not('draft->paySettings','is',null)
+    .order('period',{ascending:false}).limit(1).maybeSingle()
+  if (error || !data) return null
+  const checked = paySettingsSchema.safeParse(data.settings)
+  return checked.success ? { month:data.period.slice(0,7), settings:checked.data } : null
 }
 
 export async function payrollInputs(org: string, month: string) {

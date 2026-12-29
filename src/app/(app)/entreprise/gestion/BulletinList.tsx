@@ -7,9 +7,11 @@ import { money, type Pay } from '@/lib/gestion/dossier'
 import { listBulletins, type Issued } from './bulletins'
 import { downloadBulletin } from './bulletin-pdf'
 import { BulletinForm } from './BulletinForm'
+import type { PaySettings } from '@/lib/gestion/dossier'
+import { activeBulletins } from '@/lib/gestion/preparation'
 import s from './Gestion.module.css'
 
-type Props = { month:string; organisationId:string; pay:Pay[]; revision:number; company:string; address:string; siret:string }
+type Props = { month:string; organisationId:string; pay:Pay[]; revision:number; company:string; address:string; siret:string; settings?:PaySettings }
 type Selection = { person:Pay; previous?:Issued } | { issued:Issued }
 const offline = 'Lecture des bulletins impossible. Vérifie ta connexion.'
 
@@ -47,11 +49,15 @@ export function Bulletins({ pay, ...context }: Props) {
   }
   if (failure) return <div className={s.note} role="alert">{failure} <Button variant="text" onClick={() => { setFailure(''); retry(attempt+1) }}>Réessayer</Button></div>
   if (!items) return <p className={s.status} role="status">Lecture des bulletins…</p>
-  const current = new Map<string,Issued>()
-  for (const i of items) if ((current.get(i.chainId)?.version ?? 0)<i.version) current.set(i.chainId,i)
-  const active = [...current.values()]
+  const active = activeBulletins(items)
   const match = (person:Pay, i:Issued) => i.bulletin.pay.id === person.id || Boolean(person.person && i.bulletin.pay.person === person.person)
   const pending = pay.filter(p => !active.some(i => match(p,i)))
+  const sums = active.reduce((t,i)=>{
+    t.net += i.bulletin.totals.net
+    t.tax += i.bulletin.totals.withheld
+    t.cost += i.bulletin.totals.cost
+    return t
+  },{net:0,tax:0,cost:0})
   const issued = selection && 'issued' in selection ? selection.issued : undefined
   const correction = issued && pay.find(p => match(p,issued))
   const history = issued ? items.filter(i => i.chainId===issued.chainId && i.version < issued.version) : []
@@ -62,6 +68,11 @@ export function Bulletins({ pay, ...context }: Props) {
     {!!pending.length && <ListGroup title="Établir le bulletin" description="Paie horaire · propriétaire uniquement. Prévois les taux de l’entreprise et un calcul de paie vérifié.">
       {pending.map(p => <ListRow key={p.id} title={p.name} leading={<FileText size={19}/>} trailing="Établir" onClick={() => choose({person:p})} />)}
     </ListGroup>}
+    {!!active.length && <details className={s.detail}>
+      <summary>Net à verser · {money(sums.net)}</summary>
+      <p>Impôt retenu : {money(sums.tax)}. Total employeur : {money(sums.cost)}.</p>
+      <p>Dernière version de chaque bulletin émis. Ces sommes ne prouvent pas le paiement.</p>
+    </details>}
     {!!active.length && <ListGroup title="Bulletins émis">
       {active.map(i => <ListRow key={i.id} title={i.bulletin.pay.name} description={`${i.bulletin.details.employeeCode} · Version ${i.version}`} trailing={money(i.bulletin.totals.net)} onClick={() => showIssued(i)} />)}
     </ListGroup>}

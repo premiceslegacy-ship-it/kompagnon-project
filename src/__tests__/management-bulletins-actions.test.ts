@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { issueBulletin, listBulletins, readBulletin } from '@/app/(app)/entreprise/gestion/bulletins'
+import { issueBulletin, listBulletins, listPayBases, readBulletin } from '@/app/(app)/entreprise/gestion/bulletins'
 import { calculBulletin, obligatoires, type Bulletin, type Details } from '@/lib/gestion/bulletin'
 import type { Pay } from '@/lib/gestion/dossier'
 
@@ -50,12 +50,13 @@ const details: Details = {
   bonusLabel: '', deductionLabel: '', leaveDates: '', leaveIncluded: 0, expenseLabel: '',
   lines: obligatoires.map(code => {
     const rate = ({ vieillessePlaf:6900, vieillesse:400, retraiteT1:4010, csgDed:6800, csgNon:2900 } as Record<string,number>)[code] ?? 0
-    return { code, base:200000, rate, employee:rate * 2, employer:code.startsWith('csg') ? 0 : 1000 }
+    const employer = code === 'vieillessePlaf' ? 17100 : code === 'vieillesse' ? 4220 : code.startsWith('csg') ? 0 : 1000
+    return { code, base:200000, rate, employee:rate * 2, employer }
   }),
   reliefEmployee: 0, reliefEmployer: 0, netSocial: 180000, taxable: 190000, exempt: 0, pasBase: 190000, pasRate: 0,
   priorTaxable: 0, priorExempt: 0, priorPas: 0, gain: 0,
 }
-const request = { ...scope, revision: 3, payId: pay.id, confirmed: true, control:{ net:157980, cost:207000 }, details, previousId: null }
+const request = { ...scope, revision: 3, payId: pay.id, confirmed: true, control:{ net:157980, cost:226320 }, details, previousId: null }
 const bulletin = { month, pay: { ...pay, notes: '' }, details, totals: calculBulletin(pay, details) }
 const newest = { id, chain_id: previous, version: 2, issued_at: '2026-03-08T10:00:00Z', bulletin }
 const older = { id: previous, chain_id: previous, version: 1, issued_at: '2026-03-07T10:00:00Z', bulletin }
@@ -75,6 +76,16 @@ beforeEach(() => {
 })
 
 describe('Archives de bulletins', () => {
+  it('ne transmet à la préparation que les bases rattachées de la dernière version, sans données fiscales', async () => {
+    const person = 'member:'+id
+    const changed = {...newest,ordinal:'12',bulletin:{...bulletin,pay:{...pay,person,rate:1560}}}
+    mocks.sessionRpc.mockResolvedValueOnce({data:[changed,{...older,ordinal:'11',bulletin:{...bulletin,pay:{...pay,person}}},{...older,chain_id:id,ordinal:'10'}]})
+      .mockResolvedValueOnce({data:[]})
+    expect(await listPayBases(scope)).toEqual({ok:true,items:[{person,base:16000,rate:1560}]})
+    expect(await listPayBases({...scope,organisationId:previous})).toMatchObject({ok:false})
+    mocks.membership.mockResolvedValueOnce({roleSlug:'admin',organizationId:organisationId})
+    expect(await listPayBases(scope)).toMatchObject({ok:false})
+  })
   it('archive le brut préparé à la bonne révision, sans recopier la note du salarié', async () => {
     const result = await issueBulletin({ ...request, previousId: previous })
     expect(result).toMatchObject({
@@ -85,12 +96,20 @@ describe('Archives de bulletins', () => {
     expect(await issueBulletin({ ...request, revision: 2 })).toMatchObject({ ok: false, error: expect.stringMatching(/a changé/) })
   })
 
+  it('refuse une part patronale vieillesse erronée même si le total fourni a aussi été modifié', async () => {
+    for (const code of ['vieillesse','vieillessePlaf']) {
+      const lines = details.lines.map(l=>l.code===code ? {...l,employer:l.employer-1} : l)
+      const result = await issueBulletin({...request,details:{...details,lines},control:{...request.control,cost:226319}})
+      expect(result).toMatchObject({ok:false,error:expect.stringMatching(/part patronale.*Vieillesse/)})
+    }
+  })
+
   it('refuse la paie non confirmée, les champs client substitués et les cotisations incohérentes', async () => {
     for (const input of [
       { ...request, confirmed: false },
       { ...request, control:undefined },
       { ...request, control:{...request.control, net:157979} },
-      { ...request, control:{...request.control, cost:206999} },
+      { ...request, control:{...request.control, cost:226319} },
       { ...request, details:{...details,profile:{...details.profile,ordinaryMonth:false}} },
       { ...request, pay: { ...pay, rate: 1 } },
       { ...request, details: { ...details, lines: [] } },
