@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getCurrentOrganizationId } from '@/lib/data/queries/clients'
-import { hasPermission } from '@/lib/data/queries/membership'
+import { getUserPermissions } from '@/lib/data/queries/membership'
 import { dateParis, todayParis } from '@/lib/utils'
 import { clientNameFromJoin } from '@/lib/client'
 import { getChantierCostSummaries } from './chantier-cost-summary'
@@ -104,9 +104,19 @@ function personName(row: { prenom?: string | null; name?: string | null } | null
 }
 
 export async function getNotificationsSummary(): Promise<NotificationsSummary> {
-  const supabase = await createClient()
   const orgId = await getCurrentOrganizationId()
   if (!orgId) return EMPTY_NOTIFICATIONS
+  // Hors rendu React, cache() ne déduplique pas les sept vérifications de droits.
+  const permissions = await getUserPermissions()
+  const can = (key: string) => permissions.has('*') || permissions.has(key)
+  const canSeeInvoices = can('invoices.view')
+  const canSeeQuotes = can('quotes.view')
+  const canSeeReminders = can('reminders.view')
+  const canSeeChantiers = can('chantiers.view')
+  const canSeeLeads = can('leads.view')
+  const canUseAI = can('ai.sarah')
+  const canSeeExpenses = can('chantiers.expenses.view')
+  const supabase = await createClient()
 
   const now = Date.now()
   const today = todayParis()
@@ -115,15 +125,6 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
   const in3days = dateParis(now + 3 * 24 * 60 * 60 * 1000)
   const followUpCutoff = new Date(now - FOLLOW_UP_DELAY_DAYS * 24 * 60 * 60 * 1000).toISOString()
   const recentActivityCutoff = new Date(now - RECENT_ACTIVITY_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const [canSeeInvoices, canSeeQuotes, canSeeReminders, canSeeChantiers, canSeeLeads, canUseAI, canSeeExpenses] = await Promise.all([
-    hasPermission('invoices.view'),
-    hasPermission('quotes.view'),
-    hasPermission('reminders.view'),
-    hasPermission('chantiers.view'),
-    hasPermission('leads.view'),
-    hasPermission('ai.sarah'),
-    hasPermission('chantiers.expenses.view'),
-  ])
 
   const [
     { count: overdueInvoices },
@@ -134,7 +135,6 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
     { count: chantierPeriodDrafts },
     { count: recentAutoReminders },
     { count: dueTasks },
-    { count: planningToday },
     { count: completedTasks },
     { count: newRequests },
     { count: signatureLinkRequests },
@@ -149,14 +149,14 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
     { data: maintenanceDueDetails },
     { data: dailyBriefRow },
   ] = await Promise.all([
-    supabase
+    !canSeeInvoices ? { count: 0 } : supabase
       .from('invoices')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .in('status', ['sent', 'partial'])
       .lt('due_date', today),
-    supabase
+    !canSeeInvoices || !canSeeReminders ? { count: 0 } : supabase
       .from('invoices')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
@@ -164,39 +164,39 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .in('status', ['sent', 'partial'])
       .is('due_date', null)
       .lt('sent_at', followUpCutoff),
-    supabase
+    !canSeeQuotes ? { count: 0 } : supabase
       .from('quotes')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .in('status', ['sent', 'viewed'])
       .gte('valid_until', today)
       .lte('valid_until', in3days),
-    supabase
+    !canSeeQuotes || !canSeeReminders ? { count: 0 } : supabase
       .from('quotes')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .in('status', ['sent', 'viewed'])
       .lt('sent_at', followUpCutoff),
-    supabase
+    !canSeeInvoices ? { count: 0 } : supabase
       .from('invoice_schedules')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('status', 'pending_confirmation'),
-    supabase
+    !canSeeInvoices ? { count: 0 } : supabase
       .from('invoices')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .eq('status', 'draft')
       .eq('generation_source', 'chantier_period'),
-    supabase
+    !canSeeReminders ? { count: 0 } : supabase
       .from('reminders')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('is_auto', true)
       .gte('sent_at', recentActivityCutoff),
-    supabase
+    !canSeeChantiers ? { count: 0 } : supabase
       .from('chantier_taches')
       .select('id, chantier:chantiers!inner(organization_id, is_archived, status)', { count: 'exact', head: true })
       .eq('chantier.organization_id', orgId)
@@ -205,14 +205,7 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .not('status', 'eq', 'termine')
       .not('due_date', 'is', null)
       .lte('due_date', today),
-    supabase
-      .from('chantier_plannings')
-      .select('id, chantier:chantiers!inner(organization_id, is_archived, status)', { count: 'exact', head: true })
-      .eq('chantier.organization_id', orgId)
-      .eq('chantier.is_archived', false)
-      .not('chantier.status', 'in', '("termine","annule")')
-      .eq('planned_date', today),
-    supabase
+    !canSeeChantiers ? { count: 0 } : supabase
       .from('activity_log')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
@@ -220,13 +213,13 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .gte('created_at', recentActivityCutoff),
     // Demandes de devis à traiter : une demande simplement lue n'est pas
     // traitée, elle reste comptée tant qu'elle n'est ni convertie ni archivée.
-    supabase
+    !canSeeLeads ? { count: 0 } : supabase
       .from('quote_requests')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .in('status', ['new', 'read']),
     // Un client a demandé un nouveau lien de signature : l'artisan renvoie le devis s'il est d'accord.
-    supabase
+    !canSeeQuotes ? { count: 0 } : supabase
       .from('signature_link_requests')
       .select('id, quote:quotes!inner(status, is_archived)', { count: 'exact', head: true })
       .eq('organization_id', orgId)
@@ -238,7 +231,7 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .select('decennale_enabled, decennale_date_fin, default_labor_cost_per_hour, default_hourly_rate')
       .eq('id', orgId)
       .single(),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_plannings')
       .select('id, planned_date, start_time, end_time, duration_min, label, team_size, member_id, equipe_id, chantier:chantiers!inner(title, organization_id, is_archived, status, client:clients(company_name, first_name, last_name, contact_name))')
       .eq('chantier.organization_id', orgId)
@@ -247,21 +240,21 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .eq('planned_date', today)
       .order('start_time', { ascending: true, nullsFirst: false })
       .limit(5),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_pointages')
       .select('id, chantier_planning_id, chantier_id, date, member_id, user_id')
       .eq('date', today),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_equipes')
       .select('id, name, membres:chantier_equipe_membres(prenom, name)')
       .eq('organization_id', orgId)
       .limit(50),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_equipe_membres')
       .select('id, prenom, name')
       .eq('organization_id', orgId)
       .limit(200),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_plannings')
       .select('id, chantier_id, planned_date, start_time, end_time, label, team_size, member_id, equipe_id, chantier:chantiers!inner(title, organization_id, is_archived, status, client:clients(company_name, first_name, last_name, contact_name))')
       .eq('chantier.organization_id', orgId)
@@ -269,19 +262,19 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
       .not('chantier.status', 'in', '("termine","annule")')
       .gte('planned_date', missingPointageWindowStart)
       .lt('planned_date', today),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('chantier_pointages')
       .select('id, chantier_id, date, member_id')
       .gte('date', missingPointageWindowStart)
       .lt('date', today),
-    supabase
+    !canSeeChantiers || !canSeeExpenses ? { data: [] } : supabase
       .from('chantiers')
       .select('id, title, budget_ht, quote_id, target_margin_pct')
       .eq('organization_id', orgId)
       .eq('is_archived', false)
       .in('status', ['planifie', 'en_cours'])
       .or('budget_ht.gt.0,quote_id.not.is.null'),
-    supabase
+    !canSeeChantiers ? { data: [] } : supabase
       .from('maintenance_interventions')
       .select(`
         id, date_intervention, start_time, end_time, duration_hours,
@@ -311,7 +304,7 @@ export async function getNotificationsSummary(): Promise<NotificationsSummary> {
   ])
 
   // Une absence déclarée couvre le créneau : plus rien à vérifier pour ce membre.
-  const { data: absenceRows } = await supabase
+  const { data: absenceRows } = !canSeeChantiers ? { data: [] } : await supabase
     .from('member_absences')
     .select('member_id, start_date, end_date')
     .eq('organization_id', orgId)
