@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { Topbar } from '@/components/layout/Topbar'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { SarahWidget } from '@/components/sarah/SarahWidget'
@@ -81,16 +81,7 @@ export function AppShell({
 }) {
   const [notifications, setNotifications] = useState<NotificationsSummary>(EMPTY)
 
-  const refreshNotifications = useCallback(() => {
-    fetch('/api/notifications')
-      .then(r => r.json())
-      .then(setNotifications)
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => { refreshNotifications() }, [refreshNotifications])
-
-  usePushNotifications(() => refreshNotifications())
+  usePushNotifications(setNotifications)
   const pathname = usePathname() || '/dashboard'
 
   const { decennaleExpiringDays } = notifications

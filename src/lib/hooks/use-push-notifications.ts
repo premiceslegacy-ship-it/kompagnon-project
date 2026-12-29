@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
+import type { NotificationsSummary } from '@/lib/data/queries/notifications'
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!
-const POLL_INTERVAL_MS = 60_000
+const FRESH_FOR_MS = 60_000
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -51,51 +52,67 @@ async function saveSub(sub: PushSubscription) {
   })
 }
 
-export function usePushNotifications(onPoll?: () => void) {
-  const onPollRef = useRef(onPoll)
-
-  useEffect(() => {
-    onPollRef.current = onPoll
-  }, [onPoll])
-
+export function usePushNotifications(onSummary: (summary: NotificationsSummary) => void) {
   // Enregistre le SW et sauvegarde l'abonnement existant si déjà accordé,
   // sans jamais déclencher le prompt (le clic utilisateur s'en charge)
   useEffect(() => {
-    if (typeof window !== 'undefined' && Notification.permission === 'granted') {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       subscribeToPush().catch((err) => console.error('[push] erreur:', err))
     }
   }, [])
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    const handleSwMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'refresh-notifications') {
-        onPollRef.current?.()
+    const lifetime = new AbortController()
+    let nextRefresh = 0
+    let loading = false
+    let pendingPush = false
+
+    // Une page laissée ouverte ne doit pas recalculer tous les compteurs en boucle.
+    function refresh() {
+      if (loading || document.visibilityState !== 'visible' || !navigator.onLine) return
+      if (!pendingPush && Date.now() < nextRefresh) return
+      pendingPush = false
+      loading = true
+      nextRefresh = Date.now() + FRESH_FOR_MS
+      void load()
+    }
+
+    async function load() {
+      const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(20_000)])
+      try {
+        const response = await fetch('/api/notifications', { signal, cache: 'no-store' })
+        if (!response.ok) return
+        const summary = await response.json()
+        if (!signal.aborted) onSummary(summary)
+      } catch (error) {
+        if (!signal.aborted) console.warn('[notifications] Actualisation impossible', error)
+      } finally {
+        loading = false
+        if (pendingPush && !lifetime.signal.aborted) refresh()
       }
     }
 
-    function schedule() {
-      timer = setTimeout(() => {
-        if (document.visibilityState === 'visible') {
-          onPollRef.current?.()
-        }
-        schedule()
-      }, POLL_INTERVAL_MS)
+    function handleSwMessage(event: MessageEvent) {
+      if (event.data?.type !== 'refresh-notifications') return
+      pendingPush = true
+      refresh()
     }
 
-    function onVisibilityChange() {
-      if (document.visibilityState === 'visible') {
-        onPollRef.current?.()
-      }
-    }
-
-    schedule()
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    window.addEventListener('pointerdown', refresh)
+    window.addEventListener('keydown', refresh)
+    window.addEventListener('scroll', refresh, { passive: true })
     navigator.serviceWorker?.addEventListener('message', handleSwMessage)
     return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
+      lifetime.abort()
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('pointerdown', refresh)
+      window.removeEventListener('keydown', refresh)
+      window.removeEventListener('scroll', refresh)
       navigator.serviceWorker?.removeEventListener('message', handleSwMessage)
     }
-  }, [])
+  }, [onSummary])
 }
