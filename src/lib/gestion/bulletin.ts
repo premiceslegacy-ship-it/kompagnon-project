@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { gross, paySchema, period, type Pay } from './dossier'
+import { lignesDuProfil, profilSchema, verifierSituation } from './profil-paie'
 
 export const rubriques = {
   maladie: 'Sécurité Sociale Maladie Maternité Invalidité Décès',
+  alsaceMoselle: 'Complémentaire maladie Alsace-Moselle',
   mutuelle: 'Complémentaire garanties frais de santé obligatoire',
   atmp: 'Accidents du travail & maladies professionnelles',
   vieillessePlaf: 'Sécurité Sociale Vieillesse plafonnée',
@@ -36,6 +38,7 @@ const longLabel = z.string().trim().max(350)
 const isoDate = z.iso.date()
 const lineSchema = z.strictObject({ code: z.enum(codes), base: cents, rate, employee: cents, employer: cents })
 const detailsSchema = z.strictObject({
+  profile: profilSchema,
   employer: requiredLabel, address: longLabel.min(1),
   siret: z.string().trim().regex(/^\d{14}$/), ape: z.string().trim().toUpperCase().regex(/^\d{4}[A-Z]$/),
   agreement: requiredLabel, job: requiredLabel, classification: requiredLabel, employeeCode: requiredLabel,
@@ -65,6 +68,7 @@ export type Totals = {
 export type Bulletin = { pay: Pay; month: string; details: Details; totals: Totals }
 
 const fieldLabels = {
+  profile: 'le contrat, le régime et le minimum horaire applicable',
   employer: 'le nom de l’employeur', address: 'l’adresse de l’employeur', siret: 'le SIRET (14 chiffres)',
   ape: 'le code APE (4 chiffres et 1 lettre)', agreement: 'la convention collective ou la référence au Code du travail',
   job: 'l’emploi', classification: 'la classification', employeeCode: 'le matricule',
@@ -157,7 +161,7 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
     }
     byCode.set(code, line)
   }
-  for (const code of obligatoires) {
+  for (const code of [...obligatoires, ...lignesDuProfil(d.profile)]) {
     if (!byCode.has(code)) return invalid(`Renseigne la rubrique obligatoire « ${rubriques[code]} ».`)
   }
 
@@ -175,6 +179,12 @@ export function validerBulletin(month: string, pay: Pay, input: unknown): { ok: 
   }
   if (totals.beforeTax < 0) return invalid('L’acompte dépasse le net disponible avant impôt.')
   if (totals.net < 0) return invalid('Le prélèvement à la source dépasse le net à payer avant impôt.')
+  const issue = verifierSituation(month, pay, d, byCode)
+  if (issue) return invalid(issue)
+  const apec = byCode.get('apec')
+  if (apec && /^(2026|2027)-/.test(month) && apec.employer !== cotisation(apec.base, 36)) {
+    return invalid('Vérifie la part patronale Apec : 0,036 % de l’assiette plafonnée.')
+  }
 
   // Le schéma a créé un nouveau tableau ; ordonner les lignes sans modifier la saisie.
   let index = 0

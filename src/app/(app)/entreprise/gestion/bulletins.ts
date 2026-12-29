@@ -20,6 +20,7 @@ const issueInput = scope.extend({
   payId: z.uuid(),
   details: z.unknown(),
   confirmed: z.literal(true),
+  control: z.strictObject({ net: z.int().nonnegative(), cost: z.int().positive() }),
   previousId: z.uuid().nullable(),
 })
 const readInput = scope.extend({ id: z.uuid() })
@@ -58,6 +59,10 @@ export async function issueBulletin(input: unknown): Promise<IssuedResult> {
 
   const checked = validerBulletin(month, pay, details)
   if (!checked.ok) return checked
+  const { net, cost } = parsed.data.control
+  if (net !== checked.bulletin.totals.net || cost !== checked.bulletin.totals.cost) {
+    return { ok:false, error:'Le net ou le total employeur diffère de ton calcul de paie. Vérifie les montants avant émission.' }
+  }
   checked.bulletin.pay.notes = ''
   const limit = await checkRateLimit({ scope: 'auth:management_bulletin_issue', identifier: user.userId, limit: 90, windowSeconds: 60 })
   if (!limit.allowed) return { ok: false, error: 'L’émission est temporairement indisponible. Réessaie dans une minute.' }
