@@ -18,6 +18,9 @@ import { SarahSheet } from './SarahSheet'
 import styles from './SarahWidget.module.css'
 import { getSarahErrorContent, type SarahErrorCode } from './errorCopy'
 import { selectSarahRecordingMimeType } from '@/lib/ai/sarah-audio'
+import { MicrophonePicker } from '@/components/ai/MicrophonePicker'
+import { microphoneError, openMicrophone } from '@/lib/ai/microphone'
+import { gestionRequest } from '@/lib/gestion/periode'
 const UPGRADE_URL = process.env.NEXT_PUBLIC_STRIPE_UPGRADE_URL ?? 'https://orsayn.fr/tarifs'
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -775,7 +778,7 @@ function useDictation(onTranscribed: (text: string) => void) {
       const audio = typeof AudioContext === 'undefined' ? null : new AudioContext()
       const meter = { audio, frame: null as number | null }
       meterRef.current = meter
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMicrophone()
       acquiredStream = stream
       if (!mountedRef.current || meterRef.current !== meter) {
         stream.getTracks().forEach(track => track.stop())
@@ -821,6 +824,7 @@ function useDictation(onTranscribed: (text: string) => void) {
           const data = await res.json()
           if (!res.ok) setError(getSarahDictationErrorMessage(data?.code))
           else if (data.text) onTranscribed(data.text)
+          else setError('Aucune voix détectée. Vérifie le micro sélectionné.')
         } catch {
           setError('Impossible de transcrire l\'audio.')
         } finally {
@@ -831,13 +835,13 @@ function useDictation(onTranscribed: (text: string) => void) {
       recorderRef.current = recorder
       recorder.start()
       setIsRecording(true)
-    } catch {
+    } catch (error) {
       acquiredStream?.getTracks().forEach(track => track.stop())
       closeMeter()
       if (streamRef.current === acquiredStream) streamRef.current = null
       recorderRef.current = null
       chunksRef.current = []
-      if (mountedRef.current) setError('Accès micro refusé ou non disponible.')
+      if (mountedRef.current) setError(microphoneError(error))
     }
   }, [closeMeter, onTranscribed])
 
@@ -856,6 +860,7 @@ function useDictation(onTranscribed: (text: string) => void) {
 function useDrawerLogic({
   pageCtx, pathname, userName, alertCount, alerts, permissionKeys, autoBriefOnOpen, highlightedActionId,
   initialText, initialTextRequest,
+  onClose,
 }: {
   pageCtx: PageContext
   pathname: string
@@ -867,6 +872,7 @@ function useDrawerLogic({
   highlightedActionId?: string | null
   initialText?: string
   initialTextRequest: number
+  onClose: () => void
 }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState(initialText ?? '')
@@ -1001,6 +1007,14 @@ function useDrawerLogic({
     const text = (override ?? input).trim()
     const failed = failedSubmission
     if (failed?.resultUncertain && !resendAuthorizedAfterCheck) return
+    const destination = gestionRequest(text)
+    if (destination) {
+      setInput('')
+      setAttachment(null)
+      onClose()
+      router.push(destination)
+      return
+    }
     if (text) {
       const retryId = failed && failed.text === text && failed.attachment === attachment ? failed.messageId : undefined
       sendRaw(text, attachment, retryId)
@@ -1009,7 +1023,7 @@ function useDrawerLogic({
       const retryId = failed && failed.text === fallbackText && failed.attachment === attachment ? failed.messageId : undefined
       sendRaw(fallbackText, attachment, retryId)
     }
-  }, [input, attachment, failedSubmission, resendAuthorizedAfterCheck, sendRaw])
+  }, [input, attachment, failedSubmission, resendAuthorizedAfterCheck, sendRaw, onClose, router])
 
   const onKey = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
@@ -1413,6 +1427,7 @@ function PanelContent({
                           ? <Square size={18} fill="currentColor" aria-hidden="true" />
                           : <Mic size={22} aria-hidden="true" />}
                     </button>
+                    <MicrophonePicker disabled={isRecordingDictation || isTranscribingDictation || loading} />
                     <button
                       type="button"
                       className={styles.sendButton}
@@ -1551,6 +1566,7 @@ function PanelContent({
                   >
                     {isTranscribingDictation ? <Loader2 size={16} aria-hidden="true" /> : <AudioLines size={16} aria-hidden="true" />}
                   </button>
+                  <MicrophonePicker disabled={isRecordingDictation || isTranscribingDictation || loading} />
                 </div>
                 <button onClick={() => send()} disabled={(!input.trim() && !attachment) || loading || sendingBlockedForReview}
                   className="min-h-11 min-w-11 px-3 rounded-xl text-accent hover:bg-accent/10 active:scale-95 transition-transform disabled:opacity-30"
@@ -1606,6 +1622,7 @@ function SarahConversation({
     highlightedActionId,
     initialText,
     initialTextRequest,
+    onClose,
   })
 
   return (

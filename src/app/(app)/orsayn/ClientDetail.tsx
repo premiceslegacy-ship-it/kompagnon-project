@@ -210,7 +210,7 @@ function DangerZone({ row }: { row: ClientRow }) {
   )
 }
 
-export default function ClientDetail({ row, initialSetupIntake }: { row: ClientRow; initialSetupIntake: SetupIntakeLoadResult | null }) {
+export default function ClientDetail({ row, initialSetupIntake, refunds }: { row: ClientRow; initialSetupIntake: SetupIntakeLoadResult | null; refunds: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<DetailTab>('offer')
   const sync = getSyncBadge(row.lastSeenAt, row.lastStatus)
   const einvoicing = getEinvoicingBadge(row.einvoicingConfig)
@@ -250,6 +250,7 @@ export default function ClientDetail({ row, initialSetupIntake }: { row: ClientR
         ))}
       </nav>
       {activeTab === 'offer' && <OfferTab row={row} />}
+      {activeTab === 'offer' && refunds}
       {activeTab === 'setup' && row.billingModel === 'setup' && initialSetupIntake && <SetupIntakeDossier row={row} initialResult={initialSetupIntake} />}
       {activeTab === 'usage' && <UsageTab row={row} />}
       {activeTab === 'modules' && <ModulesTab row={row} />}

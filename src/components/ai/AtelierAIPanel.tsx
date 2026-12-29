@@ -2,6 +2,8 @@
 // @atelier-migrated
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { MicrophonePicker } from '@/components/ai/MicrophonePicker'
+import { useVoiceInput } from '@/components/ai/useVoiceInput'
 import type { AIQuoteResult, AIQuoteSection, AIQuoteItem } from '@/app/api/ai/analyze-quote/route'
 import { AI_NAME } from '@/lib/brand'
 import { Button } from '@/components/ui/Button'
@@ -50,61 +52,14 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [pdfDescription, setPdfDescription] = useState('')
-  const [isRecording, setIsRecording] = useState(false)
-  const [isTranscribing, setIsTranscribing] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [results, setResults] = useState<AIQuoteResult[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [importedIndexes, setImportedIndexes] = useState<Set<number>>(new Set())
   const [error, setError] = useState<string | null>(null)
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const chunksRef = useRef<Blob[]>([])
+  const { isRecording, isTranscribing, startRecording, stopRecording } = useVoiceInput(mode === 'voice', setText, setError)
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  // ─── MediaRecorder → Mistral transcription ────────────────────────────────
-
-  const startRecording = useCallback(async () => {
-    setError(null)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' })
-      chunksRef.current = []
-
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop())
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
-        setIsTranscribing(true)
-        try {
-          const fd = new FormData()
-          fd.append('audio', blob, 'recording.webm')
-          const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
-          const data = await res.json()
-          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Tu n’as pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessaie dans un instant.')
-          else setText(data.text ?? '')
-        } catch {
-          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
-        } finally {
-          setIsTranscribing(false)
-        }
-      }
-
-      mediaRecorderRef.current = recorder
-      recorder.start()
-      setIsRecording(true)
-    } catch {
-      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
-    }
-  }, [])
-
-  const stopRecording = useCallback(() => {
-    mediaRecorderRef.current?.stop()
-    setIsRecording(false)
-  }, [])
-
-  useEffect(() => () => { mediaRecorderRef.current?.stop() }, [])
 
   // ─── AI Analysis ──────────────────────────────────────────────────────────
 
@@ -262,6 +217,7 @@ export default function AtelierAIPanel({ onImport, onClose, voiceInputEnabled = 
                   <Button variant="secondary" size="lg" onClick={isRecording ? stopRecording : startRecording} disabled={isTranscribing}>
                     {isRecording ? 'Arrêter l’enregistrement' : 'Parler'}
                   </Button>
+                  <MicrophonePicker disabled={isRecording || isTranscribing} />
                 </div>
                 {isRecording && hint('Enregistrement en cours')}
                 {isTranscribing && hint('Transcription en cours')}

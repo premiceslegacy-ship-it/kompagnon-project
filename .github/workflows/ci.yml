@@ -104,6 +104,7 @@ jobs:
             tests/isolation/recurring-invoice-authority.sql \
             tests/isolation/recurring-skip-authority.sql \
             tests/isolation/received-invoice-allocations.sql \
+            tests/isolation/management-months.sql \
             tests/isolation/team-invitation-authority.sql; do
             if [[ "$smoke" == tests/isolation/quote-attachment-identity.sql ]]; then
               # Disposable legacy-restore fixture alone needs the Storage owner.
@@ -129,3 +130,4 @@ jobs:
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-023-onboarding.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-024-stripe-setup.sql
           psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-025-subscription.sql
+          psql "$operator_db_url" -v ON_ERROR_STOP=1 -f tests/isolation/operator-027-stripe-refunds.sql

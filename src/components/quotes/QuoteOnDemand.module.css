@@ -11,7 +11,9 @@
   overflow-wrap: anywhere;
 }
 
-.stage[hidden] { display: none; }
+.stage[data-sheet] .field, .stage[data-sheet] .paper { margin-top: 0; }
+.stage[data-sheet] .field { gap: 12px; padding: 14px; border-radius: 22px; }
+.stage[data-sheet] .input { padding: 6px; font-size: 17px; line-height: 1.4; resize: none; }
 
 .title {
   margin: 0;
@@ -66,11 +68,12 @@
 
 .modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  align-items: center;
   gap: 6px;
 }
 
-.modes[data-no-voice] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.modes[data-no-voice] { grid-template-columns: minmax(0, 1fr); }
 
 .mode,
 .removeFile {
@@ -290,7 +293,8 @@
 }
 
 @media (max-width: 510px) {
-  .mode { flex-direction: column; font-size: 15px; gap: 5px; }
+  .mode { font-size: 15px; gap: 5px; }
+  @media (max-width: 366px) { .mode svg { display: none; } }
   .paper { padding: 16px; }
   .line { gap: 8px; flex-wrap: wrap; }
   .line span { flex: 1 1 110px; }

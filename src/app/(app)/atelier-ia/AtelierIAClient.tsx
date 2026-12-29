@@ -3,6 +3,7 @@
 
 import { useRef } from 'react'
 import { ChevronLeft, ChevronRight, Mic, Square } from 'lucide-react'
+import { MicrophonePicker } from '@/components/ai/MicrophonePicker'
 import AICreditsErrorModal from '@/components/shared/AICreditsErrorModal'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
@@ -73,6 +74,7 @@ export default function AtelierIAClient(props: AtelierIAProps) {
                     {q.isRecording ? <Square size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
                     &nbsp;{q.isRecording ? 'Arrêter l’enregistrement' : 'Démarrer l’enregistrement'}
                   </Button>
+                  <MicrophonePicker disabled={q.isRecording || q.isTranscribing} />
                   <p className={ia.state} role="status">
                     {q.isRecording ? 'Enregistrement en cours' : q.isTranscribing ? 'Transcription en cours' : 'Touche le bouton pour parler'}
                   </p>

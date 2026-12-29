@@ -16,6 +16,7 @@ import { ATELIER_PRICING } from '@/lib/pricing'
 import { ATELIER_TERMS_VERSION } from '@/lib/stripe-elements'
 import { getSetupStripeCredentials, retrieveSetupStripeSession, sha256Hex, STRIPE_SETUP_OFFER_KEY, validateSetupStripePayment, type StripeSetupOrder } from '@/lib/stripe-setup'
 import { syncActiveStripeSetupToApp } from '@/lib/operator/setup-stripe'
+import { isStripeRefundEvent, reconcileStripeRefund } from '@/lib/operator/stripe-refunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -620,11 +621,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
-  let event: { id: string; type: string; created?: number; data: { object: StripeObject } }
+  let event: {
+    id: string; type: string; created?: number; livemode?: boolean; account?: unknown; data: { object: StripeObject }
+  }
   try { event = JSON.parse(rawBody) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
   if (!event || typeof event.id !== 'string' || !event.id || typeof event.type !== 'string' || !event.type
     || !event.data?.object || typeof event.data.object !== 'object' || Array.isArray(event.data.object)) {
     return NextResponse.json({ error: 'Invalid event' }, { status: 400 })
+  }
+  if (isStripeRefundEvent(event.type)) {
+    try {
+      const refund = await reconcileStripeRefund(event, rawBody)
+      return NextResponse.json({ received: true, refund })
+    } catch (error) {
+      console.error('[stripe/webhook]', event.type, error instanceof Error ? error.message : 'Refund reconciliation failed')
+      return NextResponse.json({ error: 'Refund reconciliation pending' }, { status: 500 })
+    }
+  }
+  // The refund lifecycle is keyed by Refund ID, not by a Charge event or deprecated update alias.
+  if (event.type === 'charge.refunded' || event.type === 'charge.refund.updated') {
+    return NextResponse.json({ received: true })
   }
   // Checkout also issues an invoice. Only the verified session grants setup access;
   // its invoice is neither a subscription renewal nor an orphan payment.

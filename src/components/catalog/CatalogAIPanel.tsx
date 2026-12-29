@@ -1,7 +1,9 @@
 'use client'
 // @atelier-migrated
 
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { MicrophonePicker } from '@/components/ai/MicrophonePicker'
+import { useVoiceInput } from '@/components/ai/useVoiceInput'
 import type {
   CatalogDraftItem,
   CatalogDraftMaterial,
@@ -95,8 +97,6 @@ export default function CatalogAIPanel({
   const [mode, setMode] = useState<Mode>('voice')
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [isRecording, setIsRecording] = useState(false)
-  const [isTranscribing, setIsTranscribing] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [isCreating, setIsCreating] = useState(false)
   const [items, setItems] = useState<CatalogDraftItem[]>([])
@@ -106,8 +106,7 @@ export default function CatalogAIPanel({
   const [presetsDescription, setPresetsDescription] = useState('')
   const [presetsCustomMode, setPresetsCustomMode] = useState(false)
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const chunksRef = useRef<Blob[]>([])
+  const { isRecording, isTranscribing, startRecording, stopRecording } = useVoiceInput(open && mode === 'voice', setText, setError)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -118,50 +117,10 @@ export default function CatalogAIPanel({
       setItems([])
       setError(null)
       setSuccessMsg(null)
-      setIsRecording(false)
       setPresetsDescription('')
       setPresetsCustomMode(false)
     }
   }, [open])
-
-  useEffect(() => () => { mediaRecorderRef.current?.stop() }, [])
-
-  const startRecording = useCallback(async () => {
-    setError(null)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' })
-      chunksRef.current = []
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
-      recorder.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop())
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
-        setIsTranscribing(true)
-        try {
-          const fd = new FormData()
-          fd.append('audio', blob, 'recording.webm')
-          const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
-          const data = await res.json()
-          if (!res.ok) setError(data?.code === 'permission_denied' ? 'Tu n’as pas accès à la transcription vocale.' : 'La transcription vocale n’a pas abouti. Réessaie dans un instant.')
-          else setText(data.text ?? '')
-        } catch {
-          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
-        } finally {
-          setIsTranscribing(false)
-        }
-      }
-      mediaRecorderRef.current = recorder
-      recorder.start()
-      setIsRecording(true)
-    } catch {
-      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
-    }
-  }, [])
-
-  const stopRecording = useCallback(() => {
-    mediaRecorderRef.current?.stop()
-    setIsRecording(false)
-  }, [])
 
   async function handleAnalyze() {
     if (isRecording) stopRecording()
@@ -307,6 +266,7 @@ export default function CatalogAIPanel({
                   <Button variant="secondary" size="lg" onClick={isRecording ? stopRecording : startRecording} loading={isTranscribing} loadingText="Transcription en cours">
                     {isRecording ? 'Arrêter l’enregistrement' : 'Parler'}
                   </Button>
+                  <MicrophonePicker disabled={isRecording || isTranscribing} />
                 </div>
                 {text && <ListGroup title="Transcription"><ListRow title={text} /></ListGroup>}
               </>
