@@ -161,7 +161,12 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   EXECUTE 'RESET ROLE';
   -- Account anonymization updates the active flag without moving the membership.
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  EXECUTE 'SET LOCAL ROLE service_role';
   UPDATE public.memberships SET is_active=false WHERE organization_id=org_b AND user_id=owner_b;
+  IF NOT FOUND THEN RAISE EXCEPTION 'owner deactivation did not run'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
   PERFORM set_config('request.jwt.claim.sub', owner_b::text, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   BEGIN
