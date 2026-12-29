@@ -59,7 +59,7 @@ export function Bulletins({ pay, ...context }: Props) {
     ? pending.filter(p => !p.person && p.name === issued.bulletin.pay.name) : []
   function showIssued(item:Issued) { fail(''); choose({issued:item}) }
   return <>
-    {!!pending.length && <ListGroup title="Établir le bulletin" description="Réservé au propriétaire. Atelier calcule le net à partir des cotisations que tu renseignes.">
+    {!!pending.length && <ListGroup title="Établir le bulletin" description="Paie horaire · propriétaire uniquement. Prévois les taux de l’entreprise et un calcul de paie vérifié.">
       {pending.map(p => <ListRow key={p.id} title={p.name} leading={<FileText size={19}/>} trailing="Établir" onClick={() => choose({person:p})} />)}
     </ListGroup>}
     {!!active.length && <ListGroup title="Bulletins émis">

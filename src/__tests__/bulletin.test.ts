@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calculBulletin, validerBulletin, type Details, type Line } from '@/lib/gestion/bulletin'
 import type { Pay } from '@/lib/gestion/dossier'
+import { smicHoraire } from '@/lib/gestion/profil-paie'
 
 const month = '2028-02'
 const pay: Pay = {
@@ -24,8 +25,9 @@ const prevoyance: Line = { code: 'prevoyance', base: 50000, rate: 1050, employee
 const supplementaire: Line = { code: 'supplementaire', base: 15000, rate: 2500, employee: 375, employer: 140 }
 const autres: Line = { code: 'autres', base: 0, rate: 0, employee: 0, employer: 600 }
 const d: Details = {
+  profile: { contract:'CDI', time:'plein', role:'ouvrier', regime:'general', fund:'entreprise', health:'mutuelle', overtimeRule:'legal', retirement:'t1', minimum:1250, ordinaryMonth:true },
   employer: 'Atelier exemple', address: '1 rue du Test, 00000 Commune exemple',
-  siret: '12345678901234', ape: '4399C', agreement: 'Convention de la fixture', job: 'Maçonne',
+  siret: '12345678901237', ape: '4399C', agreement: 'Convention de la fixture', job: 'Maçonne',
   classification: 'Niveau II', employeeCode: 'EX-001',
   start: '2028-02-01', end: '2028-02-29', paymentDate: '2028-03-05',
   bonusLabel: 'Prime de chantier', deductionLabel: 'Retenue pour absence',
@@ -62,7 +64,7 @@ describe('Bulletin horaire', () => {
   })
 
   it('accepte les rubriques obligatoires seules et un taux de prélèvement explicitement nul', () => {
-    expect(validerBulletin(month, pay, { ...d, lines, pasRate: 0 })).toMatchObject({
+    expect(validerBulletin(month, pay, { ...d, profile:{...d.profile,health:'dispense'}, lines, pasRate: 0 })).toMatchObject({
       ok: true, bulletin: { totals: { employee: 33895, employer: 54000, beforeTax: 168920, net: 168920, withheld: 0, annualPas: 13246 } },
     })
   })
@@ -77,6 +79,7 @@ describe('Bulletin horaire', () => {
     expectRejected({ ...d, pasRate: 100001 }, /taux du prélèvement/)
     expectRejected({ ...d, pasBase: Number.POSITIVE_INFINITY }, /base du prélèvement/)
     expectRejected({ ...d, siret: '1234567890123' }, /SIRET/)
+    expectRejected({ ...d, siret: '12345678901234' }, /SIRET/)
     expectRejected({ ...d, ape: 'ABCDE' }, /APE/)
     expectRejected({ ...d, classification: '  ' }, /classification/)
   })
@@ -118,7 +121,37 @@ describe('Bulletin horaire', () => {
     expectRejected(d, /congés/, { ...pay, leave: 0 })
     expectRejected({ ...d, leaveDates: '' }, /congés/, { ...pay, leave: 0 })
     expectRejected({ ...d, leaveIncluded: 211111 }, /dépasser le brut/)
-    expect(validerBulletin(month, pay, { ...d, leaveIncluded: 0 })).toMatchObject({ ok: true, bulletin: { totals: { gross: 211110 } } })
+    expectRejected({ ...d, leaveIncluded: 0 }, /indemnité de congés/)
+    const btp = { ...d, profile: { ...d.profile, fund:'cibtp' }, lines:[...d.lines,{...lines[1],code:'convention'}] }
+    expectRejected(btp, /directement par la caisse/)
+    expect(validerBulletin(month, pay, { ...btp, leaveIncluded: 0 })).toMatchObject({ ok: true, bulletin: { totals: { gross: 211110 } } })
+  })
+
+  it('adapte les rubriques au statut, à la caisse et à la couverture du salarié', () => {
+    for (const [pick, reason] of [[{role:'cadre'}, /Apec/], [{regime:'local'}, /Alsace/], [{fund:'cibtp'}, /convention/], [{health:'dispense'}, /dispense/]] as const) {
+      expectRejected({ ...d,profile:{...d.profile,...pick} }, reason)
+    }
+    expectRejected({...d,profile:{...d.profile,ordinaryMonth:false}},/contrat/)
+    expectRejected({...d,profile:{...d.profile,retirement:'t2'}}, /CET T2/)
+    expectRejected({...d,profile:{...d.profile,time:'partiel',overtimeRule:'accord'}}, /temps partiel/)
+    expectRejected({...d,profile:{...d.profile,time:'partiel',overtimeRule:'accord'}}, /tiers/,{...pay,base:9000,overtime:3001,extra:0})
+    expectRejected({...d,deductionLabel:'Absence grève'}, /libellé neutre/)
+    expectRejected({...d,bonusLabel:'Heures de délégation'}, /libellé neutre/)
+    const cadre = { ...d,profile:{...d.profile,role:'cadre',regime:'local'}, lines:[...d.lines,
+      {code:'apec',base:200000,rate:24,employee:48,employer:72},
+      {code:'alsaceMoselle',base:200000,rate:1300,employee:2600,employer:0}] }
+    expect(validerBulletin(month,pay,cadre)).toMatchObject({ok:true,bulletin:{totals:{net:158530}}})
+  })
+
+  it('ne reconduit pas les barèmes après leur période et contrôle les heures complémentaires', () => {
+    expect(['2026-01','2026-05','2026-06','2026-11','2026-12','2027-01'].map(smicHoraire)).toEqual([1202,1202,1231,1231,1251,null])
+    expectRejected({...d,start:'2026-12-01',end:'2026-12-31',paymentDate:'2027-01-03'},/taux de base/,pay,'2026-12')
+    expectRejected({...d,profile:{...d.profile,minimum:1500}},/taux de base/)
+    const partiel = {...d,profile:{...d.profile,time:'partiel'}}
+    expectRejected(partiel,/complémentaires/,{...pay,base:11000})
+    expectRejected(partiel,/dixième/,{...pay,base:11000,overtime:1101,extra:0,premium:10})
+    expect(validerBulletin(month,{...pay,base:11000,overtime:1100,extra:0,premium:10},partiel)).toMatchObject({ok:true})
+    expectRejected({...partiel,profile:{...partiel.profile,overtimeRule:'accord'}},/10 %/,{...pay,base:11000,premium:5})
   })
 
   it('refuse une rubrique manquante, dupliquée ou fictive', () => {
@@ -149,7 +182,7 @@ describe('Bulletin horaire', () => {
     expect(calculBulletin(pay, { ...d, pasBase: 150, pasRate: 1000 }).withheld).toBe(2)
     expect(calculBulletin(pay, { ...d, pasBase: 9007199254740987, pasRate: 50000 }).withheld).toBe(4503599627370494)
     expectRejected({ ...d, priorTaxable: Number.MAX_SAFE_INTEGER - d.taxable + 1 }, /précision/)
-    expectRejected({ ...d, lines: [...lines, { ...prevoyance, employer: Number.MAX_SAFE_INTEGER }] }, /précision/)
+    expectRejected({ ...d, lines: [...lines, mutuelle, { ...prevoyance, employer: Number.MAX_SAFE_INTEGER }] }, /précision/)
     expect(validerBulletin(month, pay, { ...d, priorTaxable: Number.MAX_SAFE_INTEGER - d.taxable })).toMatchObject({
       ok: true, bulletin: { totals: { annualTaxable: Number.MAX_SAFE_INTEGER } },
     })

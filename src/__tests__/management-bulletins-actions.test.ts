@@ -43,17 +43,19 @@ const pay: Pay = {
   bonus: 0, deduction: 0, absence: 0, leave: 0, expenses: 0, advance: 0, notes: 'Note privée fictive',
 }
 const details: Details = {
-  employer: 'Atelier exemple', address: 'Rue du Test', siret: '12345678901234', ape: '4399C',
+  profile: { contract:'CDI', time:'plein', role:'ouvrier', regime:'general', fund:'entreprise', health:'dispense', overtimeRule:'legal', retirement:'t1', minimum:1202, ordinaryMonth:true },
+  employer: 'Atelier exemple', address: 'Rue du Test', siret: '12345678901237', ape: '4399C',
   agreement: 'Convention de la fixture', job: 'Maçonne', classification: 'Niveau II', employeeCode: 'EX-001',
   start: '2026-02-01', end: '2026-02-28', paymentDate: '2026-03-05',
   bonusLabel: '', deductionLabel: '', leaveDates: '', leaveIncluded: 0, expenseLabel: '',
-  lines: obligatoires.map(code => code === 'csgDed' || code === 'csgNon'
-    ? { code, base: 100000, rate: 1000, employee: 1000, employer: 0 }
-    : { code, base: 100000, rate: 0, employee: 0, employer: 1000 }),
+  lines: obligatoires.map(code => {
+    const rate = ({ vieillessePlaf:6900, vieillesse:400, retraiteT1:4010, csgDed:6800, csgNon:2900 } as Record<string,number>)[code] ?? 0
+    return { code, base:200000, rate, employee:rate * 2, employer:code.startsWith('csg') ? 0 : 1000 }
+  }),
   reliefEmployee: 0, reliefEmployer: 0, netSocial: 180000, taxable: 190000, exempt: 0, pasBase: 190000, pasRate: 0,
   priorTaxable: 0, priorExempt: 0, priorPas: 0, gain: 0,
 }
-const request = { ...scope, revision: 3, payId: pay.id, confirmed: true, details, previousId: null }
+const request = { ...scope, revision: 3, payId: pay.id, confirmed: true, control:{ net:157980, cost:207000 }, details, previousId: null }
 const bulletin = { month, pay: { ...pay, notes: '' }, details, totals: calculBulletin(pay, details) }
 const newest = { id, chain_id: previous, version: 2, issued_at: '2026-03-08T10:00:00Z', bulletin }
 const older = { id: previous, chain_id: previous, version: 1, issued_at: '2026-03-07T10:00:00Z', bulletin }
@@ -86,6 +88,10 @@ describe('Archives de bulletins', () => {
   it('refuse la paie non confirmée, les champs client substitués et les cotisations incohérentes', async () => {
     for (const input of [
       { ...request, confirmed: false },
+      { ...request, control:undefined },
+      { ...request, control:{...request.control, net:157979} },
+      { ...request, control:{...request.control, cost:206999} },
+      { ...request, details:{...details,profile:{...details.profile,ordinaryMonth:false}} },
       { ...request, pay: { ...pay, rate: 1 } },
       { ...request, details: { ...details, lines: [] } },
     ]) {

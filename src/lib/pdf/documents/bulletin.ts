@@ -22,7 +22,7 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
   doc.doc.setTitle('Bulletin de paie · ' + bulletin.month + ' · V' + version)
   installFooter(doc, [
     'Conservez ce bulletin de paie sans limitation de durée.',
-    'Pour en savoir plus : www.service-public.fr, rubrique « Cotisations salariales ».',
+    'Bulletin de paie : www.service-public.fr, rubrique « Cotisations salariales ».',
   ])
   doc.onNewPage = ({ page, pageIndex }) => {
     const y = PAGE.height - PAGE.headerTop
@@ -39,7 +39,7 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
   doc.addPage()
   drawParties(doc,
     { label: 'EMPLOYEUR', name: d.employer, lines: [d.address, `SIRET ${d.siret} · APE ${d.ape}`, `Convention : ${d.agreement}`] },
-    { label: 'SALARIÉ', name: p.name, lines: [d.job, d.classification, `Matricule ${d.employeeCode}`] }, 10)
+    { label: 'SALARIÉ', name: p.name, lines: [`${d.job} · ${d.profile.contract} à temps ${d.profile.time}`, d.classification, `Matricule ${d.employeeCode}`] }, 10)
   doc.moveDown(8)
 
   // Payroll has five aligned columns. Keep numbers intact and repeat the column legend after a break.
@@ -83,11 +83,12 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
     row([label, decimal(n), (rate / 10000).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }), price(Math.round(n * rate / 10000))])
   }
   hours('Salaire de base', p.base, 0)
-  if (p.overtime) hours(`Heures majorées de ${p.premium} %`, p.overtime, p.premium)
-  if (p.extra) hours(`Heures majorées de ${p.extraPremium} %`, p.extra, p.extraPremium)
+  const label = d.profile.time === 'partiel' ? 'Heures complémentaires' : 'Heures supplémentaires'
+  if (p.overtime) hours(`${label} + ${p.premium} %`, p.overtime, p.premium)
+  if (p.extra) hours(`${label} + ${p.extraPremium} %`, p.extra, p.extraPremium)
   if (p.bonus) row([d.bonusLabel, '', '', price(p.bonus)])
   if (p.absence || p.deduction) row([d.deductionLabel || 'Absence', p.absence ? decimal(p.absence) : '', '', price(-p.deduction)])
-  if (p.leave) row([`Dont congés payés · ${decimal(p.leave * 50)} j · ${d.leaveDates}`, '', '', price(d.leaveIncluded)])
+  if (p.leave) row([`${d.profile.fund === 'cibtp' ? 'Congés payés par la caisse BTP' : 'Dont congés payés'} · ${decimal(p.leave * 50)} j · ${d.leaveDates}`, '', '', d.profile.fund === 'cibtp' ? 'Hors brut' : price(d.leaveIncluded)])
   row(['Montant brut', '', '', price(t.gross)], 'total')
   const contributions = (title: string, lines: Line[]) => {
     row([title, 'Base', 'Taux', 'Salarié', 'Employeur'], 'heading')
@@ -96,7 +97,7 @@ export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin
         doc.ensureSpace(32)
         row([l.code === 'maladie' ? 'Santé' : 'Retraite'], 'total')
       }
-      row([rubriques[l.code], l.base ? price(l.base) : '–', l.rate ? percent(l.rate) : '–',
+      row([rubriques[l.code], l.base && l.code !== 'alsaceMoselle' ? price(l.base) : '–', l.rate ? percent(l.rate) : '–',
         l.employee ? price(l.employee) : '–', l.employer ? price(l.employer) : '–'])
     }
   }
