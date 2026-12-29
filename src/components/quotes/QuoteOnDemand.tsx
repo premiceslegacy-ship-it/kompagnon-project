@@ -8,6 +8,9 @@ import type { AIQuoteItem, AIQuoteResult } from '@/app/api/ai/analyze-quote/rout
 import { DictationWave } from './DictationWave'
 import { Button } from '@/components/ui/Button'
 import { getMotionTransition, motionSprings } from '@/lib/motion'
+import { MicrophonePicker } from '@/components/ai/MicrophonePicker'
+import { microphoneError, openMicrophone } from '@/lib/ai/microphone'
+import { Sheet } from '@/components/ui/Sheet'
 import styles from './QuoteOnDemand.module.css'
 
 const EXAMPLE = 'Ex. : repeindre un salon de 25 m², murs et plafond.'
@@ -165,7 +168,7 @@ export function QuoteOnDemand({
     let stream: MediaStream | undefined
     setError(null)
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = await openMicrophone()
       if (!aliveRef.current || requestId !== microphoneRequest.current) {
         stream.getTracks().forEach(track => track.stop())
         return
@@ -183,15 +186,16 @@ export function QuoteOnDemand({
         if (!aliveRef.current) return
         setListening(false)
         if ('error' in result) setError(result.error)
+        else if (!result.text.trim()) setError('Aucune voix détectée. Vérifie le micro sélectionné.')
         else dictatedRef.current(result.text)
       }
       recorderRef.current = recorder
       recorder.start()
       setRecording(stream)
-    } catch {
+    } catch (error) {
       stream?.getTracks().forEach(track => track.stop())
       if (!aliveRef.current || requestId !== microphoneRequest.current) return
-      setError('Autorisez le micro dans votre navigateur ou écrivez votre demande.')
+      setError(microphoneError(error))
     } finally {
       if (aliveRef.current && requestId === microphoneRequest.current) setRequesting(false)
     }
@@ -282,11 +286,12 @@ export function QuoteOnDemand({
     setFile(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
-
+  const inSheet = Boolean(open && !keep)
+  const busy = Boolean(recording) || requesting || listening || opening || writing
   const entry = !expanded && (
     <div className={styles.entry}>
-      <button type="button" className={styles.entryButton} onClick={() => { setMounted(true); setExpanded(true) }}>
-        <span className={styles.entryMic} aria-hidden="true"><Mic size={20} /></span>
+      <button type="button" className={styles.entryButton} aria-haspopup={inSheet ? 'dialog' : undefined} onClick={() => { setMounted(true); setExpanded(true) }}>
+        <span className={styles.entryMic} aria-hidden="true">{transcribe ? <Mic size={20} /> : <PenLine size={20} />}</span>
         <span className={styles.entryText}>
           <b>{quote ? 'Reprendre mon devis' : QUOTE_REQUEST_TITLE}</b>
         </span>
@@ -296,11 +301,9 @@ export function QuoteOnDemand({
 
   if (!mounted) return entry
 
-  return (
-    <>
-      {entry}
-      <section className={styles.stage} aria-label="Votre devis à la demande" hidden={!expanded}>
-        {!hideHeading && <h2 className={styles.title}>{title}</h2>}
+  const content = (
+      <section className={styles.stage} data-sheet={inSheet || undefined} aria-label="Votre devis à la demande">
+        {!inSheet && !hideHeading && <h2 className={styles.title}>{title}</h2>}
 
         {!writing && !quote && (
           <>
@@ -308,6 +311,10 @@ export function QuoteOnDemand({
               onDragOver={event => { event.preventDefault(); setDragging(true) }}
               onDragLeave={event => { if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDragging(false) }}
               onDrop={acceptDroppedFile}>
+              <textarea ref={inputRef} className={styles.input}
+                aria-label={file ? 'Précision sur le fichier' : 'Travaux à chiffrer'}
+                placeholder={recording ? '' : file ? 'Une précision ? (facultatif)' : EXAMPLE}
+                rows={file || recording ? 2 : 3} value={text} onChange={event => setText(event.target.value)} />
               <div className={styles.modes} data-no-voice={!transcribe || undefined} role="group" aria-label="Choisir comment commencer">
                 {transcribe && (
                   <button type="button" className={styles.mode} aria-pressed={Boolean(recording)} disabled={listening} onClick={toggleDictation}>
@@ -315,11 +322,9 @@ export function QuoteOnDemand({
                     {recording ? 'Arrêter' : requesting ? 'Annuler' : 'Parler'}
                   </button>
                 )}
-                <button type="button" className={styles.mode} onClick={() => inputRef.current?.focus()}>
-                  <PenLine size={21} aria-hidden="true" /> Écrire
-                </button>
+                {transcribe && <MicrophonePicker disabled={Boolean(recording) || listening || requesting} />}
                 <button type="button" className={styles.mode} onClick={() => fileInputRef.current?.click()}>
-                  <FileUp size={21} aria-hidden="true" /> Déposer
+                  <FileUp size={19} aria-hidden="true" /> Joindre
                 </button>
                 <input hidden ref={fileInputRef} type="file" accept={ACCEPTED_FILES} aria-label="Choisir un devis, un plan, une demande ou une photo"
                   onChange={event => { setFile(event.target.files?.[0] ?? null); setError(null) }} />
@@ -332,14 +337,11 @@ export function QuoteOnDemand({
               )}
               {recording && <DictationWave stream={recording} />}
               {voiceStatus && <p className={styles.status} role="status">{voiceStatus}</p>}
-              <textarea ref={inputRef} className={styles.input}
-                aria-label={file ? 'Précision sur le fichier' : 'Travaux à chiffrer'}
-                placeholder={recording ? '' : file ? 'Une précision ? (facultatif)' : EXAMPLE}
-                rows={file || recording ? 2 : 3} value={text} onChange={event => setText(event.target.value)} />
               <Button size="lg" onClick={() => write()} disabled={(!file && text.trim().length < 5) || Boolean(recording) || listening}>
                 Écrire mon devis
               </Button>
             </div>
+            {manualHref && !error && !busy && <Link className={styles.manual} href={manualHref}>Créer le devis à la main</Link>}
             {examples && !text.trim() && !file && !recording && !listening && (
               <div className={styles.examples} role="group" aria-label="Essayer avec un chantier d’exemple">
                 {examples.map(example => (
@@ -448,12 +450,14 @@ export function QuoteOnDemand({
             </button>
           </>
         )}
-        {!keep && !writing && !recording && !requesting && !listening && !opening && (
-          <button type="button" className={styles.quiet} onClick={() => setExpanded(false)}>
-            {startOpen ? 'Plus tard' : 'Fermer'}
-          </button>
-        )}
       </section>
-    </>
   )
+  if (!inSheet) return expanded ? content : entry
+  return <>
+    {entry}
+    <Sheet open={expanded} title={quote ? 'Vérifie ton devis' : writing ? 'Sarah prépare le devis' : 'Décrire les travaux'}
+      cancelLabel="Fermer" dismissible={!busy} onOpenChange={setExpanded}>
+      {content}
+    </Sheet>
+  </>
 }

@@ -3,6 +3,7 @@ import { getCockpitData } from '../../data'
 import ClientDetail from '../../ClientDetail'
 import { getSetupIntakeForDetail } from '../../setup-intake-data'
 import type { SetupIntakeLoadResult } from '../../setup-intake-domain'
+import { RefundHistory } from '../../RefundHistory'
 
 export default async function ClientPage({ params: paramsPromise }: { params: Promise<{ key: string }> }) {
   const params = await paramsPromise
@@ -17,5 +18,6 @@ export default async function ClientPage({ params: paramsPromise }: { params: Pr
     ? await getSetupIntakeForDetail(row.sourceInstance, row.organizationId)
     : null
 
-  return <ClientDetail row={row} initialSetupIntake={setupIntakeInitial} />
+  return <ClientDetail row={row} initialSetupIntake={setupIntakeInitial}
+    refunds={<RefundHistory source={row.sourceInstance} organization={row.organizationId} />} />
 }

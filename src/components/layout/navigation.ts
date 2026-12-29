@@ -86,7 +86,8 @@ export function buildNavigationModel({ permissionKeys, currentRoleSlug, modules 
   const clients: NavigationEntry[] = []
   if (can('clients.view')) clients.push(CLIENTS)
   if (can('leads.view')) clients.push(REQUESTS)
-  const companyGroups = COMPANY_GROUPS.map(group => group.filter(entry => can(entry.permission))).filter(group => group.length > 0)
+  const companyGroups: NavigationEntry[][] = COMPANY_GROUPS.map(group => group.filter(entry => can(entry.permission))).filter(group => group.length > 0)
+  if (currentRoleSlug === 'owner') companyGroups.unshift([{ id: 'gestion', label: 'Comptabilité et paie', href: '/entreprise/gestion', icon: 'invoice', description: 'Livre, paie, frais et échéances' }])
   const primary: (NavigationEntry & { place: NavigationPlace })[] = []
   if (can('dashboard.view')) primary.push({ ...TODAY, place: 'today' })
   if (documents.length) primary.push({ ...DOCUMENTS, href: documents[0].href, place: 'documents' })

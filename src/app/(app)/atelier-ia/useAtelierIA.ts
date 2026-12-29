@@ -2,7 +2,8 @@
 // @atelier-migrated
 // Logique de l'éditeur : états, calculs et envoi. L'affichage vit dans AtelierIAClient.tsx.
 
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect } from 'react'
+import { useVoiceInput } from '@/components/ai/useVoiceInput'
 import { useRouter } from 'next/navigation'
 
 import { createQuoteFromAIResult } from '@/lib/data/mutations/quotes'
@@ -21,8 +22,6 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [pdfDescription, setPdfDescription] = useState('')
-  const [isRecording, setIsRecording] = useState(false)
-  const [isTranscribing, setIsTranscribing] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [analyzeStage, setAnalyzeStage] = useState('Préparation')
   const [isCreating, setIsCreating] = useState(false)
@@ -42,8 +41,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
   const [briefBanner, setBriefBanner] = useState<string | null>(null)
   const [documentChoiceOpen, setDocumentChoiceOpen] = useState(false)
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const chunksRef = useRef<Blob[]>([])
+  const { isRecording, isTranscribing, startRecording, stopRecording } = useVoiceInput(mode === 'voice', setText, setError)
 
   // ─── Brief Sarah → Chloé : vérifier en base au montage ──────────────────
   useEffect(() => {
@@ -81,50 +79,6 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
       })
       .catch(() => {})
   }, [])
-
-  // ─── MediaRecorder → Mistral transcription ───────────────────────────────
-
-  const startRecording = useCallback(async () => {
-    setError(null)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' })
-      chunksRef.current = []
-
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data) }
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop())
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
-        setIsTranscribing(true)
-        try {
-          const fd = new FormData()
-          fd.append('audio', blob, 'recording.webm')
-          const res = await fetch('/api/ai/transcribe-audio', { method: 'POST', body: fd })
-          const data = await res.json()
-          if (!res.ok) setError(data.error ?? 'La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
-          else setText(data.text ?? '')
-        } catch {
-          setError('La dictée n’a pas été transcrite. Réessaie ou tape ton texte.')
-        } finally {
-          setIsTranscribing(false)
-        }
-      }
-
-      mediaRecorderRef.current = recorder
-      recorder.start()
-      setIsRecording(true)
-    } catch {
-      setError('Le micro est bloqué. Autorise-le dans ton navigateur, puis réessaie.')
-    }
-  }, [])
-
-  const stopRecording = useCallback(() => {
-    mediaRecorderRef.current?.stop()
-    setIsRecording(false)
-  }, [])
-
-  useEffect(() => () => { mediaRecorderRef.current?.stop() }, [])
 
   // ─── Analyze ─────────────────────────────────────────────────────────────────
 
@@ -421,9 +375,7 @@ export function useAtelierIA({ initialMeasurementTrades }: { initialMeasurementT
     pdfDescription,
     setPdfDescription,
     isRecording,
-    setIsRecording,
     isTranscribing,
-    setIsTranscribing,
     isAnalyzing,
     setIsAnalyzing,
     analyzeStage,
