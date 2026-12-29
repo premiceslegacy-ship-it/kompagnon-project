@@ -10,6 +10,7 @@ import { gestionPath, shiftMonth } from '@/lib/gestion/periode'
 import { genererCsvLivre, type Livre } from '@/lib/gestion/livre-model'
 import { saveMonth } from './actions'
 import { Editor, type Edit } from './Editor'
+import { Bulletins } from './BulletinList'
 import s from './Gestion.module.css'
 
 const tabs = { bilan: 'Bilan', paie: 'Paie', frais: 'Frais', echeances: 'Échéances' }
@@ -63,9 +64,9 @@ function Journal({ ledger:l }: { ledger: Livre }) {
   </>
 }
 
-type Props = { month: string; organisationId: string; company: string; ledger: Livre; payroll: PayrollInputs | null;
+type Props = { month: string; organisationId: string; company: string; address: string; siret: string; ledger: Livre; payroll: PayrollInputs | null;
   work: {revision: number; draft: Draft} | null; initialTab: Tab; prepared: boolean }
-export function Gestion({ month, organisationId, company, ledger, work, payroll, initialTab, prepared }: Props) {
+export function Gestion({ month, organisationId, company, address, siret, ledger, work, payroll, initialTab, prepared }: Props) {
   const [tab, select] = useState(initialTab)
   const [saved, update] = useState(work)
   const [edit, open] = useState<Edit | null>(null)
@@ -92,7 +93,7 @@ export function Gestion({ month, organisationId, company, ledger, work, payroll,
   const tasks = d?.tasks.slice().sort((a,b) => Number(a.done)-Number(b.done) || a.due.localeCompare(b.due)) ?? []
   const candidates = payroll?.people.filter(p => p.hours && !d?.pay.some(r => r.person === p.id)) ?? []
   const missing = ledger.justificatifsManquants?.length
-  const guidance = tab === 'paie' ? (!payroll ? 'Je n’ai pas pu lire les pointages. Tu peux saisir les heures à la main.' : candidates.length ? 'J’ai regroupé les heures par personne et par semaine. Choisis une personne pour vérifier sa base.' : 'Vérifie le contrat et les éventuelles majorations avant de transmettre les variables.')
+  const guidance = tab === 'paie' ? (!payroll ? 'Je n’ai pas pu lire les pointages. Tu peux saisir les heures à la main.' : candidates.length ? 'J’ai regroupé les heures par personne et par semaine. Choisis une personne pour vérifier sa base.' : 'Vérifie les heures et les primes. Tu pourras ensuite établir chaque bulletin.')
     : tab === 'frais' ? (expenses.some(e => !e.receipt) ? 'Il reste des justificatifs à récupérer avant de rembourser les frais.' : 'Ajoute les dépenses avancées puis marque les remboursements effectués.')
     : tab === 'echeances' ? (tasks.find(t => !t.done) ? 'Prochaine échéance : ' + tasks.find(t => !t.done)!.label + '.' : 'Note ici les échéances indiquées sur tes espaces Urssaf et impôts.')
     : missing ? (missing === 1 ? 'Une pièce à vérifier avant de transmettre ton livre.' : missing + ' pièces à vérifier avant de transmettre ton livre.') : ledger.alertes.length ? 'Certaines opérations restent à vérifier avant l’export.' : 'J’ai rapproché les achats et les dépenses de chantier. Le livre est prêt à relire.'
@@ -109,9 +110,12 @@ export function Gestion({ month, organisationId, company, ledger, work, payroll,
       {notice && <span role="status" className={s.status}>{notice}</span>}
       {tab === 'bilan' && <Journal ledger={ledger} />}
       {tab !== 'bilan' && !d && <p className={s.note} role="alert">Dossier indisponible. <a href={monthHref(0)}>Réessayer</a></p>}
-      {d && tab === 'paie' && <>
-        <div className={s.intro}><div><h2>Préparer la paie</h2><p>Une fiche par salarié. Seul le propriétaire y a accès.</p></div><Button onClick={() => editor({type:'pay'})}><Plus size={17}/>Nouvelle fiche</Button></div>
-        {!!d.pay.length && <ListGroup title="Fiches préparatoires" description={'Brut préparé · ' + money(d.pay.reduce((sum,p) => sum + gross(p),0))}>
+      {tab === 'paie' && <>
+        {d && <div className={s.intro}><div><h2>Fiches de paie</h2><p>Commence par les heures et le salaire brut.</p></div><Button onClick={() => editor({type:'pay'})}><Plus size={17}/>Ajouter un salarié</Button></div>}
+        <Bulletins month={month} organisationId={organisationId} company={company} address={address} siret={siret}
+          pay={d?.pay ?? []} revision={saved?.revision ?? 0} />
+        {d && <>
+        {!!d.pay.length && <ListGroup title="Heures et salaires" description={'Total brut · ' + money(d.pay.reduce((sum,p) => sum + gross(p),0))}>
           {d.pay.map(p => <ListRow key={p.id} title={p.name} description={decimal(p.base) + ' h de base · ' + decimal(p.overtime + p.extra) + ' h majorées'} trailing={money(gross(p))} onClick={() => editor({type:'pay',row:p})} />)}
         </ListGroup>}
         {!payroll && <p className={s.note}>Pointages indisponibles. La saisie manuelle reste ouverte.</p>}
@@ -120,7 +124,8 @@ export function Gestion({ month, organisationId, company, ledger, work, payroll,
           {candidates.map(p => <ListRow key={p.id} title={p.name} description={p.days + (p.days === 1 ? ' jour pointé' : ' jours pointés')} trailing={decimal(p.hours) + ' h'} onClick={() => editor({type:'pay',person:p.id})} />)}
         </ListGroup>}
         {!!d.pay.length && <div className={s.actions}><Button variant="secondary" onClick={() => download('Paie-' + month + '.csv', payrollCsv(month,d.pay))}><ArrowDownToLine size={17}/>Variables de paie</Button></div>}
-        <ListGroup title="Bulletin et DSN" description="Le TESE de l’Urssaf peut les établir gratuitement si tu es éligible. Vérifie ta caisse de congés BTP. Aucune donnée n’est envoyée par Atelier.">
+        </>}
+        <ListGroup title="Déclaration sociale" description="Atelier ne transmet pas la DSN. Si tu utilises le TESE, évite d’établir le même bulletin deux fois. Vérifie les règles de ta caisse de congés BTP.">
           <ListRow title="Accéder au TESE" href="https://www.letese.urssaf.fr/" trailing="Urssaf" />
         </ListGroup>
       </>}
