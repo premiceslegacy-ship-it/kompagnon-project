@@ -42,6 +42,57 @@ function expectRejected(input: unknown, error: RegExp, row = pay, key = month) {
 }
 
 describe('Bulletin horaire', () => {
+  const stop = {start:'2028-02-05',end:'2028-02-06',payment:'direct',supplement:2500,benefits:0,checked:true}
+  const exit = {notice:1000,unusedLeave:2000,severance:5000,outsideGross:3200,checked:true}
+  const special = {...d,profile:{...d.profile,ordinaryMonth:false}}
+  it('ne paie pas à nouveau les IJ versées directement et n’ajoute au brut que le complément employeur', () => {
+    const direct = {...special,events:{interruption:stop}}
+    expect(validerBulletin(month,pay,direct)).toMatchObject({ok:true,bulletin:{totals:{gross:213610,net:163678,cost:269010}}})
+    const sub = {...stop,payment:'subrogation',benefits:4321}
+    expect(validerBulletin(month,pay,{...special,events:{interruption:sub}})).toMatchObject({ok:true,bulletin:{totals:{gross:213610,net:167999,cost:269010}}})
+    for (const patch of [{payment:'subrogation'},{benefits:100},{payment:'none',benefits:100}]) {
+      expectRejected({...special,events:{interruption:{...stop,...patch}}},/subrogées/)
+    }
+    expectRejected({...special,events:{interruption:{...stop,diagnosis:'donnée interdite'}}},/arrêt/)
+    expectRejected({...special,events:{interruption:{...stop,checked:false}}},/arrêt/)
+    expectRejected({...special,events:{interruption:{...stop,start:'2028-01-31'}}},/période/)
+    expectRejected(direct,/absence/,{...pay,deduction:0})
+    expectRejected(direct,/absence/,{...pay,absence:4900})
+    expectRejected({...d,events:{interruption:stop}},/contrat/)
+  })
+
+  it('sépare le préavis, les congés restants et la part de rupture hors brut, même avec arrêt', () => {
+    const input = {...special,events:{ending:exit,interruption:stop}}
+    expect(validerBulletin(month,pay,input)).toMatchObject({ok:true,bulletin:{totals:{gross:221610,net:174878,cost:277010}}})
+    expectRejected({...input,end:'2028-02-05'},/dernier jour/)
+    expectRejected({...input,profile:{...special.profile,fund:'cibtp'}},/CIBTP/)
+    expectRejected({...input,events:{ending:{...exit,premium:{mode:'none'}}}},/CDD/)
+    expectRejected({...input,events:{ending:{...exit,checked:false}}},/confirmations/)
+    expectRejected({...input,earnings:[{label:'Indemnité compensatrice de préavis',cents:1000}]},/doublon/)
+  })
+
+  it('vérifie la prime de précarité sur toute la rémunération du CDD et son accord dérogatoire', () => {
+    const cdd = {...special,profile:{...special.profile,contract:'CDD'}}
+    const input = (premium:unknown)=>({...cdd,events:{ending:{...exit,premium}}})
+    const base=640005
+    for (const [premium,gross] of [
+      [{mode:'standard',base},283111],[{mode:'agreement',base,counterpart:true},257510],
+      [{mode:'higher',base,value:70000},289110],[{mode:'none'},219110],
+    ] as const) expect(validerBulletin(month,pay,input(premium))).toMatchObject({ok:true,bulletin:{totals:{gross}}})
+    expectRejected(input({mode:'agreement',base}),/confirmations/)
+    expectRejected(input({mode:'higher',base,value:64000}),/10 %/)
+    expectRejected(input(undefined),/CDD/)
+  })
+  it('distingue les accessoires bruts des remboursements et retenues nets', () => {
+    const extras = {...d,earnings:[{label:'Prime de rendement',cents:10000}],adjustments:[
+      {kind:'plus',label:'Transport',cents:3000},{kind:'minus',label:'Titres-restaurant',cents:2200},
+    ]}
+    expect(validerBulletin(month,pay,extras)).toMatchObject({ok:true,bulletin:{totals:{gross:221110,beforeTax:178769,net:171978,cost:276510}}})
+    expectRejected({...extras,earnings:[{label:'PRIME DE CHANTIER',cents:100}]},/doublon/)
+    expectRejected({...extras,adjustments:[{kind:'minus',label:'Grève',cents:500}]},/libellé neutre/)
+    expectRejected({...extras,adjustments:[{kind:'plus',label:'Trajet',cents:-10}]},/hors brut/)
+    expectRejected({...extras,adjustments:[{kind:'minus',label:'Retenue',cents:180000}]},/retenues/)
+  })
   it('arrondit par ligne, sépare les charges, et ne retranche pas deux fois les absences et congés', () => {
     const result = validerBulletin(month, pay, d)
     expect(result).toMatchObject({

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { getCurrentMembershipContext } from '@/lib/data/queries/membership'
 import { validerBulletin, type Bulletin } from '@/lib/gestion/bulletin'
 import { period, type Pay } from '@/lib/gestion/dossier'
+import { activeBulletins, type PriorBase } from '@/lib/gestion/preparation'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
@@ -100,6 +101,19 @@ export async function listBulletins(input: unknown): Promise<{ ok: true; items: 
     for (const row of rows) items.push(issuedFromRow(row))
     before = rows[rows.length - 1].ordinal
   }
+}
+
+// Keep the previous month's tax, health and identity details off the client
+// when the owner only wants to prepare hours from the time sheets.
+export async function listPayBases(input: unknown): Promise<{ok:true;items:PriorBase[]}|Failure> {
+  const result = await listBulletins(input)
+  if (!result.ok) return result
+  const items: PriorBase[] = []
+  for (const {bulletin} of activeBulletins(result.items)) {
+    const {person,base,rate} = bulletin.pay
+    if (person && !bulletin.details.events?.ending) items.push({person,base,rate})
+  }
+  return {ok:true,items}
 }
 
 export async function readBulletin(input: unknown): Promise<IssuedResult> {

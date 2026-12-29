@@ -1,125 +1,230 @@
 import { rubriques, type Bulletin, type Line } from '@/lib/gestion/bulletin'
+import { payrollItems } from '@/lib/gestion/evenements-paie'
 import { decimal, money } from '@/lib/gestion/dossier'
 import { pdfText } from '../pdf-design-system'
 import { PdfDoc } from '../engine/doc'
 import { loadFontBytes } from '../engine/fonts'
-import { drawLineText, drawParties, hairline, installFooter, K } from '../engine/kit'
+import { drawCard, drawLineText, hairline, installFooter, K, paragraph, textWidth } from '../engine/kit'
 import { wrapText } from '../engine/text'
-import { COLOR, CONTENT_WIDTH, PAGE } from '../engine/theme'
+import { COLOR, CONTENT_WIDTH, PAGE, SPACE } from '../engine/theme'
 
 const date = (d: string) => d.split('-').reverse().join('/')
 const percent = (rate: number) => String(rate / 1000).replace('.', ',') + ' %'
 const price = (cents: number) => pdfText(money(cents)).replace(' €', '')
 const optional = (l: Line) => l.code === 'prevoyance' || l.code === 'supplementaire'
 
+type Row = { cells: string[]; kind?: 'total' | 'group' }
+const line = (...cells: string[]): Row => ({ cells })
+const total = (...cells: string[]): Row => ({ cells, kind: 'total' })
+const rowLeading = 11
+const rowHeight = rowLeading + 2
+const title = 'Bulletin de paie'
+const netLabel = 'Montant net à payer au salarié'
+
 // Only the archived snapshot is used, never a current profile, timesheet or private note.
 export async function renderBulletin({ bulletin, version }: { bulletin: Bulletin; version: number }) {
   const { pay: p, details: d, totals: t } = bulletin
   const doc = await PdfDoc.create(await loadFontBytes(''))
-  const { heading, bold, regular } = doc.fonts
+  const { heading, medium, bold, regular } = doc.fonts
   const left = PAGE.margin, right = PAGE.width - left
-  const period = `Du ${date(d.start)} au ${date(d.end)}   ·   Paiement le ${date(d.paymentDate)}`
-  doc.doc.setTitle('Bulletin de paie · ' + bulletin.month + ' · V' + version)
+  const period = `Du ${date(d.start)} au ${date(d.end)}`
+  const payment = `Paiement le ${date(d.paymentDate)}`
+  const edition = version === 1 ? 'Original · Version 1' : `Rectificatif · Version ${version}`
+  doc.doc.setTitle(`${title} · ${bulletin.month} · V${version}`)
+  doc.doc.setLanguage('fr-FR')
   installFooter(doc, [
     'Conservez ce bulletin de paie sans limitation de durée.',
     'Bulletin de paie : www.service-public.fr, rubrique « Cotisations salariales ».',
   ])
+  const colWidth = (CONTENT_WIDTH - SPACE.xl) / 2
+  const rightCol = right - colWidth
+  const identity = { font: regular, size: K.body, color: COLOR.body }
+  const rightIdentity = { ...identity, align: 'right' as const }
+  const name = { font: heading, size: K.name, color: COLOR.black }
+  const caption = { font: bold, size: K.small, color: COLOR.secondary }
+
   doc.onNewPage = ({ page, pageIndex }) => {
-    const y = PAGE.height - PAGE.headerTop
-    drawLineText(page, 'Bulletin de paie', left, y - 16, { font: heading, size: K.title, color: COLOR.black })
-    drawLineText(page, version === 1 ? 'Original' : 'Rectificatif · Version ' + version, left, y - 15,
-      { font: bold, size: K.body, color: COLOR.secondary, width: CONTENT_WIDTH, align: 'right' })
-    drawLineText(page, period, left, y - 33, { font: regular, size: K.body, color: COLOR.body })
-    hairline(page, left, right, y - 43)
-    if (!pageIndex) return y - 43
-    const identity = wrapText(pdfText(`${p.name} · Matricule ${d.employeeCode} · SIRET ${d.siret}`), bold, K.body, CONTENT_WIDTH)
-    identity.forEach((text, i) => drawLineText(page, text, left, y - 58 - i * 12, { font: bold, size: K.body, color: COLOR.body }))
-    return y - 51 - identity.length * 12
+    const top = PAGE.height - PAGE.headerTop
+    // Same typographic masthead as the sales documents, without their monogram fallback.
+    let bottom: number
+    if (pageIndex === 0) {
+      const employerHeight = paragraph(page, d.employer, left, top, colWidth, {
+        ...name, size: K.title, leading: 1.2,
+      })
+      drawLineText(page, title, rightCol, top - K.title + 2, {
+        font: medium, size: K.title, color: COLOR.black, width: colWidth, align: 'right',
+      })
+      drawLineText(page, edition, rightCol, top - K.title - K.subtitle - 4, {
+        font: medium, size: K.subtitle, color: COLOR.secondary, width: colWidth, align: 'right',
+      })
+      bottom = top - Math.max(employerHeight, K.title + K.subtitle + 7)
+    } else {
+      const leftHeight = paragraph(page, `${p.name} · Matricule ${d.employeeCode}`, left, top, colWidth, {
+        ...name, size: K.body,
+      })
+      const rightHeight = paragraph(page, `${title} · Version ${version}`, rightCol, top, colWidth, rightIdentity)
+      const periodHeight = paragraph(page, period, rightCol, top - rightHeight, colWidth, rightIdentity)
+      bottom = top - Math.max(leftHeight, rightHeight + periodHeight)
+      hairline(page, left, right, bottom - SPACE.xs, COLOR.rule)
+      bottom -= SPACE.sm
+    }
+    return bottom
   }
   doc.addPage()
-  drawParties(doc,
-    { label: 'EMPLOYEUR', name: d.employer, lines: [d.address, `SIRET ${d.siret} · APE ${d.ape}`, `Convention : ${d.agreement}`] },
-    { label: 'SALARIÉ', name: p.name, lines: [`${d.job} · ${d.profile.contract} à temps ${d.profile.time}`, d.classification, `Matricule ${d.employeeCode}`] }, 10)
-  doc.moveDown(8)
 
-  // Payroll has five aligned columns. Keep numbers intact and repeat the column legend after a break.
-  const widths = [CONTENT_WIDTH - 293, 78, 57, 78, 80]
-  let legend: string[] = []
-  function row(cells: string[], kind: 'heading' | 'total' | 'plain' = 'plain') {
-    const isHeading = kind === 'heading'
-    const size = isHeading ? K.small : K.body
-    const font = kind === 'plain' ? regular : bold
-    const lines = cells.map((text, i) => wrapText(pdfText(text), font, size, widths[i] - 8))
-    const h = Math.max(...lines.map(part => part.length)) * 11 + (isHeading ? 7 : 2)
-    if (doc.y - h - (isHeading ? 17 : 0) < doc.bottomLimit) {
-      doc.addPage()
-      doc.moveDown(8)
-      if (!isHeading && legend.length) row(legend, 'heading')
-    }
-    if (isHeading) {
-      legend = cells
-      doc.page.drawRectangle({ x: left, y: doc.y - h, width: CONTENT_WIDTH, height: h, color: COLOR.surface })
-    } else if (kind === 'total') hairline(doc.page, left, right, doc.y)
-    let x = left
-    lines.forEach((linesInCell, i) => {
-      linesInCell.forEach((line, j) => drawLineText(doc.page, line, x + 4, doc.y - (isHeading ? 12 : 10) - j * 11,
-        { font, size, width: widths[i] - 8, align: i ? 'right' : 'left', color: isHeading ? COLOR.secondary : COLOR.black }))
-      x += widths[i]
-    })
-    doc.moveDown(h)
+  function party(label: string, lines: string[], person?: string) {
+    const x = person === undefined ? left : rightCol
+    const style = person === undefined ? identity : rightIdentity
+    const top = doc.y - SPACE.xs
+    let y = top - paragraph(doc.page, label, x, top, colWidth, { ...style, ...caption })
+    if (person !== undefined) y -= paragraph(doc.page, person, x, y, colWidth, { ...style, ...name })
+    for (const text of lines) y -= paragraph(doc.page, text, x, y, colWidth, { ...style, leading: 1.25 })
+    return y
   }
-  function focus(label: string, value: number) {
-    const size = K.body * 1.5
-    doc.ensureSpace(28)
-    drawLineText(doc.page, label, left + 4, doc.y - 18, { font: heading, size, color: COLOR.black })
-    drawLineText(doc.page, pdfText(money(value)), left, doc.y - 18,
-      { font: heading, size, color: COLOR.black, width: CONTENT_WIDTH - 4, align: 'right' })
-    doc.moveDown(28)
-    legend = []
-  }
-  row(['Rémunération en euros', 'Heures', 'Taux / h', 'Montant'], 'heading')
-  function hours(label: string, n: number, extra: number) {
-    const rate = p.rate * (100 + extra)
-    row([label, decimal(n), (rate / 10000).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }), price(Math.round(n * rate / 10000))])
-  }
-  hours('Salaire de base', p.base, 0)
-  const label = d.profile.time === 'partiel' ? 'Heures complémentaires' : 'Heures supplémentaires'
-  if (p.overtime) hours(`${label} + ${p.premium} %`, p.overtime, p.premium)
-  if (p.extra) hours(`${label} + ${p.extraPremium} %`, p.extra, p.extraPremium)
-  if (p.bonus) row([d.bonusLabel, '', '', price(p.bonus)])
-  if (p.absence || p.deduction) row([d.deductionLabel || 'Absence', p.absence ? decimal(p.absence) : '', '', price(-p.deduction)])
-  if (p.leave) row([`${d.profile.fund === 'cibtp' ? 'Congés payés par la caisse BTP' : 'Dont congés payés'} · ${decimal(p.leave * 50)} j · ${d.leaveDates}`, '', '', d.profile.fund === 'cibtp' ? 'Hors brut' : price(d.leaveIncluded)])
-  row(['Montant brut', '', '', price(t.gross)], 'total')
-  const contributions = (title: string, lines: Line[]) => {
-    row([title, 'Base', 'Taux', 'Salarié', 'Employeur'], 'heading')
-    for (const l of lines) {
-      if (l.code === 'maladie' || l.code === 'vieillessePlaf') {
-        doc.ensureSpace(32)
-        row([l.code === 'maladie' ? 'Santé' : 'Retraite'], 'total')
+  doc.y = Math.min(
+    party('EMPLOYEUR', [d.address, `SIRET ${d.siret} · APE ${d.ape}`, `Convention : ${d.agreement}`]),
+    party('SALARIÉ', [`${d.job} · ${d.profile.contract} à temps ${d.profile.time}`, d.classification, `Matricule ${d.employeeCode}`], p.name),
+  )
+  const periodY = doc.y - SPACE.sm - K.body
+  drawLineText(doc.page, period, left, periodY, { ...identity, font: bold, color: COLOR.black })
+  drawLineText(doc.page, payment, rightCol, periodY, { ...rightIdentity, width: colWidth })
+  doc.y = periodY - SPACE.sm
+  hairline(doc.page, left, right, doc.y, COLOR.rule)
+
+  function table(headers: string[], rows: Row[], { lead, tail = 0 }: { lead?: Row; tail?: number } = {}) {
+    const gap = 7.5
+    // Size numeric columns to their largest value, not just their heading. Only labels wrap.
+    const widths = [0, ...[66, 42, 68].slice(0, headers.length - 2), 74]
+    for (let i = 1; i < widths.length; i++) {
+      let width = Math.max(widths[i], textWidth(bold, K.small, headers[i]))
+      for (const row of rows) {
+        if (row.cells[i]) width = Math.max(width, textWidth(row.kind ? bold : regular, K.body, row.cells[i]))
       }
-      row([rubriques[l.code], l.base && l.code !== 'alsaceMoselle' ? price(l.base) : '–', l.rate ? percent(l.rate) : '–',
-        l.employee ? price(l.employee) : '–', l.employer ? price(l.employer) : '–'])
+      if (lead?.cells[i]) width = Math.max(width, textWidth(bold, K.body, lead.cells[i]))
+      widths[i] = width
     }
+    widths[0] = CONTENT_WIDTH - widths.reduce((a, b) => a + b, 0) - gap * (widths.length - 1)
+
+    function measure(cells: string[], font: typeof regular, size: number, header = false) {
+      const labels = wrapText(pdfText(cells[0]), font, size, widths[0])
+      const height = labels.length * rowLeading + (header ? 3 : 2)
+      return {
+        height,
+        draw() {
+          const base = doc.y - (header ? 9 : 9.5)
+          const color = header ? COLOR.secondary : COLOR.black
+          for (let i = 0; i < labels.length; i++)
+            drawLineText(doc.page, labels[i], left, base - i * rowLeading, { font, size, color })
+          let x = left + widths[0] + gap
+          for (let i = 1; i < widths.length; i++) {
+            if (cells[i]) drawLineText(doc.page, cells[i], x, base, { font, size, color, width: widths[i], align: 'right' })
+            x += widths[i] + gap
+          }
+          doc.moveDown(height)
+          hairline(doc.page, left, right, doc.y, header ? COLOR.black : COLOR.divider, header ? 0.45 : K.hair)
+        },
+      }
+    }
+    const head = measure(headers, bold, K.small, true)
+    const intro = lead && measure(lead.cells, bold, K.body)
+    const layout = rows.map(row => measure(row.cells, row.kind ? bold : regular, K.body))
+    // Keep headings with their first row, subtotals with the preceding row and the final balance together.
+    function reserve(index: number) {
+      let height = layout[index].height
+      while (index + 1 < rows.length && (rows[index].kind === 'group' || rows[index + 1].kind === 'total')) {
+        height += layout[++index].height
+      }
+      return height + (index === rows.length - 1 ? tail : 0)
+    }
+    // Keep the entire tax table with both net amounts, even on a long payslip.
+    const firstBlock = intro ? intro.height + layout.reduce((sum,row)=>sum+row.height,tail) : reserve(0)
+    if (doc.y - SPACE.xs - head.height - firstBlock < doc.bottomLimit) doc.addPage()
+    else doc.moveDown(SPACE.xs)
+    intro?.draw()
+    head.draw()
+    layout.forEach((row, i) => {
+      if (doc.y - reserve(i) < doc.bottomLimit) {
+        doc.addPage()
+        head.draw()
+      }
+      row.draw()
+    })
   }
-  contributions('Cotisations et contributions sociales obligatoires', d.lines.filter(l => !optional(l)))
-  row(['Total des cotisations obligatoires', '', '', price(t.employee), price(t.employer)], 'total')
-  row(['Exonérations et allègements de cotisations', '', '', price(-d.reliefEmployee), price(-d.reliefEmployer)])
-  const extras = d.lines.filter(optional)
-  if (extras.length) contributions('Cotisations et contributions facultatives', extras)
-  row(['Montant net social', '', '', price(d.netSocial)], 'total')
-  if (p.expenses || p.advance) {
-    row(['Remboursements et déductions diverses', '', '', 'Montant'], 'heading')
-    if (p.expenses) row([d.expenseLabel, '', '', price(p.expenses)])
-    if (p.advance) row(['Acompte versé', '', '', price(-p.advance)])
+
+  function hours(label: string, n: number, extra: number): Row {
+    const rate = p.rate * (100 + extra)
+    const rateText = (rate / 10000).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+    return line(label, decimal(n), pdfText(rateText), price(Math.round(n * rate / 10000)))
   }
-  doc.ensureSpace(167)
-  focus('Net à payer avant impôt sur le revenu', t.beforeTax)
-  row(['Impôt sur le revenu', 'Base', 'Taux', 'Salarié', 'Cumul annuel'], 'heading')
-  row(['Montant net imposable', '', '', price(d.taxable), price(t.annualTaxable)])
-  row(['Net des heures complémentaires / supplémentaires exonérées', '', '', price(d.exempt), price(t.annualExempt)])
-  row(['Impôt sur le revenu prélevé à la source', price(d.pasBase), percent(d.pasRate), price(t.withheld), price(t.annualPas)])
-  focus('Montant net à payer au salarié', t.net)
-  row(['Total versé par l’employeur', '', '', '', price(t.cost)], 'total')
-  row(['Évolution liée à la suppression des cotisations chômage et maladie', '', '', '', price(d.gain)])
+  const earnings = [hours('Salaire de base', p.base, 0)]
+  const items = payrollItems(d)
+  const label = d.profile.time === 'partiel' ? 'Heures complémentaires' : 'Heures supplémentaires'
+  if (p.overtime) earnings.push(hours(`${label} + ${p.premium} %`, p.overtime, p.premium))
+  if (p.extra) earnings.push(hours(`${label} + ${p.extraPremium} %`, p.extra, p.extraPremium))
+  if (p.bonus) earnings.push(line(d.bonusLabel, '', '', price(p.bonus)))
+  for (const item of items.earnings) earnings.push(line(item.label, '', '', price(item.cents)))
+  const absence = d.events?.interruption
+  const deduction = absence ? `Absence du ${date(absence.start)} au ${date(absence.end)}` : d.deductionLabel || 'Absence'
+  if (p.absence || p.deduction) earnings.push(line(deduction, p.absence ? decimal(p.absence) : '', '', price(-p.deduction)))
+  if (p.leave) earnings.push(line(`${d.profile.fund === 'cibtp' ? 'Congés payés par la caisse BTP' : 'Dont congés payés'} · ${decimal(p.leave * 50)} j · ${d.leaveDates}`, '', '', d.profile.fund === 'cibtp' ? 'Hors brut' : price(d.leaveIncluded)))
+  earnings.push(total('Montant brut', '', '', price(t.gross)))
+  table(['Rémunération en euros', 'Heures', 'Taux / h', 'Montant'], earnings)
+
+  const required: Row[] = []
+  const extras: Row[] = []
+  for (const l of d.lines) {
+    if (l.code === 'maladie' || l.code === 'vieillessePlaf') {
+      required.push({ cells: [l.code === 'maladie' ? 'Santé' : 'Retraite'], kind: 'group' })
+    }
+    const rows = optional(l) ? extras : required
+    rows.push(line(rubriques[l.code], l.base && l.code !== 'alsaceMoselle' ? price(l.base) : '–', l.rate ? percent(l.rate) : '–',
+      l.employee ? price(l.employee) : '–', l.employer ? price(l.employer) : '–'))
+  }
+  required.push(
+    total('Total des cotisations obligatoires', '', '', price(t.employee), price(t.employer)),
+    line('Exonérations et allègements de cotisations', '', '', price(-d.reliefEmployee), price(-d.reliefEmployer)),
+  )
+  const netSocial = total('Montant net social', '', '', price(d.netSocial))
+  if (extras.length) extras.push(netSocial)
+  else required.push(netSocial)
+  const contributionColumns = ['Base', 'Taux', 'Salarié', 'Employeur']
+  table(['Cotisations et contributions sociales obligatoires', ...contributionColumns], required)
+  if (extras.length) table(['Cotisations et contributions facultatives', ...contributionColumns], extras)
+
+  const adjustments: Row[] = []
+  if (p.expenses) adjustments.push(line(d.expenseLabel, price(p.expenses)))
+  if (p.advance) adjustments.push(line('Acompte versé', price(-p.advance)))
+  for (const item of items.adjustments) {
+    adjustments.push(line(item.label, item.kind === 'minus' ? price(-item.cents) : `+${price(item.cents)}`))
+  }
+  if (adjustments.length) table(['Remboursements et déductions diverses', 'Montant'], adjustments)
+  const netHeight = 32
+  table(['Impôt sur le revenu', 'Base', 'Taux', 'Salarié', 'Cumul annuel'], [
+    line('Montant net imposable', '', '', price(d.taxable), price(t.annualTaxable)),
+    line('Net des heures complémentaires / supplémentaires exonérées', '', '', price(d.exempt), price(t.annualExempt)),
+    line('Impôt sur le revenu prélevé à la source', price(d.pasBase), percent(d.pasRate), price(t.withheld), price(t.annualPas)),
+  ], {
+    lead: total('Net à payer avant impôt sur le revenu', '', '', '', pdfText(money(t.beforeTax))),
+    tail: SPACE.sm + netHeight + SPACE.xs + 2 * rowHeight,
+  })
+
+  doc.moveDown(SPACE.sm)
+  drawCard(doc.page, { x: left, top: doc.y, w: CONTENT_WIDTH, h: netHeight, fill: COLOR.surface })
+  const inset = 13.5
+  const netY = doc.y - 22
+  drawLineText(doc.page, netLabel, left + inset, netY, { font: bold, size: K.strong, color: COLOR.black })
+  drawLineText(doc.page, pdfText(money(t.net)), left + inset, netY, {
+    font: heading, size: K.big, color: COLOR.black, width: CONTENT_WIDTH - 2 * inset, align: 'right',
+  })
+  hairline(doc.page, right - inset - 16, right - inset, doc.y - 6, COLOR.accent, 0.75)
+  doc.moveDown(netHeight + SPACE.xs)
+  function closing(label: string, cents: number, font: typeof regular) {
+    const y = doc.y - K.body
+    drawLineText(doc.page, label, left, y, { font, size: K.body, color: COLOR.black })
+    drawLineText(doc.page, price(cents), left, y, { font, size: K.body, color: COLOR.black, width: CONTENT_WIDTH, align: 'right' })
+    doc.moveDown(rowHeight)
+  }
+  closing('Total versé par l’employeur', t.cost, bold)
+  closing('Évolution liée à la suppression des cotisations chômage et maladie', d.gain, regular)
   return doc.save()
 }

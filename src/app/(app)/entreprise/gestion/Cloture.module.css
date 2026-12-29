@@ -1,0 +1,63 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--at-espace-12);
+  min-width: 0;
+}
+
+.root h2 {
+  font: 600 clamp(21px, 3vw, 28px)/1.2 var(--font-geist);
+  letter-spacing: -.025em;
+}
+
+.root .liste { margin-block-start: 0; }
+.solde { overflow-wrap: normal; }
+
+.detail summary {
+  align-content: center;
+  min-height: 44px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.detail[open] > .liste { margin-block: var(--at-espace-12) var(--at-espace-24); }
+
+.export {
+  display: grid;
+  justify-items: start;
+  gap: var(--at-espace-12);
+  min-width: 0;
+  color: var(--at-encre-2);
+  font: 400 15px/1.45 var(--font-inter);
+}
+
+.choix {
+  display: flex;
+  align-items: center;
+  gap: var(--at-espace-12);
+  min-height: 44px;
+  color: var(--at-encre);
+  cursor: pointer;
+}
+
+.choix input {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  accent-color: var(--at-accent);
+}
+
+.choix input:focus-visible, .detail summary:focus-visible {
+  outline: 2px solid var(--at-accent-texte);
+  outline-offset: 2px;
+}
+
+.export .bouton {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
+  text-align: start;
+}

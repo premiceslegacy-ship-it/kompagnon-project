@@ -15,7 +15,15 @@ export const paySchema = z.strictObject({
 export const expenseSchema = z.strictObject({ id: z.uuid(), date: z.iso.date(), label, payer: label,
   cents: cents.positive(), receipt: z.boolean(), reimbursed: z.boolean() })
 export const taskSchema = z.strictObject({ id: z.uuid(), label, due: z.iso.date(), done: z.boolean() })
+export const paySettingsSchema = z.strictObject({
+  ape:z.string().trim().toUpperCase().regex(/^\d{4}[A-Z]$/), agreement:label,
+  fund:z.enum(['entreprise','cibtp']), regime:z.enum(['general','local']),
+  day:z.int().min(1).max(31), nextMonth:z.boolean(),
+  accidentRate:z.int().positive().max(100_000).nullable(),
+})
+export type PaySettings = z.infer<typeof paySettingsSchema>
 export const monthSchema = z.strictObject({
+  paySettings: paySettingsSchema.optional(),
   pay: z.array(paySchema).max(150), tasks: z.array(taskSchema).max(100), expenses: z.array(expenseSchema).max(300),
 }).refine(doc => {
   const people = doc.pay.map(row => row.person).filter(Boolean)
