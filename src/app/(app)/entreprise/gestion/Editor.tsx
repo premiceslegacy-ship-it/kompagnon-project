@@ -55,7 +55,7 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
   const prepared = paySchema.safeParse({ id, name, notes, person:person || null, ...numbers })
   const completeRates = (!numbers.overtime || !!values.premium) && (!numbers.extra || !!values.extraPremium)
   const valid = prepared.success && completeRates && !!values.base
-  const heading = edit.type === 'pay' ? 'Prépa paie' : edit.type === 'expense' ? 'Note de frais' : 'Échéance'
+  const heading = edit.type === 'pay' ? 'Heures et salaire' : edit.type === 'expense' ? 'Note de frais' : 'Échéance'
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
@@ -111,7 +111,7 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
           <label>Trajets, repas, précisions<textarea maxLength={350} value={notes} onChange={e => annotate(e.target.value)} /></label><p>Hors calcul du brut. Vérifie la part soumise à cotisations. N’indique ni données médicales, ni numéro de Sécurité sociale.</p>
         </details>
         <div className={s.total}><span>Brut préparatoire</span><strong>{valid ? money(gross(prepared.data)) : 'À compléter'}</strong></div>
-        <p>Cette fiche ne remplace ni le bulletin de salaire ni la DSN.</p>
+        <p>Enregistre ces montants, puis ouvre « Établir le bulletin » pour les cotisations et le net.</p>
       </>}
       {edit.type === 'expense' && <>
         <label>Qui a avancé les frais ?<input name="payer" required maxLength={120} defaultValue={edit.row?.payer}/></label>
@@ -128,7 +128,7 @@ export function Editor({ edit, draft, payroll, ledger, title, company, save, clo
       </>}
       {(error || problem) && <p role="alert">{problem || error}</p>}
       <Button type="submit" size="lg" loading={busy}>Enregistrer</Button>
-      {edit.type === 'pay' && valid && <Button variant="secondary" type="button" onClick={() => printPay(company,title,prepared.data)}>Imprimer ou enregistrer en PDF</Button>}
+      {edit.type === 'pay' && valid && <Button variant="secondary" type="button" onClick={() => printPay(company,title,prepared.data)}>Imprimer les variables</Button>}
       {edit.row && <Button type="button" variant="text" disabled={busy} onClick={erase}>{remove ? 'Confirmer la suppression' : 'Supprimer'}</Button>}
     </form>
   </Sheet>

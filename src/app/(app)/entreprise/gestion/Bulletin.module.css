@@ -1,0 +1,20 @@
+.step { font: 600 21px/1.2 var(--font-geist); letter-spacing: -.025em; }
+.panel, .charge { border: 0; min-width: 0; padding: 0; margin: 0; }
+.panel:not([hidden]), .charge, .totals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.panel[hidden] { display: none; }
+.panel h4, .charge legend { font-weight: 600; }
+.charge { gap: 4px; padding: 12px 0; border-top: 1px solid var(--at-remplissage); }
+.charge legend { max-width: 100%; padding-right: 10px; }
+.pair, .values { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 12px; }
+.values { grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); }
+.panel input[type=date] { appearance: none; }
+.tools, .totals > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tools { font-size: 15px; }
+.tools button { min-height: 44px; max-width: 100%; white-space: normal; }
+.tools output { font-weight: 550; }
+.totals { gap: 10px; }
+.totals dd { font-weight: 600; margin-left: auto; }
+@media (max-width: 385px) {
+  .tools button[type=submit] { flex: 1 1 155px; }
+  .values { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
